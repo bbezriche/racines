@@ -271,7 +271,7 @@ def test_import_elie_content():
     db = _db()
     result = import_gedcom(db, (CORPUS / "elie-6.2-ansi-cp1252.ged").read_bytes())
     people = {p.gramps_id: p for p in db.iter_people()}
-    assert len(people) == 8
+    assert len(people) == 9
     surnames = {p.get_primary_name().get_surname() for p in people.values()}
     assert "LEFÈVRE" in surnames
     notes = "\n".join(n.get() for n in db.iter_notes())
@@ -386,3 +386,19 @@ def test_note_text_keeps_replacement():
     damaged = f"{rawstore.MAGIC}\n@@OBJET INDI I1\n@@ANCRE []\n@@REMPLACE {{pas json"
     assert rawstore.parse_note_text(damaged) is None
     assert rawstore.parse_note_text(f'{rawstore.MAGIC}\n@@REMPLACE "x"') is None
+
+
+def test_elie_corpus_has_a_duplicate_pair():
+    """Le scénario de bout en bout fusionne un doublon du corpus ELIE."""
+    from gramps_webapi.racines.duplicates.engine import (
+        PlaceNames,
+        find_duplicates,
+        load_records,
+    )
+
+    db = _db()
+    import_gedcom(db, (CORPUS / "elie-6.2-ansi-cp1252.ged").read_bytes())
+    ids = {p.handle: p.gramps_id for p in db.iter_people()}
+    pairs = find_duplicates(load_records(db), PlaceNames(db), threshold=0.7)
+    found = [{ids[p["handle1"]], ids[p["handle2"]]} for p in pairs]
+    assert {"I0001", "I0009"} in found

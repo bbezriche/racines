@@ -97,7 +97,7 @@ class TestRacinesGedcomRoutes(unittest.TestCase):
         self.assertEqual(body["gedcom_version"], "5.5.1")
         self.assertEqual(body["charset_detected"], "Windows-1252 (ANSI)")
         self.assertEqual(body["charset_declared"], "ANSI")
-        self.assertEqual(body["people"], 8)
+        self.assertEqual(body["people"], 9)
         self.assertEqual(body["families"], 4)
         self.assertEqual(body["sources"], 1)
         self.assertEqual(body["media"], 1)
@@ -133,7 +133,7 @@ class TestRacinesGedcomRoutes(unittest.TestCase):
         self.assertEqual(rv.status_code, 200)
         report = rv.json
         self.assertEqual(report["file_name"], "Famille.ged")
-        self.assertEqual(report["people_imported"], 8)
+        self.assertEqual(report["people_imported"], 9)
         self.assertGreater(report["summary"]["kept_as_note"], 0)
         by_tag = {t["tag"]: t for t in report["by_tag"]}
         self.assertEqual(by_tag["_UGVN"]["kept_as_note"], 1)
