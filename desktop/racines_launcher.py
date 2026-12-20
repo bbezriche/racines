@@ -366,8 +366,27 @@ def no_window_flags() -> int:
 # --------------------------------------------------------------------------
 
 
+def setup_runtime_env(executable: str | None = None) -> None:
+    """Python embarqué (MSYS2) : où trouver les typelibs GObject et les DLL.
+
+    Sans effet en développement, où ces dossiers n'existent pas à côté de
+    l'interpréteur.
+    """
+    prefix = Path(executable or sys.executable).resolve().parent.parent
+    typelibs = prefix / "lib" / "girepository-1.0"
+    if typelibs.is_dir():
+        os.environ.setdefault("GI_TYPELIB_PATH", str(typelibs))
+    if (prefix / "share" / "glib-2.0").is_dir():
+        os.environ.setdefault("XDG_DATA_DIRS", str(prefix / "share"))
+    bindir = prefix / "bin"
+    if sys.platform == "win32" and bindir.is_dir():
+        os.environ["PATH"] = f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}"
+        os.add_dll_directory(str(bindir))
+
+
 def setup_environment(paths: Paths) -> None:
     """Variables lues par Gramps à l'import : à poser AVANT d'importer gramps."""
+    setup_runtime_env()
     os.environ["GRAMPSHOME"] = str(paths.cache / "gramps")
     os.environ["GRAMPS_DATABASE_PATH"] = str(paths.trees)
     (paths.cache / "gramps").mkdir(parents=True, exist_ok=True)

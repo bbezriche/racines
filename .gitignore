@@ -1,0 +1,5 @@
+desktop/windows/build/
+desktop/windows/dist/
+__pycache__/
+*.pyc
+.coverage

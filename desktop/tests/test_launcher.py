@@ -532,3 +532,22 @@ def test_end_to_end_headless(tmp_path, frontend):
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "Test de fumée réussi." in proc.stdout
+
+
+def test_setup_runtime_env_bundle(monkeypatch, tmp_path):
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "lib" / "girepository-1.0").mkdir(parents=True)
+    (tmp_path / "share" / "glib-2.0").mkdir(parents=True)
+    monkeypatch.delenv("GI_TYPELIB_PATH", raising=False)
+    monkeypatch.delenv("XDG_DATA_DIRS", raising=False)
+    monkeypatch.setattr(rl.sys, "platform", "linux")
+    rl.setup_runtime_env(str(tmp_path / "bin" / "python.exe"))
+    assert rl.os.environ["GI_TYPELIB_PATH"] == str(tmp_path / "lib" / "girepository-1.0")
+    assert rl.os.environ["XDG_DATA_DIRS"] == str(tmp_path / "share")
+
+
+def test_setup_runtime_env_dev_is_noop(monkeypatch, tmp_path):
+    (tmp_path / "bin").mkdir()
+    monkeypatch.delenv("GI_TYPELIB_PATH", raising=False)
+    rl.setup_runtime_env(str(tmp_path / "bin" / "python"))
+    assert "GI_TYPELIB_PATH" not in rl.os.environ
