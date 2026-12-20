@@ -329,7 +329,9 @@ def find_frontend_dir(explicit: str | None = None) -> Path:
     ]
     for cand in candidates:
         if cand and (Path(cand) / "index.html").is_file():
-            return Path(cand)
+            # chemin absolu : Flask lirait un chemin relatif depuis son
+            # propre dossier, et l'interface resterait blanche
+            return Path(cand).resolve()
     raise FileNotFoundError(
         "Interface introuvable : construisez gramps-web (npm run build) "
         "ou indiquez --frontend-dir."

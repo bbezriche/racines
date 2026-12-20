@@ -204,6 +204,17 @@ def test_build_app_config(tmp_path, frontend):
     assert cfg["MEDIA_BASE_DIR"] == str(tmp_path / "medias")
 
 
+def test_find_frontend_dir_is_absolute(monkeypatch, tmp_path):
+    """Régression : --frontend-dir relatif donnait une page blanche (Flask
+    cherchait les scripts depuis son propre dossier)."""
+    (tmp_path / "dist").mkdir()
+    (tmp_path / "dist" / "index.html").write_text("<html></html>")
+    monkeypatch.chdir(tmp_path)
+    found = rl.find_frontend_dir("dist")
+    assert found.is_absolute()
+    assert found == (tmp_path / "dist").resolve()
+
+
 def test_python_console_exe(monkeypatch, tmp_path):
     (tmp_path / "pythonw.exe").write_text("")
     (tmp_path / "python.exe").write_text("")
