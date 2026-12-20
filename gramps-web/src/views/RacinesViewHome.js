@@ -31,7 +31,7 @@ import {
   countGenerations,
   formatNumber,
   racinesGet,
-  racinesPost,
+  racinesBackupNow,
 } from '../RacinesApi.js'
 
 function personName(profile) {
@@ -500,7 +500,7 @@ export class RacinesViewHome extends GrampsjsStaleDataMixin(GrampsjsView) {
   async _backupNow() {
     this._backingUp = true
     this._backupMessage = ''
-    const res = await racinesPost(this.appState, '/api/racines/backup/run', {})
+    const res = await racinesBackupNow(this.appState)
     this._backingUp = false
     if (res.data) {
       this._backupMessage = this._('Sauvegarde terminée.')

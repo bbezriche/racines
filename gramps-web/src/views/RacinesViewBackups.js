@@ -25,6 +25,7 @@ import {
   formatSize,
   formatWhenFr,
   racinesGet,
+  racinesBackupNow,
   racinesPost,
 } from '../RacinesApi.js'
 
@@ -371,7 +372,7 @@ export class RacinesViewBackups extends GrampsjsView {
   async _backupNow() {
     this._busy = true
     this._message = ''
-    const res = await racinesPost(this.appState, '/api/racines/backup/run', {})
+    const res = await racinesBackupNow(this.appState)
     this._busy = false
     if (res.data) {
       this._message = this._('Sauvegarde terminée.')

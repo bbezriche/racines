@@ -21,6 +21,7 @@ import {
   gedcomTagLabel,
   isAdvancedMode,
   isTourDone,
+  racinesBackupNow,
   racinesResult,
   reportIsComplete,
   reportKeptPercent,
@@ -243,6 +244,22 @@ describe('Racines requests', () => {
       },
     }
     expect(await countGenerations(appState, 'I0001')).toBe(6)
+  })
+
+  it('names the reason of a backup', async () => {
+    const calls = []
+    const appState = {
+      apiPost: async (url, payload) => {
+        calls.push([url, payload])
+        return {data: {file: 'f.zip'}}
+      },
+    }
+    await racinesBackupNow(appState)
+    await racinesBackupNow(appState, 'avant-fusion')
+    expect(calls).toEqual([
+      ['/api/racines/backup/run', {reason: 'manuelle'}],
+      ['/api/racines/backup/run', {reason: 'avant-fusion'}],
+    ])
   })
 
   it('reads the Racines settings', () => {

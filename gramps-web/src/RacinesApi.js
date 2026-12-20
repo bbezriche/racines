@@ -59,6 +59,12 @@ export async function racinesPost(appState, endpoint, payload, options = {}) {
   return racinesResult(result)
 }
 
+// « Sauvegarder maintenant », or a safety backup before a change; `reason`
+// (« manuelle », « avant-fusion »…) goes in the name of the backup file
+export function racinesBackupNow(appState, reason = 'manuelle') {
+  return racinesPost(appState, '/api/racines/backup/run', {reason})
+}
+
 // --- Formatting ------------------------------------------------------------
 
 const nf = new Intl.NumberFormat('fr-FR')

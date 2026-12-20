@@ -17,7 +17,12 @@ import {GrampsjsStaleDataMixin} from '../mixins/GrampsjsStaleDataMixin.js'
 import {racinesStyles} from '../RacinesStyles.js'
 import '../components/GrampsjsIcon.js'
 import {fireEvent} from '../util.js'
-import {formatDateFr, racinesGet, racinesPost} from '../RacinesApi.js'
+import {
+  formatDateFr,
+  racinesBackupNow,
+  racinesGet,
+  racinesPost,
+} from '../RacinesApi.js'
 
 const PAGE = 10
 
@@ -368,12 +373,7 @@ export class RacinesViewDuplicates extends GrampsjsStaleDataMixin(
   async _merge(phoenix, titanic) {
     const pair = this._merging
     this._merging = null
-    const backup = await racinesPost(
-      this.appState,
-      '/api/racines/backup/run',
-      {},
-      {saving: false}
-    )
+    const backup = await racinesBackupNow(this.appState, 'avant-fusion')
     if (backup.error) {
       fireEvent(this, 'grampsjs:error', {
         message: this._(
