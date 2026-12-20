@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import hashlib
 import json
 import socket
@@ -215,29 +214,13 @@ def test_python_console_exe(monkeypatch, tmp_path):
 # --- sauvegarde automatique -------------------------------------------------
 
 
-NOW = dt.datetime(2026, 12, 20, 20, 0, tzinfo=dt.timezone.utc)
-
-
-@pytest.mark.parametrize(
-    "last,due",
-    [
-        (None, True),
-        ("pas une date", True),
-        ("2026-12-19T19:59:00+00:00", True),
-        ("2026-12-19T21:00:00+00:00", False),
-        ("2026-12-20T10:00:00", False),
-    ],
-)
-def test_backup_due(last, due):
-    assert rl.backup_due(last, NOW) is due
-
-
 class FakeClient:
     def __init__(self, status, payload=None):
-        self.status, self.payload, self.calls = status, payload, []
+        self.status, self.payload, self.calls, self.bodies = status, payload, [], []
 
     def request(self, method, path, **kwargs):
         self.calls.append((method, path))
+        self.bodies.append(kwargs.get("body"))
         return self.status, self.payload
 
 
@@ -259,13 +242,33 @@ def test_backup_runs_and_is_remembered(tmp_path):
     paths.ensure()
     settings = rl.Settings()
     app = FakeApp()
-    client = FakeClient(200, {"created_at": "2026-12-20T20:00:00+00:00"})
+    client = FakeClient(201, {"file": "f.zip", "created_at": "2026-12-20T20:00:00+00:00"})
     assert rl.maybe_backup(client, settings, paths, app) is True
+    # régression : le lanceur décidait seul à partir de sa propre date et
+    # ignorait les sauvegardes faites avant un import ou une fusion
     assert client.calls == [("POST", "/api/racines/backup/run")]
+    assert client.bodies == [{"only_if_due": True}]
     assert app.config["RACINES_LAST_BACKUP"] == "2026-12-20T20:00:00+00:00"
     assert rl.Settings.load(paths.settings_file).last_backup == settings.last_backup
-    # moins de 24 h après : pas de nouvelle sauvegarde
+
+
+def test_backup_skipped_by_api(tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    settings = rl.Settings()
+    app = FakeApp()
+    client = FakeClient(200, {"skipped": True, "last_backup": "2026-12-20T09:00:00+01:00"})
     assert rl.maybe_backup(client, settings, paths, app) is False
+    assert settings.last_backup == "2026-12-20T09:00:00+01:00"
+    assert app.config["RACINES_LAST_BACKUP"] == "2026-12-20T09:00:00+01:00"
+
+
+def test_backup_before_update_has_reason(tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    client = FakeClient(201, {"created_at": "2026-12-20T20:00:00+00:00"})
+    assert rl.run_backup(client, rl.Settings(), paths, reason="avant-mise-a-jour")
+    assert client.bodies == [{"reason": "avant-mise-a-jour"}]
 
 
 def test_backup_error_is_not_fatal(tmp_path):
@@ -416,7 +419,9 @@ def _update_env(monkeypatch, tmp_path, answer):
     events = []
     monkeypatch.setattr(rl, "check_for_update", lambda *a, **k: info)
     monkeypatch.setattr(rl, "ask_yes_no", lambda *a: events.append("question") or answer)
-    monkeypatch.setattr(rl, "run_backup", lambda *a: events.append("sauvegarde") or True)
+    monkeypatch.setattr(
+        rl, "run_backup", lambda *a, **k: events.append("sauvegarde") or True
+    )
     monkeypatch.setattr(
         rl, "download_update", lambda *a: events.append("telechargement") or tmp_path / "x.exe"
     )
