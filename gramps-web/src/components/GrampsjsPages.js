@@ -64,6 +64,8 @@ import '../views/GrampsjsViewNewTask.js'
 import '../views/GrampsjsViewNewBlogPost.js'
 import '../views/GrampsjsViewHelp.js'
 import '../views/GrampsjsViewTimeline.js'
+// RACINES: the Racines pages
+import {renderRacinesPages} from '../RacinesPages.js'
 
 class GrampsjsPages extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -129,9 +131,14 @@ class GrampsjsPages extends GrampsjsAppStateMixin(LitElement) {
 
   render() {
     return html`
+      ${
+        /* RACINES: the Racines pages; the home page is Racines' own, and the
+           Gramps Web dashboard moves to /dashboard */
+        renderRacinesPages(this)
+      }
       <grampsjs-view-dashboard
         class="page"
-        ?active=${this.appState.path.page === 'home'}
+        ?active=${this.appState.path.page === 'dashboard'}
         .appState="${this.appState}"
         .dbInfo="${this.dbInfo}"
         .homePersonDetails=${this.homePersonDetails}

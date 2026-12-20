@@ -1,0 +1,279 @@
+/*
+Helpers for the Racines endpoints (/api/racines/...) and the Racines
+settings. The endpoints are added step by step: every helper tells an
+endpoint that does not exist yet (404) apart from other errors, so that the
+screens can show a calm empty state instead of an error.
+*/
+
+export const RACINES_PAGES = {
+  importer: 'Importer mon ancien arbre',
+  doublons: 'Doublons possibles',
+  sauvegardes: 'Sauvegardes',
+  'plus-outils': "Plus d'outils",
+}
+
+// --- Settings --------------------------------------------------------------
+
+export function isAdvancedMode(settings) {
+  return settings?.racinesAdvanced === true
+}
+
+export function isTourDone(settings) {
+  return settings?.racinesTourDone === true
+}
+
+export function showTreePhotos(settings) {
+  return settings?.racinesTreePhotos !== false
+}
+
+// --- Requests --------------------------------------------------------------
+
+// The result of an apiGet/apiPost call as {data}, {missing} when the endpoint
+// does not exist (yet), or {error}
+export function racinesResult(result) {
+  if (result && 'data' in result) {
+    return {data: result.data}
+  }
+  const status = result?.errorDetail?.status
+  if (status === 404 || status === 405 || status === 501) {
+    return {missing: true}
+  }
+  return {error: result?.error || 'Erreur inconnue'}
+}
+
+export async function racinesGet(appState, endpoint) {
+  return racinesResult(
+    await appState.apiGet(endpoint, {background: true}).catch(e => ({
+      error: e.message,
+    }))
+  )
+}
+
+export async function racinesPost(appState, endpoint, payload, options = {}) {
+  const result = await appState
+    .apiPost(endpoint, payload, {dbChanged: false, ...options})
+    .catch(e => ({error: e.message}))
+  if (result && !('error' in result)) {
+    return {data: result.data ?? result}
+  }
+  return racinesResult(result)
+}
+
+// --- Formatting ------------------------------------------------------------
+
+const nf = new Intl.NumberFormat('fr-FR')
+
+export function formatNumber(n) {
+  return nf.format(n ?? 0)
+}
+
+function sameDay(a, b) {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  )
+}
+
+// « 9 h 12 », with no-break spaces so that it never wraps
+export function formatTimeFr(date) {
+  const m = String(date.getMinutes()).padStart(2, '0')
+  return `${date.getHours()}\u00a0h\u00a0${m}`
+}
+
+// « aujourd'hui à 9 h 12 », « hier à 18 h 05 », « le 3 décembre à 9 h 12 »
+export function formatWhenFr(value, now = new Date()) {
+  if (!value) return ''
+  const date =
+    typeof value === 'number' ? new Date(value * 1000) : new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  let day
+  if (sameDay(date, now)) {
+    day = "aujourd'hui"
+  } else if (sameDay(date, yesterday)) {
+    day = 'hier'
+  } else {
+    const opts = {day: 'numeric', month: 'long'}
+    if (date.getFullYear() !== now.getFullYear()) opts.year = 'numeric'
+    day = `le ${date.toLocaleDateString('fr-FR', opts)}`
+  }
+  return `${day} à ${formatTimeFr(date)}`
+}
+
+// Days since a date, rounded down; Infinity without a date
+export function daysSince(value, now = new Date()) {
+  if (!value) return Infinity
+  const date =
+    typeof value === 'number' ? new Date(value * 1000) : new Date(value)
+  if (Number.isNaN(date.getTime())) return Infinity
+  return Math.floor((now - date) / 86400000)
+}
+
+const MONTHS = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+]
+
+// « 29 août 1987 » for the ISO dates of Gramps (« 1987-08-29 »), with the
+// unknown day or month left out; other dates are kept as they are
+export function formatDateFr(date) {
+  const m = /^(\d{3,4})-(\d{2})-(\d{2})$/.exec(date ?? '')
+  if (!m) return date ?? ''
+  const [, y, mo, d] = m
+  const month = MONTHS[parseInt(mo, 10) - 1]
+  if (!month) return String(parseInt(y, 10))
+  const day = parseInt(d, 10)
+  if (!day) return `${month} ${parseInt(y, 10)}`
+  return `${day === 1 ? '1er' : day} ${month} ${parseInt(y, 10)}`
+}
+
+export function capitalize(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''
+}
+
+// Plain names of the GEDCOM tags of a migration report
+export const GEDCOM_TAG_LABELS = {
+  INDI: 'Personnes',
+  FAM: 'Familles',
+  NAME: 'Noms',
+  BIRT: 'Naissances',
+  CHR: 'Baptêmes',
+  BAPM: 'Baptêmes',
+  DEAT: 'Décès',
+  BURI: 'Inhumations',
+  MARR: 'Mariages',
+  DIV: 'Divorces',
+  DATE: 'Dates',
+  PLAC: 'Lieux',
+  SOUR: 'Sources',
+  REPO: 'Dépôts d’archives',
+  NOTE: 'Notes',
+  OBJE: 'Photos et documents',
+  OCCU: 'Professions',
+  RESI: 'Domiciles',
+  EVEN: 'Autres événements',
+}
+
+export function gedcomTagLabel(tag) {
+  if (tag in GEDCOM_TAG_LABELS) return `${GEDCOM_TAG_LABELS[tag]} (${tag})`
+  if (tag?.startsWith('_')) return `${tag} (propre à l’ancien logiciel)`
+  return tag ?? ''
+}
+
+// « 12,4 Mo »
+export function formatSize(bytes) {
+  if (!bytes && bytes !== 0) return ''
+  if (bytes < 1024) return `${bytes} octets`
+  const units = ['Ko', 'Mo', 'Go']
+  let v = bytes / 1024
+  let i = 0
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024
+    i += 1
+  }
+  return `${v.toLocaleString('fr-FR', {maximumFractionDigits: 1})} ${units[i]}`
+}
+
+function plural(n, one, many) {
+  return `${formatNumber(n)} ${n > 1 ? many : one}`
+}
+
+// The one-line summary of a GEDCOM analysis, such as « 2 345 personnes, de
+// 1452 à 2024, 3 points à vérifier »
+export function analysisSummary(analysis) {
+  if (!analysis) return ''
+  const parts = [plural(analysis.people ?? 0, 'personne', 'personnes')]
+  const {min, max} = analysis.date_range ?? {}
+  const y = v => (v ? String(v).slice(0, 4) : '')
+  if (y(min) && y(max)) parts.push(`de ${y(min)} à ${y(max)}`)
+  const points =
+    (analysis.warnings?.length ?? 0) + (analysis.unknown_tags?.length ?? 0)
+  parts.push(
+    points === 0
+      ? 'rien à vérifier'
+      : plural(points, 'point à vérifier', 'points à vérifier')
+  )
+  return parts.join(', ')
+}
+
+// Whether a migration report says that everything was taken over
+export function reportIsComplete(report) {
+  return (report?.summary?.lost ?? 0) === 0
+}
+
+// The share of the lines of a report that were kept, converted or kept as
+// a note, in percent
+export function reportKeptPercent(report) {
+  const s = report?.summary
+  if (!s?.lines_total) return 100
+  const kept = (s.kept ?? 0) + (s.converted ?? 0) + (s.kept_as_note ?? 0)
+  return Math.round((1000 * kept) / s.lines_total) / 10
+}
+
+// The status of the backups, as {level, text} for the home page and the
+// backups page
+export function backupStatus(lastBackup, now = new Date()) {
+  if (!lastBackup) {
+    return {
+      level: 'warning',
+      text: "Aucune sauvegarde pour l'instant",
+    }
+  }
+  const when = formatWhenFr(lastBackup, now)
+  const days = daysSince(lastBackup, now)
+  return {
+    level: days > 7 ? 'warning' : 'ok',
+    text: `Dernière sauvegarde : ${when}`,
+  }
+}
+
+// The number of generations of ancestors of a person, found with the
+// ancestor filter of Gramps and the total count of the people it returns:
+// the smallest N for which the people less than N generations away are all
+// the ancestors
+export async function countGenerations(appState, grampsId, max = 40) {
+  const count = async n => {
+    const rules = JSON.stringify({
+      rules: [
+        {
+          name: 'IsLessThanNthGenerationAncestorOf',
+          values: [grampsId, String(n)],
+        },
+      ],
+    })
+    const res = await appState.apiGet(
+      `/api/people/?keys=handle&page=1&pagesize=1&rules=${encodeURIComponent(
+        rules
+      )}`,
+      {background: true}
+    )
+    if (!('data' in res)) throw new Error(res.error)
+    return parseInt(res.total_count, 10)
+  }
+  const all = await count(max + 1)
+  let lo = 1
+  let hi = max + 1
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    // one request after the other, each halves the range
+    if ((await count(mid)) >= all) {
+      hi = mid
+    } else {
+      lo = mid + 1
+    }
+  }
+  // the filter counts the person as the first generation
+  return lo
+}

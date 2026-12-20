@@ -1,0 +1,170 @@
+/*
+The « Aide » button of the app bar: explains the current screen in two
+sentences and can start the guided tour again.
+*/
+
+import {html, css, LitElement} from 'lit'
+import '@material/web/button/text-button.js'
+import '@material/web/button/filled-button.js'
+import '@material/web/button/outlined-button.js'
+import '@material/web/dialog/dialog.js'
+import {mdiHelpCircleOutline, mdiMapMarkerPath} from '@mdi/js'
+import {GrampsjsAppStateMixin} from './mixins/GrampsjsAppStateMixin.js'
+import {sharedStyles} from './SharedStyles.js'
+import {fireEvent} from './util.js'
+import './components/GrampsjsIcon.js'
+
+// Two sentences per screen, by page
+export const HELP_TEXTS = {
+  home: [
+    'Accueil',
+    'L’accueil rassemble les actions de base : chercher une personne, voir l’arbre, ajouter une personne ou une photo. Plus bas, vous retrouvez les dernières fiches modifiées et l’état de votre sauvegarde.',
+  ],
+  tree: [
+    'Arbre',
+    'Cliquez sur une personne pour centrer l’arbre sur elle, et faites glisser pour vous déplacer. Le bouton « Personnaliser » change les couleurs, les photos et le nombre de générations.',
+  ],
+  people: [
+    'Personnes',
+    'Toutes les personnes de votre arbre, par ordre alphabétique. Cliquez sur un nom pour ouvrir sa fiche.',
+  ],
+  person: [
+    'Fiche d’une personne',
+    'Vous y trouvez tout ce que vous savez d’une personne : dates, lieux, famille, photos et sources. Le crayon en bas à droite permet de modifier la fiche.',
+  ],
+  search: [
+    'Recherche',
+    'Tapez un nom, un prénom ou un lieu pour retrouver une fiche. Les résultats s’affichent au fur et à mesure.',
+  ],
+  medialist: [
+    'Photos et documents',
+    'Toutes vos photos et vos actes numérisés. Pour en ajouter une, utilisez le bouton « + » ou « Ajouter une photo » sur l’accueil.',
+  ],
+  new_person: [
+    'Ajouter une personne',
+    'Remplissez au moins le prénom et le nom, puis enregistrez. Vous pourrez compléter la fiche plus tard.',
+  ],
+  new_media: [
+    'Ajouter une photo',
+    'Choisissez une photo ou un document sur votre ordinateur, puis enregistrez. Vous pourrez ensuite la rattacher à une personne.',
+  ],
+  sauvegardes: [
+    'Sauvegardes',
+    'Racines sauvegarde votre arbre chaque jour, et en garde une copie sur votre disque externe quand il est branché. Si besoin, « Restaurer » remet l’arbre tel qu’il était à cette date.',
+  ],
+  importer: [
+    'Importer mon ancien arbre',
+    'Exportez votre arbre depuis ELIE au format GEDCOM (.ged), puis choisissez ce fichier ici. Racines vous montre ce qu’il contient avant d’importer, puis un rapport de ce qui a été repris.',
+  ],
+  doublons: [
+    'Doublons possibles',
+    'Racines repère les personnes saisies deux fois. Pour chaque paire, dites si c’est la même personne : Racines réunit alors les deux fiches, après une sauvegarde.',
+  ],
+  'plus-outils': [
+    'Plus d’outils',
+    'Les fonctions moins courantes sont rangées ici. Le mode avancé, en bas de page, affiche tous les menus.',
+  ],
+}
+
+const FALLBACK = [
+  'Aide',
+  'Cet écran fait partie des outils avancés. Pour revenir à l’essentiel, cliquez sur « Accueil » dans le menu de gauche.',
+]
+
+export function helpFor(page) {
+  return HELP_TEXTS[page] ?? FALLBACK
+}
+
+class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
+  static get styles() {
+    return [
+      sharedStyles,
+      css`
+        :host {
+          display: inline-block;
+        }
+
+        md-text-button {
+          --md-text-button-label-text-color: var(--md-sys-color-on-surface);
+          --md-text-button-icon-color: var(--md-sys-color-primary);
+          --md-text-button-label-text-size: 16px;
+        }
+
+        md-dialog {
+          max-width: 520px;
+        }
+
+        .help-text {
+          font-size: 17px;
+          line-height: 1.55;
+          margin: 0;
+        }
+      `,
+    ]
+  }
+
+  static get properties() {
+    return {
+      _open: {state: true},
+    }
+  }
+
+  constructor() {
+    super()
+    this._open = false
+  }
+
+  render() {
+    const [title, text] = helpFor(this.appState?.path?.page)
+    return html`
+      <md-text-button
+        data-tour="help-button"
+        aria-haspopup="dialog"
+        @click="${() => {
+          this._open = true
+        }}"
+      >
+        <grampsjs-icon
+          slot="icon"
+          path="${mdiHelpCircleOutline}"
+          color="currentColor"
+        ></grampsjs-icon>
+        ${this._('Aide')}
+      </md-text-button>
+      <md-dialog
+        ?open="${this._open}"
+        @closed="${() => {
+          this._open = false
+        }}"
+      >
+        <div slot="headline">${this._(title)}</div>
+        <div slot="content">
+          <p class="help-text">${this._(text)}</p>
+        </div>
+        <div slot="actions">
+          <md-outlined-button @click="${this._tour}">
+            <grampsjs-icon
+              slot="icon"
+              path="${mdiMapMarkerPath}"
+              color="currentColor"
+            ></grampsjs-icon>
+            ${this._('Revoir la visite guidée')}
+          </md-outlined-button>
+          <md-filled-button
+            @click="${() => {
+              this._open = false
+            }}"
+            >${this._('J’ai compris')}</md-filled-button
+          >
+        </div>
+      </md-dialog>
+    `
+  }
+
+  _tour() {
+    this._open = false
+    fireEvent(window, 'racines:tour')
+  }
+}
+
+window.customElements.define('racines-help-button', RacinesHelpButton)

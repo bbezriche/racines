@@ -132,6 +132,12 @@ export const PAGE_TITLES = {
   settings: 'Settings',
   help: 'Help',
   anniversaries: 'Anniversaries',
+  // RACINES: the Racines pages
+  dashboard: 'Tableau de bord',
+  importer: 'Importer mon ancien arbre',
+  doublons: 'Doublons possibles',
+  sauvegardes: 'Sauvegardes',
+  'plus-outils': "Plus d'outils",
 }
 
 // Pages listed under "Lists" in the main menu

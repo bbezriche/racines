@@ -7,9 +7,17 @@ import {
   argbFromHex,
   hexFromArgb,
 } from '@material/material-color-utilities'
+// RACINES: Racines seed colours, surfaces and design tokens
+import {
+  RACINES_PRIMARY,
+  RACINES_SECONDARY,
+  applyRacinesSurfaces,
+  installRacinesStyles,
+} from './RacinesTheme.js'
 
-export const DEFAULT_PRIMARY = '#6d4c41'
-export const DEFAULT_SECONDARY = '#0277bd'
+// RACINES: forest green and terracotta instead of brown and blue
+export const DEFAULT_PRIMARY = RACINES_PRIMARY
+export const DEFAULT_SECONDARY = RACINES_SECONDARY
 
 export function getSystemTheme() {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -91,6 +99,10 @@ export function applyColors(
       'rgb(235, 235, 235)'
     )
   }
+
+  // RACINES: calm neutral surfaces and text colours of the Racines theme
+  applyRacinesSurfaces(root, isDark)
+  installRacinesStyles(document)
 
   // Action color for edit/add/delete buttons: clamp tone to a readable range
   // so very light or very dark seeds still contrast against their background.

@@ -13,6 +13,9 @@ import {fireEvent} from '../util.js'
 import {getTreeName} from '../api.js'
 import './GrampsjsIcon.js'
 import './GrampsjsMainMenu.js'
+// RACINES: simple mode menu
+import '../RacinesSimpleMenu.js'
+import {isAdvancedMode} from '../RacinesApi.js'
 
 export const DRAWER_EXPANDED = 'expanded'
 export const DRAWER_RAIL = 'rail'
@@ -80,7 +83,8 @@ class GrampsjsNavDrawer extends GrampsjsAppStateMixin(LitElement) {
           flex-direction: column;
         }
 
-        grampsjs-main-menu {
+        grampsjs-main-menu,
+        racines-simple-menu {
           flex: 1 0 auto;
         }
 
@@ -167,7 +171,8 @@ class GrampsjsNavDrawer extends GrampsjsAppStateMixin(LitElement) {
 
   render() {
     const rail = this.mode === DRAWER_RAIL
-    const treeName = getTreeName(this.appState) || 'Gramps Web'
+    // RACINES: the app is called Racines
+    const treeName = getTreeName(this.appState) || 'Racines'
     const content = html`
       <div class="header">
         <md-icon-button
@@ -178,10 +183,18 @@ class GrampsjsNavDrawer extends GrampsjsAppStateMixin(LitElement) {
         </md-icon-button>
         <span class="tree-name" title="${treeName}">${treeName}</span>
       </div>
-      <grampsjs-main-menu
-        .appState="${this.appState}"
-        ?rail="${rail}"
-      ></grampsjs-main-menu>
+      ${
+        /* RACINES: the basic actions only, unless the advanced mode is on */
+        isAdvancedMode(this.appState.settings)
+          ? html`<grampsjs-main-menu
+              .appState="${this.appState}"
+              ?rail="${rail}"
+            ></grampsjs-main-menu>`
+          : html`<racines-simple-menu
+              .appState="${this.appState}"
+              ?rail="${rail}"
+            ></racines-simple-menu>`
+      }
     `
     if (this.mode === DRAWER_MODAL) {
       // the backdrop click has Escape as its keyboard equivalent, which the
