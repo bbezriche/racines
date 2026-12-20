@@ -136,7 +136,20 @@ describe('Racines wording', () => {
 
   it('has no Gramps jargon in its own words', () => {
     for (const value of Object.values(RACINES_FR)) {
-      expect(value).not.toMatch(/souche|individu|objet média/i)
+      expect(value).not.toMatch(
+        /souche|individu|objet média|medium|étendu|incrémenté|gramps/i
+      )
+    }
+    // régression : jargon vu dans le formulaire « Nouvelle personne » et la
+    // liste des personnes
+    for (const key of [
+      'Gramps ID',
+      'Range',
+      'Span',
+      'Select an existing media object',
+      'Add a new media object',
+    ]) {
+      expect(RACINES_FR[key]).toBeTruthy()
     }
   })
 })
