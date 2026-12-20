@@ -200,7 +200,7 @@ def test_media_files(ctx, racines):
         service, "get_media_handler", return_value=MediaHandler()
     ):
         files, missing = service._media_files(FakeDb(), ctx)
-    assert files == [("/abs/photos/x.jpg", "medias/photos/x.jpg")]
+    assert files == [("/abs/photos/x.jpg", "photos/x.jpg")]
     assert missing == ["O3"]
 
 
@@ -211,10 +211,18 @@ def test_list_skips_missing_dir(ctx):
 
 
 def test_rotate_ignores_delete_errors(tmp_path):
-    for name in ("racines-20260101-000000.zip", "racines-20260102-000000.zip"):
-        (tmp_path / name).write_bytes(b"")
+    now = datetime.now().astimezone()
+    for day in (1, 2):
+        members = {"arbre.gramps": b"x"}
+        manifest = _manifest(
+            members,
+            tree={"id": "t"},
+            created_at=(now - timedelta(days=day)).isoformat(),
+        )
+        _zip(tmp_path / f"racines-2026010{day}-000000.zip", members, manifest)
     with patch.object(service.os, "remove", side_effect=OSError):
-        assert service.rotate(str(tmp_path), keep=1) == []
+        assert service.rotate(str(tmp_path), "t", keep=1, now=now) == []
+    assert len(os.listdir(tmp_path)) == 2
 
 
 def test_common_tree_dir_and_json(ctx, tmp_path):
