@@ -23,6 +23,7 @@ import {
   analysisContents,
   analysisSummary,
   durationFr,
+  homePersonAfterImport,
   formatNumber,
   formatSize,
   gedcomTagLabel,
@@ -599,6 +600,11 @@ export class RacinesViewImport extends GrampsjsView {
     )
     if (report.data) {
       this._report = report.data
+      const home = homePersonAfterImport(this.appState.settings, report.data)
+      if (home) {
+        // the tree starts from someone: « Voir mon arbre » is never empty
+        this.appState.updateSettings({homePerson: home}, true)
+      }
       this._step = 3
     } else {
       this._error = this._("Le rapport n'a pas pu être lu.")

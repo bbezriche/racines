@@ -250,6 +250,13 @@ export function durationFr(seconds) {
   return `en ${plural(n, 'seconde', 'secondes')}`
 }
 
+// The person to start the tree from after an import: the one suggested by
+// the report (smallest Sosa number), unless the user already chose one
+export function homePersonAfterImport(settings, report) {
+  if (settings?.homePerson) return ''
+  return report?.suggested_home_person ?? ''
+}
+
 // Whether a migration report says that everything was taken over
 export function reportIsComplete(report) {
   return (report?.summary?.lost ?? 0) === 0

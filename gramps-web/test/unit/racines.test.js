@@ -13,6 +13,7 @@ import {
   analysisContents,
   analysisSummary,
   durationFr,
+  homePersonAfterImport,
   reportWarnings,
   backupStatus,
   capitalize,
@@ -213,6 +214,13 @@ describe('Racines formatting', () => {
     expect(analysisSummary({people: 1, warnings: []})).toBe(
       '1 personne, rien à vérifier'
     )
+  })
+
+  it('starts the tree from someone after an import', () => {
+    const report = {suggested_home_person: 'I0003'}
+    expect(homePersonAfterImport({}, report)).toBe('I0003')
+    expect(homePersonAfterImport({homePerson: 'I0001'}, report)).toBe('')
+    expect(homePersonAfterImport({}, {})).toBe('')
   })
 
   it('reads a migration report', () => {
