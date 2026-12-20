@@ -307,6 +307,10 @@ def create_app(config: Optional[Dict[str, Any]] = None, config_from_env: bool = 
         },
     )
     api.register_blueprint(api_blueprint)
+    # RACINES: routes et configuration propres à Racines (/api/racines)
+    from .racines import init_racines
+
+    init_racines(app, api)
 
     # Explicitly register core Gramps object schemas so they appear in the
     # generated OpenAPI spec even though the base-class GET methods use the

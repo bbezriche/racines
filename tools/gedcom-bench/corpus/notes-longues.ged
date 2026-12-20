@@ -1,0 +1,31 @@
+0 HEAD
+1 SOUR TEST
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Jean-Pierre /RIVOIRE/
+1 SEX M
+1 BIRT
+2 DATE 22 JUL 1789
+2 NOTE Extrait du registre : « L'an mil sept cent quatre-vingt-neuf et le vin
+3 CONC gt-deuxième jour du mois de juillet, a été baptisé par nous curé souss
+3 CONC igné Jean-Pierre, fils légitime de Benoît Rivoire, laboureur, et de Claudine Chalaye, son épouse. »
+3 CONT
+3 CONT Signé : Rivoire, Chalaye, et le curé.
+1 NOTE @N1@
+1 NOTE Première ligne d'une note en ligne
+2 CONT deuxième ligne
+2 CONC  suite avec espace en tête
+0 @I2@ INDI
+1 NAME Claudine /CHALAYE/
+1 SEX F
+1 NOTE @N1@
+1 NOTE Ligne de note très longue coupée par un vieux logiciel
+la suite est sur une ligne sans niveau ni CONT
+et encore une ligne
+0 @N1@ NOTE Note partagée par deux personnes.
+1 CONT Elle doit rester une seule note.
+1 CONC  Fin.
+0 TRLR

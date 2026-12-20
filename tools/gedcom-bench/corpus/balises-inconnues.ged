@@ -1,0 +1,52 @@
+0 HEAD
+1 SOUR TEST
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 _ROOT @I1@
+0 @I1@ INDI
+1 NAME Étienne /CHARVET/
+2 _AKA Le Grand
+2 SURN CHARVET
+1 SEX M
+1 _MILT Garde nationale
+2 DATE 1848
+2 _GRADE Caporal
+3 _UNITE 3e compagnie
+4 _NOTE2 détail au quatrième niveau
+1 BIRT
+2 DATE 4 APR 1820
+2 _HEURE 4 heures du matin
+2 PLAC Vienne
+3 _INSEE 38544
+1 _COLOR rouge
+1 FAMS @F1@
+1 NOTE Une note simple
+2 _PRIV Y
+0 @I2@ INDI
+1 NAME Rose /PELLET/
+1 SEX F
+1 FAMS @F1@
+1 _ALIVE N
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 _STAT Married
+1 MARR
+2 DATE 1845
+2 _WITN Pierre Charvet
+3 _ROLE frère
+1 _UNION Contrat chez Maître Bon
+0 @S1@ SOUR
+1 TITL Registre matricule
+1 _ARCHIVE Archives de l'Isère
+2 _COTE 1 R 1234
+0 @N1@ NOTE Note partagée avec balise
+1 _ORIG import 1998
+0 @X1@ _TODO Vérifier la date du mariage
+1 _PRIORITY haute
+1 _CONC Texte
+0 @P1@ _PLAC Vienne
+1 _GPS 45.52,4.87
+0 TRLR

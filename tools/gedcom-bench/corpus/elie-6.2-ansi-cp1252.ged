@@ -1,0 +1,216 @@
+0 HEAD
+1 SOUR ELIE
+2 VERS 6.2
+2 NAME ELIE
+2 CORP MCS - Michel Carré
+1 DEST ANY
+1 DATE 15 DEC 2026
+2 TIME 18:42:10
+1 SUBM @SUB1@
+1 FILE Famille_Lefèvre.ged
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR ANSI
+1 LANG French
+1 PLAC
+2 FORM Commune, Code INSEE, Département, Région, Pays
+0 @SUB1@ SUBM
+1 NAME Marie-Thérèse Lefèvre
+1 ADDR 12 rue des Tisserands
+2 CONT 42000 Saint-Étienne
+0 @I1@ INDI
+1 NAME Jean Baptiste /LEFÈVRE/
+2 GIVN Jean Baptiste
+2 SURN LEFÈVRE
+2 _UGVN Baptiste
+1 SEX M
+1 _SOSA 8
+1 _FLAG 1
+1 _SIGN YES
+1 _CRE 12 MAR 2004
+1 _GED 3 JAN 2010
+1 BIRT
+2 DATE 14 FEB 1752
+2 PLAC Saint-Étienne, 42218, Loire, Auvergne-Rhône-Alpes, France
+2 ASSO @I5@
+3 RELA Parrain
+3 NOTE Parrain de l'enfant
+2 ASSO
+3 RELA Oncle
+3 NOTE Witn : Claude /BŒUF/, laboureur, marraine absente
+3 NOTE @T3@
+2 SOUR @S1@
+3 PAGE Vue 12, acte n° 34
+3 QUAY 3
+1 OCCU Tisserand
+2 CONT de 1775 à 1790
+1 OCCU Maître tisserand
+2 DATE FROM 1790 TO 1800
+2 NOTE @T1@
+1 DEAT
+2 DATE @#DFRENCH R@ 3 PLUV 0007
+2 PLAC Saint-Étienne, 42218, Loire, Auvergne-Rhône-Alpes, France
+2 ASSO @I2@
+3 RELA Épouse
+3 NOTE Déclarante
+1 BURI
+2 DATE @#DFRENCH R@ 5 PLUV 0007
+1 FAMS @F1@
+1 FAMC @F2@
+1 OBJE @O1@
+1 NOTE @T2@
+1 CHAN
+2 DATE 12 MAR 2004
+3 TIME 10:22:01
+0 @I2@ INDI
+1 NAME Anne /CHAPUIS/
+2 GIVN Anne
+2 SURN CHAPUIS
+1 SEX F
+1 _SOSA 9
+1 _SIGN NO
+1 BIRT
+2 DATE ABT 1755
+2 PLAC Firminy, 42095, Loire, Auvergne-Rhône-Alpes, France
+1 DEAT
+2 DATE AFT 1810
+1 RESN confidential
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Pierre /LEFÈVRE/
+1 SEX M
+1 _SOSA 4
+1 BIRT
+2 DATE @#DFRENCH R@ 18 BRUM 0004
+2 PLAC Saint-Étienne, 42218, Loire, Auvergne-Rhône-Alpes, France
+1 DEAT
+2 DATE 2 JUN 1871
+1 FAMC @F1@
+1 FAMS @F3@
+1 FAMS @F4@
+0 @I4@ INDI
+1 NAME Jeanne /MOULIN/
+1 SEX F
+1 _SOSA 5
+1 BIRT
+2 DATE BET 1798 AND 1800
+1 DEAT
+2 DATE 11 NOV 1832
+2 CAUS En couches
+1 FAMS @F3@
+0 @I5@ INDI
+1 NAME Mathieu /LEFÈVRE/
+1 SEX M
+1 BIRT
+2 DATE EST 1725
+1 DEAT
+2 DATE BEF 1790
+1 FAMS @F2@
+0 @I6@ INDI
+1 NAME Benoîte /FAURE/
+1 SEX F
+1 BIRT
+2 DATE CAL 1798
+1 FAMS @F4@
+0 @I7@ INDI
+1 NAME Joseph /LEFÈVRE/
+1 SEX M
+1 BIRT
+2 DATE 3 MAR 1835
+1 FAMC @F4@
+1 ADOP
+2 DATE 1840
+2 FAMC @F4@
+3 ADOP WIFE
+0 @I8@ INDI
+1 NAME Guillaume /DU PONT/
+2 NPFX Messire
+2 GIVN Guillaume
+2 SURN DU PONT
+1 SEX M
+1 TITL Seigneur de la Bâtie
+1 BIRT
+2 DATE ABT 1470
+1 DEAT
+2 DATE INT 1532 (d'après son testament)
+1 FAMS @F2@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 MARC
+2 DATE 2 JAN 1774
+2 ASSO
+3 NOTE Witn : Maître Antoine /GIRAUD/, notaire royal
+1 MARR
+2 TYPE Mariage religieux
+2 DATE 12 JAN 1774
+2 PLAC Firminy, 42095, Loire, Auvergne-Rhône-Alpes, France
+2 ASSO @I5@
+3 RELA Père du marié
+3 NOTE Témoin
+2 SOUR @S1@
+3 PAGE Vue 48
+3 QUAY 2
+0 @F2@ FAM
+1 HUSB @I5@
+1 CHIL @I1@
+1 MARR
+2 TYPE Mariage religieux
+2 DATE ABT 1748
+0 @F3@ FAM
+1 HUSB @I3@
+1 WIFE @I4@
+1 MARR
+2 TYPE Mariage civil
+2 DATE 4 MAY 1820
+2 PLAC Saint-Étienne, 42218, Loire, Auvergne-Rhône-Alpes, France
+0 @F4@ FAM
+1 HUSB @I3@
+1 WIFE @I6@
+1 CHIL @I7@
+2 _FREL Adopted
+2 _MREL Natural
+1 EVEN
+2 TYPE Concubinage
+2 DATE FROM 1833 TO 1836
+1 MARR
+2 TYPE Mariage civil
+2 DATE 9 APR 1836
+0 @S1@ SOUR
+1 TITL Registres paroissiaux de Saint-Étienne
+1 AUTH Archives départementales de la Loire
+1 PUBL 3 E 218/12
+1 REFN 3E218
+2 TYPE Index de classement
+1 REPO @R1@
+2 CALN 3 E 218/12
+3 MEDI Microfilm
+1 NOTE @T4@
+0 @R1@ REPO
+1 NAME Archives départementales de la Loire
+1 ADDR 6 rue Barrouin
+2 CONT 42000 Saint-Étienne
+2 CITY Saint-Étienne
+2 POST 42000
+1 PHON 04 77 93 58 78
+0 @O1@ OBJE
+1 FILE C:\Users\Mamie\Documents\ELIE\Photos\Jean_Baptiste_Lefèvre.jpg
+2 FORM jpg
+3 TYPE Photo
+4 _MODI 8
+1 REFN 12
+2 TYPE Identité
+1 CHAN
+2 DATE 12 MAR 2004
+1 _BUBL Portrait peint vers 1790,
+2 CONC  collection familiale
+1 RESN confidential
+1 NOTE @T2@
+0 @T1@ NOTE Maître tisserand à la manufacture Neyron ; compagnon dès 1775.
+1 CONT Reçu maître en 1790 « après chef-d’œuvre ».
+0 @T2@ NOTE Portrait conservé chez l’oncle Œillet.
+0 @T3@ NOTE Témoin cité dans l'acte : Claude Bœuf, présent « par hazard ».
+0 @T4@ NOTE Collection communale, lacunes 1793-1795.
+0 TRLR
