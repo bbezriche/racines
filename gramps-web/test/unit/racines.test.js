@@ -10,7 +10,10 @@ import {
 import {applyColors} from '../../src/theme.js'
 import {RACINES_FR, withRacinesStrings} from '../../src/RacinesStrings.js'
 import {
+  analysisContents,
   analysisSummary,
+  durationFr,
+  reportWarnings,
   backupStatus,
   capitalize,
   countGenerations,
@@ -178,10 +181,35 @@ describe('Racines formatting', () => {
       analysisSummary({
         people: 2345,
         date_range: {min: '1452-01-01', max: '2024'},
-        warnings: ['a', 'b'],
+        warnings: ['a', {level: 'attention', message_fr: 'b'}],
         unknown_tags: [{tag: '_UID', count: 3}],
       })
-    ).toMatch(/^2\s345 personnes, de 1452 à 2024, 3 points à vérifier$/)
+    ).toMatch(/^2\s345 personnes, de 1452 à 2024, 2 points à vérifier$/)
+    // régression : un fichier ELIE propre annonçait « 25 points à
+    // vérifier » (balises gardées en note et remarques techniques comptées)
+    expect(
+      analysisSummary({
+        people: 9,
+        warnings: [
+          {level: 'info', message_fr: 'Remarque technique : Error'},
+          {level: 'info', message_fr: '35 ligne(s) gardées'},
+        ],
+        unknown_tags: [{tag: '_SOSA', count: 7}],
+      })
+    ).toBe('9 personnes, rien à vérifier')
+    expect(
+      analysisContents({families: 4, events: 26, sources: 1, media: 1})
+    ).toBe('4 familles, 26 événements, 1 source, 1 photo ou document.')
+    expect(durationFr(0.4)).toBe("en moins d'une seconde")
+    expect(durationFr(1)).toBe('en 1 seconde')
+    expect(durationFr(12.4)).toBe('en 12 secondes')
+    expect(
+      reportWarnings([
+        {level: 'info', message_fr: 'Remarque technique : Error: family'},
+        {level: 'info', message_fr: '35 lignes gardées'},
+        {level: 'attention', message_fr: 'Photo introuvable'},
+      ]).map(w => w.message_fr)
+    ).toEqual(['35 lignes gardées', 'Photo introuvable'])
     expect(analysisSummary({people: 1, warnings: []})).toBe(
       '1 personne, rien à vérifier'
     )

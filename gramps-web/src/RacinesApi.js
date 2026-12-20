@@ -196,22 +196,58 @@ function plural(n, one, many) {
   return `${formatNumber(n)} ${n > 1 ? many : one}`
 }
 
+// The warnings of an analysis or a report that the user should read: not the
+// « info » ones (lines kept in notes, technical remarks of Gramps)
+export function warningsToCheck(warnings) {
+  return (warnings ?? [])
+    .filter(w => typeof w === 'string' || w?.level !== 'info')
+    .map(w => (typeof w === 'string' ? w : w.message_fr))
+}
+
+// The warnings shown in the detail of a report: all but the technical
+// remarks of the Gramps importer, in English and meaningless to the user
+// (they stay in the saved report for the helper)
+export function reportWarnings(warnings) {
+  return (warnings ?? []).filter(
+    w => !(w?.level === 'info' && /^Remarque technique/.test(w.message_fr))
+  )
+}
+
 // The one-line summary of a GEDCOM analysis, such as « 2 345 personnes, de
-// 1452 à 2024, 3 points à vérifier »
+// 1452 à 2024, 3 points à vérifier ». The lines of the old software kept in
+// notes are not « points à vérifier »: nothing is lost with them.
 export function analysisSummary(analysis) {
   if (!analysis) return ''
   const parts = [plural(analysis.people ?? 0, 'personne', 'personnes')]
   const {min, max} = analysis.date_range ?? {}
   const y = v => (v ? String(v).slice(0, 4) : '')
   if (y(min) && y(max)) parts.push(`de ${y(min)} à ${y(max)}`)
-  const points =
-    (analysis.warnings?.length ?? 0) + (analysis.unknown_tags?.length ?? 0)
+  const points = warningsToCheck(analysis.warnings).length
   parts.push(
     points === 0
       ? 'rien à vérifier'
       : plural(points, 'point à vérifier', 'points à vérifier')
   )
   return parts.join(', ')
+}
+
+// « 4 familles, 26 événements, 1 source, 1 photo ou document. »
+export function analysisContents(analysis) {
+  const a = analysis ?? {}
+  return `${[
+    plural(a.families ?? 0, 'famille', 'familles'),
+    plural(a.events ?? 0, 'événement', 'événements'),
+    plural(a.sources ?? 0, 'source', 'sources'),
+    plural(a.media ?? 0, 'photo ou document', 'photos ou documents'),
+  ].join(', ')}.`
+}
+
+// « en moins d'une seconde », « en 12 secondes »
+export function durationFr(seconds) {
+  if (seconds === undefined || seconds === null) return ''
+  if (seconds < 1) return "en moins d'une seconde"
+  const n = Math.round(seconds)
+  return `en ${plural(n, 'seconde', 'secondes')}`
 }
 
 // Whether a migration report says that everything was taken over

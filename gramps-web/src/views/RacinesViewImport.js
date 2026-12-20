@@ -20,13 +20,17 @@ import {GrampsjsView} from './GrampsjsView.js'
 import {racinesStyles} from '../RacinesStyles.js'
 import '../components/GrampsjsIcon.js'
 import {
+  analysisContents,
   analysisSummary,
+  durationFr,
   formatNumber,
   formatSize,
   gedcomTagLabel,
   racinesGet,
   racinesPost,
   reportIsComplete,
+  reportWarnings,
+  warningsToCheck,
 } from '../RacinesApi.js'
 
 export const IMPORT_STEPS = [
@@ -345,29 +349,19 @@ export class RacinesViewImport extends GrampsjsView {
   _renderAnalysis() {
     if (this._missing) return this._renderMissing()
     const a = this._analysis ?? {}
-    const points = [
-      ...(a.warnings ?? []).map(w =>
-        typeof w === 'string' ? w : w.message_fr
-      ),
-      ...(a.unknown_tags ?? []).map(t =>
-        this._(
-          "%s éléments « %s » propres à l'ancien logiciel seront gardés en note",
-          formatNumber(t.count),
-          t.tag
-        )
-      ),
-    ]
+    const points = warningsToCheck(a.warnings)
+    const kept = (a.unknown_tags ?? []).map(t =>
+      this._(
+        "%s éléments « %s » propres à l'ancien logiciel seront gardés en note",
+        formatNumber(t.count),
+        t.tag
+      )
+    )
     return html`
       <h2 class="r-h2">${this._('2. Voici ce que contient votre fichier')}</h2>
       <p class="summary">${analysisSummary(a)}</p>
       <p class="r-muted">
-        ${this._(
-          '%s familles, %s événements, %s sources, %s photos ou documents.',
-          formatNumber(a.families ?? 0),
-          formatNumber(a.events ?? 0),
-          formatNumber(a.sources ?? 0),
-          formatNumber(a.media ?? 0)
-        )}
+        ${analysisContents(a)}
         ${a.source_software
           ? this._('Fichier créé par %s.', a.source_software)
           : ''}
@@ -377,6 +371,16 @@ export class RacinesViewImport extends GrampsjsView {
             <summary>${this._('Voir les points à vérifier')}</summary>
             <ul class="points">
               ${points.map(p => html`<li>${p}</li>`)}
+            </ul>
+          </details>`
+        : ''}
+      ${kept.length
+        ? html`<details class="r-details">
+            <summary>
+              ${this._('Voir ce qui sera gardé dans des notes')}
+            </summary>
+            <ul class="points">
+              ${kept.map(p => html`<li>${p}</li>`)}
             </ul>
           </details>`
         : ''}
@@ -445,9 +449,7 @@ export class RacinesViewImport extends GrampsjsView {
           ${this._(
             '%s personnes importées',
             formatNumber(r.people_imported ?? 0)
-          )}${r.duration_s
-            ? this._(' en %s secondes', Math.round(r.duration_s))
-            : ''}.
+          )}${r.duration_s === undefined ? '' : ` ${durationFr(r.duration_s)}`}.
         </p>
       </div>
       <details class="r-details">
@@ -481,9 +483,9 @@ export class RacinesViewImport extends GrampsjsView {
             )}
           </tbody>
         </table>
-        ${(r.warnings ?? []).length
+        ${reportWarnings(r.warnings).length
           ? html`<ul class="points">
-              ${r.warnings.map(
+              ${reportWarnings(r.warnings).map(
                 w =>
                   html`<li>
                     ${w.message_fr}${w.line
