@@ -1,0 +1,44 @@
+0 HEAD
+1 SOUR TEST
+1 GEDC
+2 VERS 5.5
+2 FORM LINEAGE-LINKED
+0 @I1@ INDI
+1 NAME Honoré /BLANC/
+1 SEX M
+1 BIRT
+2 DATE 5 MAY 1801
+2 SOUR @S1@
+3 PAGE Vue 7/120, acte 14
+3 DATA
+4 DATE 5 MAY 1801
+4 TEXT Le cinq mai mil huit cent un, est né Honoré Blanc…
+3 QUAY 3
+2 SOUR Témoignage oral de la grand-mère, 1985
+1 DEAT
+2 DATE 1870
+2 SOUR @S2@
+3 PAGE f° 23 v°
+1 OBJE
+2 FILE C:\Généalogie\Actes\naissance_blanc.jpg
+2 FORM jpg
+2 TITL Acte de naissance
+1 OBJE @O1@
+0 @S1@ SOUR
+1 TITL État civil de Marseille, naissances 1801
+1 ABBR EC Marseille N 1801
+1 AUTH Archives départementales des Bouches-du-Rhône
+1 REPO @R1@
+2 CALN 201 E 123
+0 @S2@ SOUR
+1 TITL Registre des décès de Marseille, 1870
+1 REPO @R1@
+0 @R1@ REPO
+1 NAME Archives départementales des Bouches-du-Rhône
+1 ADDR 18-20 rue Mirès
+2 CITY Marseille
+0 @O1@ OBJE
+1 FILE D:\Photos famille\Honoré à 60 ans.png
+2 FORM png
+1 TITL Honoré vers 1860
+0 TRLR

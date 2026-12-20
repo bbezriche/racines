@@ -1,0 +1,30 @@
+0 HEAD
+1 SOUR GENEATIQUE
+2 VERS 2010
+1 GEDC
+2 VERS 5.5
+2 FORM LINEAGE-LINKED
+1 CHAR ANSEL
+0 @I1@ INDI
+1 NAME Franðcois /BâERAUD/
+1 SEX M
+1 BIRT
+2 DATE 2 FEB 1602
+2 PLAC Chãalons-en-Champagne
+1 OCCU Maãitre d'âecole
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Hâeláene /L¦UILLET/
+1 SEX F
+1 BIRT
+2 DATE ABT 1605
+2 PLAC Reims
+1 NOTE Fille de Noèel L¶uillet, marchand drapier ; s¶ur de Zoèe.
+1 FAMS @F1@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 MARR
+2 DATE 25 NOV 1627
+2 PLAC Sainte-Mâenehould
+0 TRLR
