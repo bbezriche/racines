@@ -219,7 +219,8 @@ def test_status_defaults(client):
 def test_status_prefers_backup_module(app, client):
     class FakeBackup:
         @staticmethod
-        def get_last_backup():
+        def last_backup(tree):
+            assert tree
             return "2026-12-19T10:00:00"
 
     token = login(client).json["access_token"]
@@ -231,7 +232,7 @@ def test_status_prefers_backup_module(app, client):
 def test_status_survives_broken_backup_module(app, client):
     class BrokenBackup:
         @staticmethod
-        def get_last_backup():
+        def last_backup(tree):
             raise OSError("disque absent")
 
     app.config["RACINES_LAST_BACKUP"] = "2026-12-18T10:00:00"
@@ -242,6 +243,22 @@ def test_status_survives_broken_backup_module(app, client):
         resp = client.get(URL_STATUS, headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 200
     assert resp.json["last_backup"] == "2026-12-18T10:00:00"
+
+
+def test_status_reads_real_backup_service(tmp_path, tree):
+    """Régression : /status lisait une fonction absente du module de
+    sauvegarde et renvoyait toujours la valeur figée du lanceur."""
+    app = make_app(tree, RACINES_DATA_DIR=str(tmp_path))
+    with app.app_context():
+        add_user(name="racines", password="inutilise", role=ROLE_OWNER)
+    client = app.test_client()
+    token = login(client).json["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get(URL_STATUS, headers=headers).json["last_backup"] is None
+    resp = client.post("/api/racines/backup/run", json={}, headers=headers)
+    assert resp.status_code == 201
+    status = client.get(URL_STATUS, headers=headers).json
+    assert status["last_backup"] == resp.json["created_at"]
 
 
 @pytest.mark.parametrize(
