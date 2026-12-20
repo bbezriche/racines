@@ -1,0 +1,48 @@
+# Dépendances Python de Racines pour Windows (MSYS2 UCRT64).
+#
+# Reprend les dépendances de gramps-web-api/pyproject.toml, SAUF :
+# - PyGObject, pycairo, PyICU, Pillow, orjson, cryptography, psycopg2,
+#   rpds-py… : fournis compilés par pacman (voir build.sh), car PyPI n'a pas
+#   de roues pour le Python de MSYS2 ;
+# - psycopg2-binary : remplacé par python-psycopg2 de MSYS2 ;
+# - extras exclus (voir docs/adr/0003-empaquetage-windows.md) : IA
+#   (pydantic-ai), reconnaissance faciale (opencv), Sentry, tests.
+# gramps-web-api lui-même est installé avec --no-deps (il épingle
+# PyGObject<=3.50, plus ancien que celui de MSYS2).
+gramps>=6.0.4,<6.1.0
+imagesize
+pycountry
+Click>=7.0
+Flask>=2.1.0
+Flask-Caching>=2.0.0
+Flask-Compress>=1.17
+Flask-Cors
+Flask-JWT-Extended>=4.2.1,!=4.4.0,!=4.4.1
+Flask-Limiter>=2.9.0
+limits
+Flask-SQLAlchemy
+marshmallow>=3.13.0
+waitress
+webargs
+SQLAlchemy>=2.0.0
+pdf2image
+Pillow>=11.2.1
+orjson
+bleach[css]>=5.0.0
+jsonschema>=4
+ffmpeg-python
+boto3
+alembic
+celery[redis]
+Unidecode
+pytesseract
+gramps-object-query-language>=0.5.11,<0.6
+requests
+yclade>=0.5.0
+Authlib>=1.9.0
+gramps-gedcom7>=0.6.0
+flask-smorest
+typing-extensions>=4.13.0
+pywebpush>=2.5.0,<3.0.0
+cryptography>=47.0.0
+py-vapid>=1.7.0

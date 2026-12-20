@@ -1,0 +1,104 @@
+# Racines — guide d'installation et d'assistance (pour Brice)
+
+Ce guide est pour l'aidant. L'utilisatrice, elle, n'a qu'une chose à savoir : **double-cliquer sur l'icône « Racines » du bureau**.
+
+## 1. Installer
+
+1. Récupérer `Racines-Setup-<version>.exe` :
+   - version publiée : page **Releases** du dépôt GitHub `bbezriche/racines` ;
+   - version de test : onglet **Actions** > workflow **build-windows** > dernière exécution réussie > **Artifacts** > `Racines-Setup-<version>` (fichier zip à décompresser).
+2. Sur le PC de l'utilisatrice, double-cliquer sur l'installateur. **Aucun droit administrateur n'est demandé** : Racines s'installe pour la session Windows en cours.
+3. Windows peut afficher « Windows a protégé votre ordinateur » (l'installateur n'est pas signé) : cliquer **Informations complémentaires**, puis **Exécuter quand même**.
+4. Suivre l'assistant (licence AGPL, puis Installer). À la fin, laisser cochée **Ouvrir Racines**.
+
+Résultat : une icône **Racines** sur le bureau et dans le menu Démarrer. Racines s'ouvre dans sa propre fenêtre (Microsoft Edge en mode application, sans barre d'adresse), **sans écran de connexion**.
+
+Au premier lancement, Racines crée un arbre vide nommé « Mon arbre » et le compte propriétaire `racines`. L'import de l'arbre ELIE (GEDCOM) se fait ensuite depuis l'application.
+
+Configuration requise : Windows 10 (1809) ou 11, 64 bits, Microsoft Edge (présent d'origine). Environ 300 Mo d'espace disque pour le programme, plus l'arbre et les photos.
+
+## 2. Où sont les choses
+
+| Quoi | Où |
+|---|---|
+| Programme | `%LOCALAPPDATA%\Programs\Racines` (remplacé à chaque mise à jour) |
+| **Données** | `%LOCALAPPDATA%\Racines` (jamais touchées par une mise à jour ou une désinstallation) |
+| — arbre (base SQLite de Gramps) | `…\Racines\arbre\<identifiant>\sqlite.db` |
+| — photos et documents | `…\Racines\medias` |
+| — réglages | `…\Racines\config\racines.json` |
+| — comptes | `…\Racines\config\utilisateurs.sqlite` |
+| — sauvegardes | `…\Racines\sauvegardes` |
+| — journaux | `…\Racines\journaux\racines.log` (et `installation.log` après une mise à jour) |
+| — fichiers reconstructibles | `…\Racines\cache` (index de recherche, vignettes, profil de la fenêtre) |
+
+Pour ouvrir le dossier des données : touche Windows + R, taper `%LOCALAPPDATA%\Racines`, Entrée.
+
+Ne pas déplacer ni renommer les fichiers de `arbre` pendant que Racines est ouvert.
+
+## 3. Sauvegardes
+
+- **Automatique** : à chaque ouverture, si la dernière sauvegarde a plus de 24 h, Racines en fait une (ZIP avec l'arbre au format Gramps, un GEDCOM et les médias) dans `…\Racines\sauvegardes`, et une copie sur le disque externe s'il est branché et choisi dans les réglages de sauvegarde de l'application.
+- **Avant chaque mise à jour**, une sauvegarde est faite d'office.
+- **À la main** : depuis l'application, ou par un export GEDCOM.
+- **Le mieux** : brancher de temps en temps le disque externe. Une sauvegarde qui reste sur le même PC ne protège pas d'une panne du disque.
+
+La date de la dernière sauvegarde automatique est notée dans `config\racines.json` (`last_backup`) et renvoyée par `GET /api/racines/status`.
+
+## 4. Mises à jour
+
+### Ce que voit l'utilisatrice
+À l'ouverture, si une nouvelle version est publiée : « Une mise à jour de Racines est disponible (version X). L'installer maintenant ? ». Si elle répond **Oui** : sauvegarde, téléchargement, installation silencieuse, et Racines se rouvre tout seul au bout d'une minute environ. Si elle répond **Non**, la question reviendra à la prochaine ouverture. Sans Internet, rien ne se passe.
+
+### Publier une mise à jour (Brice)
+1. Changer la version dans `gramps-web-api/gramps_webapi/racines/version.py` (ex. `0.1.1`), commiter.
+2. Créer et pousser le tag correspondant : `git tag v0.1.1 && git push origin v0.1.1`.
+3. Le workflow **build-windows** teste, construit `Racines-Setup-0.1.1.exe` et crée la **Release** GitHub avec l'installateur et son empreinte SHA-256. Le tag doit correspondre exactement à `version.py`, sinon le workflow s'arrête.
+4. Les PC sous Racines la proposeront à leur prochaine ouverture.
+
+Le lanceur vérifie la taille et l'empreinte SHA-256 de l'installateur téléchargé avant de le lancer.
+
+### Dépôt public ou privé
+- **Dépôt public (recommandé, le plus simple)** : rien à configurer. Le code est sous licence AGPL-3.0 (comme Gramps Web) ; le publier est conforme à la licence et en respecte l'esprit. Aucune donnée personnelle n'est dans le dépôt (l'arbre reste sur le PC).
+- **Dépôt privé** : créer un jeton GitHub « fine-grained » en **lecture seule** limité au dépôt `racines` (permission *Contents: Read-only*), puis l'écrire dans `%LOCALAPPDATA%\Racines\config\racines.json` :
+  ```json
+  "update_token": "github_pat_…"
+  ```
+  (ou variable d'environnement `RACINES_UPDATE_TOKEN`). Penser à son expiration : à la date d'expiration, les mises à jour s'arrêtent en silence.
+- Autres réglages du même fichier : `update_repo` (défaut `bbezriche/racines`), `check_updates` (`false` pour couper la vérification).
+
+### Installer une version à la main
+Lancer le nouvel `Racines-Setup-<version>.exe` par-dessus : il remplace le programme et garde les données. En silencieux : `Racines-Setup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES`.
+
+## 5. Assistance à distance (Assistance rapide de Windows)
+
+L'application **Assistance rapide** (*Quick Assist*) est intégrée à Windows 10/11 ; il faut un compte Microsoft côté aidant.
+
+1. **Brice** : ouvrir *Assistance rapide* (menu Démarrer, taper « Assistance rapide ») > **Aider quelqu'un** > se connecter > un **code de sécurité** à 6 caractères s'affiche (valable 10 minutes). Le dicter par téléphone.
+2. **L'utilisatrice** : menu Démarrer, taper « Assistance rapide », l'ouvrir, saisir le code dans **Obtenir de l'aide**, puis cliquer **Autoriser** quand Brice demande le contrôle total.
+3. En fin de session, n'importe lequel des deux ferme la fenêtre d'Assistance rapide.
+
+Astuce : épingler *Assistance rapide* dans la barre des tâches de l'utilisatrice lors de l'installation.
+
+## 6. Dépannage
+
+| Symptôme | Que faire |
+|---|---|
+| L'icône ne fait rien / la fenêtre ne s'ouvre pas | Attendre 20 s (le premier lancement est plus long). Sinon lire `…\Racines\journaux\racines.log` (fin du fichier). |
+| Message « Racines n'a pas pu démarrer » | Le détail est dans `racines.log`. Causes fréquentes : disque plein, antivirus qui bloque `pythonw.exe`, dossier `arbre` déplacé. |
+| « Racines n'a pas pu ouvrir votre arbre » dans la fenêtre | Fermer la fenêtre et relancer Racines. Si cela persiste : `racines.log`. |
+| Racines est déjà ouvert (deuxième double-clic) | Normal : une nouvelle fenêtre s'ouvre sur la même session. |
+| Fenêtre fermée mais Racines semble encore tourner | Gestionnaire des tâches > terminer `pythonw.exe` (rien n'est perdu : chaque modification est enregistrée aussitôt). |
+| Recherche qui ne trouve pas une personne récemment ajoutée | Supprimer `…\Racines\cache\recherche.sqlite` puis relancer (l'index se reconstruit). |
+| Les mises à jour ne sont plus proposées | Vérifier Internet, `update_repo`, et pour un dépôt privé l'expiration du `update_token`. |
+| Revenir à une version précédente | Télécharger l'ancien `Racines-Setup-<version>.exe` (Releases) et l'installer par-dessus. Attention : si l'arbre a été migré par la version récente, restaurer aussi une sauvegarde d'avant la mise à jour. |
+| Réglages avancés (format Gramps Web) | Créer `…\Racines\config\avance.cfg` (ex. `LOG_LEVEL="DEBUG"`), relancer. À réserver au dépannage. |
+| Tout réinstaller sans perdre l'arbre | Désinstaller (Paramètres > Applications > Racines), réinstaller : les données de `%LOCALAPPDATA%\Racines` sont reprises. |
+
+### Pour aller plus loin (Brice)
+- Lancer à la main avec journal dans la console : `"%LOCALAPPDATA%\Programs\Racines\runtime\bin\python.exe" "%LOCALAPPDATA%\Programs\Racines\app\racines_launcher.py" --verbose`.
+- Options : `--headless` (sans fenêtre), `--no-update-check`, `--no-backup`, `--data-dir <dossier>` (autre dossier de données, utile pour essayer sans toucher au vrai arbre), `--port <n>`.
+- Racines n'écoute que sur `127.0.0.1` : rien n'est accessible depuis le réseau. La connexion sans mot de passe n'est acceptée que depuis ce PC, avec un secret renouvelé à chaque lancement.
+- Le compte `racines` a un mot de passe aléatoire que personne ne connaît (inutile en local). Pour en définir un : `python.exe -m gramps_webapi user set-password racines`, avec les variables `GRAMPSWEB_TREE` (`tree_name`), `GRAMPSWEB_SECRET_KEY` (`secret_key`, dans `racines.json`) et `GRAMPSWEB_USER_DB_URI=sqlite:///C:/Users/<nom>/AppData/Local/Racines/config/utilisateurs.sqlite`, Racines fermé.
+
+### Limites connues de la v0.1 (Windows)
+Pas d'assistant IA, pas de détection de visages, pas d'OCR, pas de vignettes pour les vidéos et les PDF (voir `docs/adr/0003-empaquetage-windows.md`).

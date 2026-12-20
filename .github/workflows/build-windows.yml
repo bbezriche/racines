@@ -1,0 +1,189 @@
+# Construit l'installateur Windows de Racines, le teste, et le publie.
+#
+# - à chaque push/PR : construction + test de fumée + artefact
+#   Racines-Setup-<version>.exe (onglet « Actions » > ce workflow > Artifacts) ;
+# - sur un tag v* (ex. v0.1.0) : idem + GitHub Release avec l'installateur et
+#   son empreinte SHA-256, que le lanceur de Racines détecte au démarrage.
+# Choix techniques : docs/adr/0003-empaquetage-windows.md.
+name: build-windows
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # publier la GitHub Release sur tag
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests-linux:
+    name: Tests du lanceur et du mode local (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dépendances système (GObject pour Gramps)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-gi gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 libgirepository1.0-dev \
+            libcairo2-dev pkg-config gettext
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer gramps-web-api
+        run: |
+          python -m pip install --upgrade pip
+          pip install "PyGObject<=3.50.0" pycairo
+          pip install -e "./gramps-web-api[test]" pytest-cov
+      - name: Tests API Racines
+        working-directory: gramps-web-api
+        run: python -m pytest tests/test_racines_local.py -q --cov=gramps_webapi/racines --cov-fail-under=85
+      - name: Tests du lanceur (dont bout en bout sans fenêtre)
+        working-directory: desktop
+        run: python -m pytest tests -q
+
+  windows:
+    name: Installateur Windows
+    runs-on: windows-latest
+    needs: tests-linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path gramps-web-api/gramps_webapi/racines/version.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$v") {
+            throw "Le tag ${{ github.ref_name }} ne correspond pas à la version $v (racines/version.py)"
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Racines $v"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: gramps-web/package-lock.json
+
+      - name: Construire l'interface
+        working-directory: gramps-web
+        shell: pwsh
+        env:
+          HUSKY_SKIP_INSTALL: "1"
+        run: |
+          npm ci
+          npm run build
+
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-python-gobject
+
+      - name: Assembler Python + GTK + Racines (MSYS2 UCRT64)
+        shell: msys2 {0}
+        run: bash desktop/windows/build.sh "$(cygpath -u '${{ github.workspace }}')/build"
+
+      - name: Test de fumée du dossier assemblé (hors MSYS2)
+        shell: pwsh
+        run: |
+          # PATH minimal : prouve que le dossier se suffit à lui-même
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
+          $root = "${{ github.workspace }}\build\Racines"
+          & "$root\runtime\bin\python.exe" "$root\app\smoke_test.py" `
+              --python "$root\runtime\bin\python.exe" `
+              --launcher "$root\app\racines_launcher.py" `
+              --gedcom "$root\app\tests\data\petit.ged" `
+              --data-dir "$env:RUNNER_TEMP\racines-fumee"
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content "$env:RUNNER_TEMP\racines-fumee\journaux\racines.log" -ErrorAction SilentlyContinue
+            exit 1
+          }
+
+      - name: Journal du test de fumée
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journaux-test-de-fumee
+          path: ${{ runner.temp }}/racines-fumee/journaux
+          if-no-files-found: ignore
+
+      - name: Installer Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+
+      - name: Construire l'installateur
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc /Qp `
+            "/DAppVersion=${{ steps.version.outputs.version }}" `
+            "/DSourceDir=${{ github.workspace }}\build\Racines" `
+            "/DOutputDir=${{ github.workspace }}\dist" `
+            desktop\windows\racines.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $exe = "dist\Racines-Setup-${{ steps.version.outputs.version }}.exe"
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  Racines-Setup-${{ steps.version.outputs.version }}.exe" | Out-File -Encoding ascii "$exe.sha256"
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Test de l'installateur (installation silencieuse, démarrage, désinstallation)
+        shell: pwsh
+        run: |
+          $exe = "dist\Racines-Setup-${{ steps.version.outputs.version }}.exe"
+          $p = Start-Process $exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$env:RUNNER_TEMP\install.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log"; exit 1 }
+          # l'installation silencieuse relance Racines (comme après une mise à jour) : on l'arrête
+          Start-Sleep -Seconds 20
+          Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
+          $app = "$env:LOCALAPPDATA\Programs\Racines"
+          foreach ($f in @("runtime\bin\pythonw.exe", "app\racines_launcher.py", "app\frontend\index.html")) {
+            if (-not (Test-Path "$app\$f")) { throw "Fichier manquant après installation : $f" }
+          }
+          if (-not (Test-Path "$env:USERPROFILE\Desktop\Racines.lnk") -and -not (Test-Path "$env:PUBLIC\Desktop\Racines.lnk")) {
+            throw "Raccourci bureau absent"
+          }
+          & "$app\runtime\bin\python.exe" "$app\app\smoke_test.py" `
+              --python "$app\runtime\bin\python.exe" --launcher "$app\app\racines_launcher.py" `
+              --data-dir "$env:RUNNER_TEMP\racines-installe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Racines\config" | Out-Null
+          "temoin" | Out-File "$env:LOCALAPPDATA\Racines\config\temoin.txt"
+          $u = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          if ($u.ExitCode -ne 0) { exit 1 }
+          # le désinstallateur se relance depuis %TEMP% : on attend qu'il ait fini
+          $deadline = (Get-Date).AddSeconds(120)
+          while ((Test-Path "$app\runtime") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          if (Test-Path "$app\runtime") { throw "Programme non désinstallé" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Racines\config\temoin.txt")) { throw "La désinstallation a supprimé les données !" }
+          Write-Host "Installation, démarrage et désinstallation OK (données conservées)."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Racines-Setup-${{ steps.version.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publier la release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Racines-Setup-${{ steps.version.outputs.version }}.exe
+            dist/Racines-Setup-${{ steps.version.outputs.version }}.exe.sha256
+          generate_release_notes: true
