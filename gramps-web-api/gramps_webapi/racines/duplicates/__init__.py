@@ -73,6 +73,7 @@ def _float_arg(name: str, default: float, low: float, high: float) -> float:
 
 
 @racines_bp.route("/duplicates", methods=["GET"])
+@racines_bp.doc(operationId="get_racines_duplicates")
 @require([PERM_VIEW_PRIVATE, PERM_EDIT_OBJ])
 def get_duplicates():
     """List the pairs of people who may be the same person."""
@@ -96,6 +97,7 @@ def get_duplicates():
 
 
 @racines_bp.route("/duplicates/ignore", methods=["POST"])
+@racines_bp.doc(operationId="post_racines_duplicates_ignore")
 @require([PERM_VIEW_PRIVATE, PERM_EDIT_OBJ])
 def ignore_duplicate():
     """Remember that two people are not the same person."""

@@ -50,6 +50,7 @@ def backup_now(
 
 
 @racines_bp.route("/backup/settings", methods=["GET"])
+@racines_bp.doc(operationId="get_racines_backup_settings")
 @require(PERMS)
 def get_backup_settings():
     """Return the backup settings."""
@@ -58,6 +59,7 @@ def get_backup_settings():
 
 
 @racines_bp.route("/backup/settings", methods=["PUT"])
+@racines_bp.doc(operationId="put_racines_backup_settings")
 @require(PERMS)
 def put_backup_settings():
     """Change the backup settings (only the keys given)."""
@@ -70,6 +72,7 @@ def put_backup_settings():
 
 
 @racines_bp.route("/backup/run", methods=["POST"])
+@racines_bp.doc(operationId="post_racines_backup_run")
 @require(PERMS)
 def run_backup():
     """Back up the tree now.
@@ -91,6 +94,7 @@ def run_backup():
 
 
 @racines_bp.route("/backup/list", methods=["GET"])
+@racines_bp.doc(operationId="get_racines_backup_list")
 @require(PERMS)
 def list_backups():
     """List the backups on the PC and on the external disk, newest first."""
@@ -98,6 +102,7 @@ def list_backups():
 
 
 @racines_bp.route("/backup/restore", methods=["POST"])
+@racines_bp.doc(operationId="post_racines_backup_restore")
 @require(PERMS + [PERM_DEL_OBJ])
 def restore_backup():
     """Replace the tree with a backup (a safety backup is made first)."""
@@ -138,6 +143,7 @@ def _reindex(tree: str, user_id: str) -> None:
 
 
 @racines_bp.route("/backup/drives", methods=["GET"])
+@racines_bp.doc(operationId="get_racines_backup_drives")
 @require(PERMS)
 def list_drives():
     """List the external disks plugged into the computer."""

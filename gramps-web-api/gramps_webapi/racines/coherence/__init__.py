@@ -111,6 +111,7 @@ def get_labels() -> dict:
 
 
 @racines_bp.route("/coherence/labels", methods=["GET"])
+@racines_bp.doc(operationId="get_racines_coherence_labels")
 @require([])
 def coherence_labels():
     """Return the French labels of the coherence rules."""
