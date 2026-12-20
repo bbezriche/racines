@@ -4,9 +4,9 @@ Tous les endpoints sont sous `/api/racines/`, dans le blueprint `gramps_webapi/r
 
 ## Mode local (agent Plateforme)
 - Config : `RACINES_LOCAL_MODE = True` (variable d'env `GRAMPSWEB_RACINES_LOCAL_MODE`), `RACINES_LOCAL_SECRET` (généré par le lanceur à chaque démarrage).
-- `POST /api/racines/local-login` corps `{"secret": "..."}` → `{"access_token","refresh_token"}` pour l'utilisatrice propriétaire unique. Refusé (403) si le mode local est off, si la requête ne vient pas de 127.0.0.1/::1, ou si le secret est faux.
+- `POST /api/racines/local-login` corps `{"secret": "..."}` → `{"access_token","refresh_token"}` pour l'utilisatrice propriétaire unique. Refusé (403) si le mode local est off, si la requête ne vient pas de 127.0.0.1/::1 (adresse, `Host`, et `Origin` s'il est présent ; `Origin: null` est refusé), ou si le secret est faux.
 - Le frontend (fichier `gramps-web/src/RacinesLocalLogin.js`) lit le secret dans `window.__RACINES__.secret` (injecté par le lanceur dans `index.html` servi) et se connecte sans écran de login.
-- `GET /api/racines/status` → `{"version","local_mode","tree_name","people_count","last_backup","update_available"}`.
+- `GET /api/racines/status` → `{"version","local_mode","tree_name","people_count","last_backup","update_available","busy","operations"}`. `busy` : une requête qui écrit est en cours ; `operations` : leurs libellés (« un import », « une sauvegarde », « une restauration », « une fusion », « un enregistrement »). Le lanceur, dans le même processus, attend leur fin (et celle de la sauvegarde en tâche de fond, `/backup/status`) avant de s'arrêter, 30 min au plus (`racines.operations`).
 
 ## GEDCOM et migration (agent Données)
 - `POST /api/racines/gedcom/analyze` (multipart `file`) → analyse SANS importer : `{"source_software","gedcom_version","charset_detected","people","families","events","sources","media","date_range":{"min","max"},"unknown_tags":[{"tag","count","example"}],"warnings":[...]}`.
