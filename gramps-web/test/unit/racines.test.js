@@ -279,6 +279,18 @@ describe('Racines requests', () => {
     expect(racinesResult({error: 'boom', errorDetail: {status: 500}})).toEqual({
       error: 'boom',
     })
+    // the server's kind of error, for the screens that offer a choice
+    const error = {
+      type: 'already_imported',
+      message: 'Ce fichier a été importé le 20/12/2026',
+      choices: ['replace', 'cancel'],
+    }
+    expect(
+      racinesResult({
+        error: 'x',
+        errorDetail: {status: 409, response: {error}},
+      })
+    ).toEqual({error: error.message, errorType: error.type, errorInfo: error})
   })
 
   it('counts the generations with the ancestor filter', async () => {
