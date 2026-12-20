@@ -3,7 +3,7 @@ import {
   mdiFile,
   mdiFileMusic,
   mdiFileVideo,
-  mdiImageBroken,
+  mdiImageOffOutline,
   mdiMap,
 } from '@mdi/js'
 import {isPlayableMime} from '../../src/components/GrampsjsMediaPlayer.js'
@@ -139,12 +139,16 @@ describe('grampsjs-img placeholders', () => {
     })
     fireEvent(el.shadowRoot.querySelector('img'), 'error')
     await el.updateComplete
-    expect(placeholderPath(el)).toBe(mdiImageBroken)
+    // RACINES: a missing photo shows the « photo absente » icon, in French
+    expect(placeholderPath(el)).toBe(mdiImageOffOutline)
+    expect(
+      el.shadowRoot.querySelector('svg.placeholder').getAttribute('aria-label')
+    ).toBe('Photo absente de cet ordinateur')
   })
 
   it.each([
     ['application/pdf', mdiFile],
-    ['', mdiImageBroken],
+    ['', mdiImageOffOutline],
   ])('renders the icon for a failed %s thumbnail', async (mime, path) => {
     const el = await mount('grampsjs-img', {handle: 'h', size: 300, mime})
     fireEvent(el.shadowRoot.querySelector('img'), 'error')

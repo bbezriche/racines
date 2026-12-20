@@ -6,7 +6,8 @@ import {html, css, LitElement} from 'lit'
 import {classMap} from 'lit/directives/class-map.js'
 import {ifDefined} from 'lit/directives/if-defined.js'
 import {keyed} from 'lit/directives/keyed.js'
-import {mdiImageBroken, mdiPlayCircle} from '@mdi/js'
+// RACINES: « photo absente » icon instead of a broken image
+import {mdiImageOffOutline, mdiPlayCircle} from '@mdi/js'
 
 import {sharedStyles} from '../SharedStyles.js'
 import {getMediaUrl, getThumbnailUrl, getThumbnailUrlCropped} from '../api.js'
@@ -335,7 +336,12 @@ class GrampsjsImg extends LitElement {
       return this._renderPlaceholder(this.fallbackIcon)
     }
     if (!this.mime || this.mime.startsWith('image')) {
-      return this._renderPlaceholder(mdiImageBroken, 'Error')
+      // RACINES: a photo whose file is not on this computer (e.g. from an
+      // imported GEDCOM) says so calmly, never as an error
+      return this._renderPlaceholder(
+        mdiImageOffOutline,
+        'Photo absente de cet ordinateur'
+      )
     }
     return this._renderPlaceholder(mediaIconPath(this.mime))
   }

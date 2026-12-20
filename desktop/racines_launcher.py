@@ -22,19 +22,23 @@ et le test de fumée de l'intégration continue.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import logging
 import logging.handlers
 import os
 import secrets
+import re
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from dataclasses import dataclass, field
@@ -121,6 +125,19 @@ class Paths:
     def stop_file(self) -> Path:
         return self.run / "arreter"
 
+    @property
+    def show_file(self) -> Path:
+        """Demande d'un second lancement : « remets ta fenêtre devant »."""
+        return self.run / "montrer"
+
+    @property
+    def lock_file(self) -> Path:
+        return self.run / "racines.lock"
+
+    @property
+    def instance_file(self) -> Path:
+        return self.run / "instance.json"
+
     def ensure(self) -> None:
         for path in (
             self.trees,
@@ -149,6 +166,8 @@ class Settings:
     check_updates: bool = True
     last_backup: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    # d'où viennent les réglages (voir load) ; jamais enregistré
+    status: str = field(default="ok", compare=False)
 
     KNOWN = (
         "secret_key",
@@ -162,28 +181,104 @@ class Settings:
         "last_backup",
     )
 
+    # type attendu de chaque réglage (un réglage d'un autre type est ignoré)
+    TYPES = {
+        "secret_key": (str,),
+        "port": (int,),
+        "tree_id": (str, type(None)),
+        "tree_name": (str,),
+        "user": (str,),
+        "update_repo": (str,),
+        "update_token": (str, type(None)),
+        "check_updates": (bool,),
+        "last_backup": (str, type(None)),
+    }
+
+    @staticmethod
+    def backup_path(path: Path) -> Path:
+        return path.with_suffix(".json.bak")
+
+    @staticmethod
+    def _read(path: Path) -> dict[str, Any] | None:
+        """Contenu d'un fichier de réglages, ou None s'il est illisible."""
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
     @classmethod
     def load(cls, path: Path) -> "Settings":
+        """Lit les réglages ; un fichier abîmé est mis de côté et la copie
+        ``.bak`` (dernier fichier valide) prend le relais.
+
+        ``status`` dit d'où viennent les réglages : ``ok``, ``absent`` (premier
+        lancement, ou fichier perdu), ``copie`` (repris de la copie) ou
+        ``illisible`` (valeurs par défaut).
+        """
         data: dict[str, Any] = {}
+        status = "absent"
         if path.exists():
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as exc:
-                LOG.error("Réglages illisibles (%s), valeurs par défaut", exc)
-                broken = path.with_suffix(".json.illisible")
-                shutil.copyfile(path, broken)
-        settings = cls(**{k: data[k] for k in cls.KNOWN if k in data})
+            read = cls._read(path)
+            if read is not None:
+                data, status = read, "ok"
+            else:
+                LOG.error("Réglages illisibles : %s mis de côté", path)
+                try:
+                    shutil.copyfile(path, path.with_suffix(".json.illisible"))
+                except OSError:
+                    LOG.exception("Copie des réglages illisibles impossible")
+                status = "illisible"
+        if status != "ok":
+            backup = cls._read(cls.backup_path(path))
+            if backup is not None:
+                LOG.warning("Réglages repris de la copie %s", cls.backup_path(path))
+                data, status = backup, "copie"
+        known: dict[str, Any] = {}
+        for key in cls.KNOWN:
+            if key not in data:
+                continue
+            value = data[key]
+            valid = isinstance(value, cls.TYPES[key]) and not (
+                isinstance(value, bool) and bool not in cls.TYPES[key]
+            )
+            if key == "port" and valid and not 0 <= value <= 65535:
+                valid = False
+            if valid:
+                known[key] = value
+            else:
+                LOG.error("Réglage « %s » invalide (%r) : ignoré", key, value)
+        settings = cls(**known)
         settings.extra = {k: v for k, v in data.items() if k not in cls.KNOWN}
+        settings.status = status
         if not settings.secret_key:
             settings.secret_key = secrets.token_urlsafe(48)
         return settings
 
     def save(self, path: Path) -> None:
+        """Écriture sûre : fichier temporaire écrit sur le disque, copie du
+        fichier précédent (``.bak``), puis remplacement."""
         data = {k: getattr(self, k) for k in self.KNOWN}
         data.update(self.extra)
+        text = json.dumps(data, indent=2, ensure_ascii=False)
         tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        with open(tmp, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if self._read(path) is not None:
+            shutil.copyfile(path, self.backup_path(path))
         os.replace(tmp, path)
+
+
+def write_json_atomic(path: Path, data: Any) -> None:
+    """Fichier JSON écrit d'un coup (temporaire puis remplacement)."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(data))
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, path)
 
 
 def setup_logging(paths: Paths, verbose: bool = False) -> None:
@@ -422,8 +517,14 @@ def build_app_config(
         "REPORT_DIR": str(cache / "rapports"),
         "EXPORT_DIR": str(cache / "exports"),
         "BACKUP_DIR": str(paths.backups / "gramps-web"),
-        # un seul lanceur à la fois (verrou à nous) : le verrou Gramps
-        # laissé par un arrêt brutal ne doit pas bloquer le démarrage
+        # Verrou Gramps ignoré : un seul lanceur par dossier de données grâce
+        # au verrou du lanceur (InstanceLock, pris avant tout le reste). Le
+        # verrou Gramps est un fichier « lock » posé à chaque ouverture en
+        # écriture (une par requête dans Gramps Web) : après une coupure de
+        # courant, il resterait et bloquerait Racines au démarrage suivant,
+        # et deux requêtes d'écriture simultanées se refuseraient l'une
+        # l'autre. Notre verrou, lui, est libéré par le système à la mort du
+        # processus. (Revue v0.1, I1.)
         "IGNORE_DB_LOCK": True,
         "DISABLE_TELEMETRY": True,
         "REGISTRATION_DISABLED": True,
@@ -436,6 +537,67 @@ def build_app_config(
         "RACINES_LAST_BACKUP": settings.last_backup,
         "RACINES_UPDATE_AVAILABLE": None,
     }
+
+
+class TreeMissingError(RuntimeError):
+    """L'arbre noté dans les réglages a disparu : on ne crée pas d'arbre vide."""
+
+
+def existing_trees(paths: Paths) -> list[tuple[str, str, float]]:
+    """Arbres présents sur le disque : (dossier, nom, date de modification).
+
+    Du plus récemment modifié au plus ancien.
+    """
+    found = []
+    if not paths.trees.is_dir():
+        return found
+    for folder in paths.trees.iterdir():
+        db_file = folder / "sqlite.db"
+        if not folder.is_dir() or not db_file.is_file():
+            continue
+        try:
+            name = (folder / "name.txt").read_text(encoding="utf-8").strip()
+        except OSError:
+            name = ""
+        found.append((folder.name, name or DEFAULT_TREE_NAME, db_file.stat().st_mtime))
+    found.sort(key=lambda item: item[2], reverse=True)
+    return found
+
+
+def resolve_tree(paths: Paths, settings: Settings) -> None:
+    """Retrouve l'arbre de l'utilisatrice, même si ``racines.json`` est perdu.
+
+    Revue v0.1, I8 : ne jamais démarrer en silence sur un arbre vide alors
+    qu'une base existe. Si l'arbre des réglages n'est pas sur le disque, on
+    reprend l'arbre présent (le plus récemment modifié s'il y en a plusieurs).
+    S'il n'y en a aucun alors que les réglages en nommaient un, on s'arrête
+    avec un message clair plutôt que d'en créer un vide.
+    """
+    if settings.tree_id and (paths.trees / settings.tree_id / "sqlite.db").is_file():
+        return
+    trees = existing_trees(paths)
+    if trees:
+        dirname, name, _mtime = trees[0]
+        LOG.warning(
+            "Arbre des réglages %s introuvable (réglages : %s) : reprise de "
+            "l'arbre « %s » (%s) trouvé sur le disque%s",
+            settings.tree_id,
+            settings.status,
+            name,
+            dirname,
+            f", le plus récent de {len(trees)}" if len(trees) > 1 else "",
+        )
+        settings.tree_id = dirname
+        settings.tree_name = name
+        settings.extra["arbre_retrouve_le"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        return
+    if settings.tree_id:
+        raise TreeMissingError(
+            "Votre arbre est introuvable sur cet ordinateur (dossier "
+            f"{paths.trees}). Racines ne crée pas un arbre vide à sa place. "
+            "N'importez rien et appelez Brice : vos sauvegardes sont dans "
+            f"{paths.backups}."
+        )
 
 
 def ensure_tree(settings: Settings) -> str:
@@ -507,6 +669,7 @@ def create_wsgi_app(
     """Prépare l'arbre, les comptes et l'application Flask."""
     from gramps_webapi.app import create_app
 
+    resolve_tree(paths, settings)
     ensure_tree(settings)
     migrate_user_db(paths)
     config = build_app_config(paths, settings, secret, static_dir, port)
@@ -637,17 +800,21 @@ def run_backup(
     *,
     only_if_due: bool = False,
     reason: str | None = None,
+    background: bool = False,
 ) -> bool:
     """Appelle POST /api/racines/backup/run ; tolère son absence.
 
     C'est l'API qui décide si la sauvegarde quotidienne est due
     (``only_if_due``) : elle seule connaît la date de la dernière
     sauvegarde, y compris celles faites avant un import ou une fusion.
-    Renvoie True si une sauvegarde a été faite.
+    Renvoie True si une sauvegarde a été faite (ou lancée en tâche de fond
+    avec ``background``).
     """
     body: dict[str, Any] = {}
     if only_if_due:
         body["only_if_due"] = True
+    if background:
+        body["background"] = True
     if reason:
         body["reason"] = reason
     try:
@@ -664,6 +831,9 @@ def run_backup(
         LOG.error("Sauvegarde en échec (%s) : %s", status, payload)
         return False
     payload = payload if isinstance(payload, dict) else {}
+    if status == 202:
+        LOG.info("Sauvegarde lancée en tâche de fond")
+        return True
     done = not payload.get("skipped")
     last = payload.get("created_at") if done else payload.get("last_backup")
     if last:
@@ -679,8 +849,37 @@ def run_backup(
 
 
 def maybe_backup(client: ApiClient, settings: Settings, paths: Paths, app: Any = None) -> bool:
-    """Sauvegarde quotidienne au démarrage, si l'API la juge due."""
-    return run_backup(client, settings, paths, app, only_if_due=True)
+    """Sauvegarde quotidienne au démarrage, si l'API la juge due, en tâche de
+    fond : la fenêtre s'ouvre sans attendre (revue v0.1, I9)."""
+    return run_backup(client, settings, paths, app, only_if_due=True, background=True)
+
+
+def backup_running(client: ApiClient) -> list[str]:
+    """[« une sauvegarde »] si une sauvegarde tourne en tâche de fond."""
+    try:
+        status, payload = client.request("GET", "/api/racines/backup/status", timeout=10)
+    except (urllib.error.URLError, OSError):
+        return []
+    if status == 200 and isinstance(payload, dict) and payload.get("running"):
+        return ["une sauvegarde"]
+    return []
+
+
+def start_backup_after_window(
+    client: ApiClient, settings: Settings, paths: Paths, app: Any, delay: float = 2.0
+) -> threading.Thread:
+    """Lance la sauvegarde quotidienne juste après l'ouverture de la fenêtre."""
+
+    def work() -> None:
+        time.sleep(delay)
+        try:
+            maybe_backup(client, settings, paths, app)
+        except Exception:  # journalisé ; la fenêtre reste ouverte
+            LOG.exception("Sauvegarde de démarrage impossible")
+
+    thread = threading.Thread(target=work, name="sauvegarde-demarrage", daemon=True)
+    thread.start()
+    return thread
 
 
 # --------------------------------------------------------------------------
@@ -706,6 +905,18 @@ def is_newer(candidate: str, current: str) -> bool:
     return bool(cand) and cand > cur
 
 
+# fichiers publiés avec chaque release (voir docs/adr/0008-mises-a-jour-signees.md)
+SUMS_NAME = "SHA256SUMS"
+SIGNATURE_NAME = "SHA256SUMS.minisig"
+# clé publique de signature des mises à jour, livrée à côté du lanceur ; sans
+# elle, aucune mise à jour automatique n'est proposée
+PUBLIC_KEY_FILE = LAUNCHER_DIR / "cle-mise-a-jour.pub"
+
+
+class UpdateRejected(IOError):
+    """Mise à jour refusée : signature, empreinte ou version incorrecte."""
+
+
 @dataclass
 class UpdateInfo:
     version: str
@@ -713,9 +924,31 @@ class UpdateInfo:
     download_url: str
     api_url: str
     size: int
-    # fichier « <installateur>.sha256 » publié à côté, s'il existe
-    sha256_download_url: str | None = None
-    sha256_api_url: str | None = None
+    # SHA256SUMS et sa signature minisign, publiés à côté de l'installateur
+    sums_download_url: str | None = None
+    sums_api_url: str | None = None
+    signature_download_url: str | None = None
+    signature_api_url: str | None = None
+
+
+class _NoAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """Ne renvoie pas le jeton GitHub vers un autre hôte (revue v0.1, M9).
+
+    GitHub redirige les téléchargements vers son stockage : y recopier
+    ``Authorization`` ferait fuir le jeton, et le stockage refuse une double
+    authentification.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            old_host = urllib.parse.urlsplit(req.full_url).hostname
+            if urllib.parse.urlsplit(newurl).hostname != old_host:
+                new.remove_header("Authorization")
+        return new
+
+
+_OPENER = urllib.request.build_opener(_NoAuthOnRedirect)
 
 
 def _github_request(url: str, token: str | None, accept: str) -> urllib.request.Request:
@@ -741,56 +974,181 @@ def check_for_update(
 
 
 def select_update(release: dict[str, Any], current: str) -> UpdateInfo | None:
+    """L'installateur de la release, seulement si elle est plus récente.
+
+    Jamais de retour en arrière : une sauvegarde faite par une version ne se
+    relit pas avec une version plus ancienne.
+    """
     if release.get("draft") or release.get("prerelease"):
         return None
     version = str(release.get("tag_name", "")).lstrip("vV")
     if not is_newer(version, current):
         return None
-    assets = release.get("assets") or []
-    sums = {a.get("name"): a for a in assets}
-    for asset in assets:
-        name = asset.get("name", "")
-        if name.startswith(INSTALLER_PREFIX) and name.lower().endswith(".exe"):
-            sha = sums.get(name + ".sha256") or {}
-            return UpdateInfo(
-                version=version,
-                asset_name=name,
-                download_url=asset.get("browser_download_url", ""),
-                api_url=asset.get("url", ""),
-                size=int(asset.get("size") or 0),
-                sha256_download_url=sha.get("browser_download_url"),
-                sha256_api_url=sha.get("url"),
-            )
-    return None
+    assets = {a.get("name"): a for a in release.get("assets") or []}
+    # l'installateur doit porter la version de la release
+    asset = assets.get(f"{INSTALLER_PREFIX}{version}.exe")
+    if asset is None:
+        return None
+    sums = assets.get(SUMS_NAME) or {}
+    sig = assets.get(SIGNATURE_NAME) or {}
+    return UpdateInfo(
+        version=version,
+        asset_name=asset["name"],
+        download_url=asset.get("browser_download_url", ""),
+        api_url=asset.get("url", ""),
+        size=int(asset.get("size") or 0),
+        sums_download_url=sums.get("browser_download_url"),
+        sums_api_url=sums.get("url"),
+        signature_download_url=sig.get("browser_download_url"),
+        signature_api_url=sig.get("url"),
+    )
 
 
 def _download(url: str, token: str | None, dest: Path, timeout: float = 120.0) -> None:
     # Dépôt privé : l'URL d'API avec Accept: octet-stream ; dépôt public : l'URL
     # de téléchargement directe.
     req = _github_request(url, token, "application/octet-stream")
-    with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest, "wb") as out:
+    with _OPENER.open(req, timeout=timeout) as resp, open(dest, "wb") as out:
         shutil.copyfileobj(resp, out)
 
 
-def download_update(info: UpdateInfo, token: str | None, dest_dir: Path) -> Path:
+# --- signature minisign (Ed25519) ---------------------------------------------
+
+
+def _b64(text: str) -> bytes:
+    return base64.b64decode(text.strip(), validate=True)
+
+
+def parse_public_key(text: str) -> tuple[bytes, bytes]:
+    """Clé publique minisign : (identifiant de 8 octets, clé Ed25519)."""
+    lines = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("untrusted comment:")]
+    if not lines:
+        raise UpdateRejected("Clé publique vide")
+    raw = _b64(lines[0])
+    if len(raw) != 42 or raw[:2] != b"Ed":
+        raise UpdateRejected("Clé publique minisign invalide")
+    return raw[2:10], raw[10:]
+
+
+def load_public_keys() -> list[tuple[bytes, bytes]]:
+    """Clés acceptées (fichier livré avec le lanceur) ; vide si absent."""
+    if not PUBLIC_KEY_FILE.is_file():
+        return []
+    try:
+        text = PUBLIC_KEY_FILE.read_text(encoding="ascii")
+    except (OSError, ValueError):
+        LOG.error("Clé de mise à jour illisible : %s", PUBLIC_KEY_FILE)
+        return []
+    try:
+        return [parse_public_key(text)]
+    except (UpdateRejected, ValueError):
+        LOG.error("Clé de mise à jour illisible : %s", PUBLIC_KEY_FILE)
+        return []
+
+
+def verify_minisign(data: bytes, signature: str, keys: list[tuple[bytes, bytes]]) -> str:
+    """Vérifie une signature minisign ; renvoie le commentaire de confiance.
+
+    Formats ``Ed`` (signature du fichier) et ``ED`` (signature de son
+    empreinte BLAKE2b-512, défaut de minisign), plus la signature globale qui
+    couvre le commentaire de confiance.
+    """
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    lines = signature.splitlines()
+    try:
+        if not lines[0].startswith("untrusted comment:"):
+            raise ValueError
+        sig = _b64(lines[1])
+        if not lines[2].startswith("trusted comment: "):
+            raise ValueError
+        trusted = lines[2][len("trusted comment: ") :]
+        global_sig = _b64(lines[3])
+    except (IndexError, ValueError) as exc:
+        raise UpdateRejected("Signature illisible") from exc
+    if len(sig) != 74 or len(global_sig) != 64 or sig[:2] not in (b"Ed", b"ED"):
+        raise UpdateRejected("Signature illisible")
+    algo, key_id, ed_sig = sig[:2], sig[2:10], sig[10:]
+    key = next((pk for kid, pk in keys if kid == key_id), None)
+    if key is None:
+        raise UpdateRejected("Signature faite avec une clé inconnue")
+    message = hashlib.blake2b(data, digest_size=64).digest() if algo == b"ED" else data
+    public = Ed25519PublicKey.from_public_bytes(key)
+    try:
+        public.verify(ed_sig, message)
+        public.verify(global_sig, ed_sig + trusted.encode("utf-8"))
+    except InvalidSignature as exc:
+        raise UpdateRejected("Signature invalide") from exc
+    return trusted
+
+
+def parse_sums(text: str) -> dict[str, str]:
+    """Fichier SHA256SUMS : {nom de fichier: empreinte}."""
+    sums = {}
+    for line in text.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2 and len(parts[0]) == 64:
+            sums[parts[1].lstrip("*").strip()] = parts[0].lower()
+    return sums
+
+
+def _sha256_of(handle: Any) -> str:
+    digest = hashlib.sha256()
+    for block in iter(lambda: handle.read(1 << 20), b""):
+        digest.update(block)
+    return digest.hexdigest()
+
+
+@dataclass
+class VerifiedUpdate:
+    installer: Path
+    sha256: str
+    version: str
+
+
+def download_update(
+    info: UpdateInfo, token: str | None, dest_dir: Path, keys: list[tuple[bytes, bytes]]
+) -> VerifiedUpdate:
+    """Télécharge et vérifie une mise à jour (signature, empreinte, version).
+
+    Dossier propre à l'utilisatrice (``%LOCALAPPDATA%\\Racines\\cache\\
+    mises-a-jour``), dans un sous-dossier neuf à chaque fois.
+    """
+    if not keys:
+        raise UpdateRejected("Aucune clé de vérification des mises à jour")
+    sums_url = info.sums_api_url if token else info.sums_download_url
+    sig_url = info.signature_api_url if token else info.signature_download_url
+    if not sums_url or not sig_url:
+        raise UpdateRejected("Release sans empreintes signées")
     dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / info.asset_name
-    url = info.api_url if token else info.download_url
+    for old in dest_dir.glob("v*"):
+        shutil.rmtree(old, ignore_errors=True)
+    folder = Path(tempfile.mkdtemp(prefix=f"v{info.version}-", dir=dest_dir))
     LOG.info("Téléchargement de la mise à jour %s", info.version)
-    _download(url, token, dest)
+    _download(sums_url, token, folder / SUMS_NAME, timeout=30)
+    _download(sig_url, token, folder / SIGNATURE_NAME, timeout=30)
+    sums_bytes = (folder / SUMS_NAME).read_bytes()
+    trusted = verify_minisign(
+        sums_bytes, (folder / SIGNATURE_NAME).read_text(encoding="utf-8"), keys
+    )
+    match = re.search(r"\bversion:(\S+)", trusted)
+    if match and match.group(1).lstrip("vV") != info.version:
+        raise UpdateRejected("Signature d'une autre version")
+    expected = parse_sums(sums_bytes.decode("utf-8", "replace")).get(info.asset_name)
+    if not expected:
+        raise UpdateRejected("Installateur absent des empreintes signées")
+    dest = folder / info.asset_name
+    _download(info.api_url if token else info.download_url, token, dest)
     if info.size and dest.stat().st_size != info.size:
         dest.unlink(missing_ok=True)
-        raise IOError("Téléchargement incomplet")
-    sha_url = info.sha256_api_url if token else info.sha256_download_url
-    if sha_url:
-        sum_file = dest_dir / (info.asset_name + ".sha256")
-        _download(sha_url, token, sum_file, timeout=30)
-        expected = sum_file.read_text(encoding="utf-8").split()[0].lower()
-        actual = hashlib.sha256(dest.read_bytes()).hexdigest()
-        if expected != actual:
-            dest.unlink(missing_ok=True)
-            raise IOError("Empreinte SHA-256 incorrecte")
-    return dest
+        raise UpdateRejected("Téléchargement incomplet")
+    with open(dest, "rb") as handle:
+        actual = _sha256_of(handle)
+    if actual != expected:
+        dest.unlink(missing_ok=True)
+        raise UpdateRejected("Empreinte SHA-256 incorrecte")
+    return VerifiedUpdate(dest, expected, info.version)
 
 
 def ask_yes_no(title: str, message: str) -> bool:
@@ -815,14 +1173,57 @@ def show_error(message: str) -> None:
         ctypes.windll.user32.MessageBoxW(None, message, APP_NAME, 0x10 | 0x40000)
 
 
-def start_installer(installer: Path, paths: Paths) -> None:
-    """Lance l'installateur Inno Setup en silencieux, détaché du lanceur.
+def show_info(message: str) -> None:
+    """Information à l'utilisatrice (boîte de dialogue Windows, bouton OK)."""
+    LOG.info(message)
+    if sys.platform == "win32":
+        import ctypes
 
-    L'installateur attend quelques secondes que le lanceur se ferme, remplace
-    les fichiers (jamais les données) puis relance Racines.
+        ctypes.windll.user32.MessageBoxW(None, message, APP_NAME, 0x40 | 0x40000)
+
+
+def _open_for_exec(path: Path) -> Any:
+    """Ouvre l'installateur en lecture en interdisant toute écriture.
+
+    Sous Windows, partage « lecture seule » : tant que ce fichier est ouvert,
+    aucun autre programme ne peut le modifier ni le remplacer ; l'empreinte
+    lue par ce handle est donc celle du fichier exécuté (pas de TOCTOU).
+    Ailleurs, simple ouverture (le test vérifie l'empreinte par ce handle).
+    """
+    if sys.platform != "win32":
+        return open(path, "rb")  # noqa: SIM115 (fermé par l'appelant)
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    generic_read, file_share_read, open_existing = 0x80000000, 0x1, 3
+    create_file = ctypes.windll.kernel32.CreateFileW
+    create_file.restype = wintypes.HANDLE
+    create_file.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    ]
+    handle = create_file(str(path), generic_read, file_share_read, None, open_existing, 0, None)
+    if handle in (None, wintypes.HANDLE(-1).value):
+        raise ctypes.WinError()
+    fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    return os.fdopen(fd, "rb")
+
+
+def start_installer(update: VerifiedUpdate, paths: Paths) -> None:
+    """Revérifie l'installateur juste avant de le lancer, puis le lance.
+
+    L'installateur Inno Setup (silencieux, détaché du lanceur) attend que le
+    lanceur se ferme, remplace les fichiers (jamais les données) puis relance
+    Racines.
     """
     args = [
-        str(installer),
+        str(update.installer),
         "/VERYSILENT",
         "/SUPPRESSMSGBOXES",
         "/NORESTART",
@@ -832,14 +1233,65 @@ def start_installer(installer: Path, paths: Paths) -> None:
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
         subprocess, "CREATE_NEW_PROCESS_GROUP", 0
     )
-    subprocess.Popen(args, creationflags=flags, close_fds=True)
+    with _open_for_exec(update.installer) as guard:
+        if _sha256_of(guard) != update.sha256:
+            raise UpdateRejected("L'installateur a changé depuis sa vérification")
+        # le fichier reste ouvert (sans partage en écriture) pendant le lancement
+        subprocess.Popen(args, creationflags=flags, close_fds=True)
+
+
+MSG_DISK_FULL_UPDATE = (
+    "La mise à jour est reportée : le disque est presque plein et votre arbre "
+    "n'a pas pu être sauvegardé avant. Libérez de la place, ou appelez Brice. "
+    "Racines va s'ouvrir normalement."
+)
+MSG_BACKUP_FAILED_UPDATE = (
+    "La mise à jour est reportée : votre arbre n'a pas pu être sauvegardé "
+    "avant. Racines va s'ouvrir normalement ; la mise à jour sera proposée au "
+    "prochain démarrage."
+)
+
+
+def backup_before_update(client: ApiClient) -> tuple[bool, str | None]:
+    """Sauvegarde synchrone avant mise à jour : (réussie, message si échec).
+
+    201 (faite) et 200 ``reused`` (récente, réutilisée) sont des réussites ;
+    507 (disque plein) et tout autre code sont des échecs.
+    """
+    try:
+        status, payload = client.request(
+            "POST",
+            "/api/racines/backup/run",
+            body={"reason": "avant-mise-a-jour"},
+            timeout=1800,
+        )
+    except (urllib.error.URLError, OSError) as exc:
+        LOG.error("Sauvegarde avant mise à jour impossible : %s", exc)
+        return False, MSG_BACKUP_FAILED_UPDATE
+    payload = payload if isinstance(payload, dict) else {}
+    if status == 201 or (status == 200 and payload.get("reused")):
+        LOG.info("Sauvegarde avant mise à jour : %s", payload.get("file"))
+        return True, None
+    LOG.error("Sauvegarde avant mise à jour en échec (%s) : %s", status, payload)
+    if status == 507:
+        return False, MSG_DISK_FULL_UPDATE
+    return False, MSG_BACKUP_FAILED_UPDATE
 
 
 def handle_update(
     client: ApiClient, settings: Settings, paths: Paths, app: Any, current: str
 ) -> bool:
-    """Propose et installe une mise à jour. True si le lanceur doit quitter."""
+    """Propose et installe une mise à jour. True si le lanceur doit quitter.
+
+    Ordre : release plus récente → question → téléchargement et vérification
+    (signature, empreinte) → sauvegarde obligatoire → revérification et
+    lancement de l'installateur.
+    """
     if not settings.check_updates:
+        return False
+    keys = load_public_keys()
+    if not keys:
+        LOG.warning("Pas de clé %s : mises à jour automatiques désactivées", PUBLIC_KEY_FILE)
         return False
     token = settings.update_token or os.environ.get("RACINES_UPDATE_TOKEN") or None
     info = check_for_update(settings.update_repo, current, token)
@@ -853,16 +1305,35 @@ def handle_update(
     )
     if not ask_yes_no(APP_NAME, question):
         return False
-    run_backup(client, settings, paths, app, reason="avant-mise-a-jour")
     try:
-        installer = download_update(info, token, paths.cache / "mises-a-jour")
+        update = download_update(info, token, paths.cache / "mises-a-jour", keys)
+    except UpdateRejected as exc:
+        LOG.error("Mise à jour %s refusée : %s", info.version, exc)
+        show_error(
+            "Cette mise à jour n'a pas pu être vérifiée : elle n'est pas "
+            "installée. Racines va s'ouvrir normalement. Prévenez Brice."
+            f"\n\n({exc})"
+        )
+        return False
     except (urllib.error.URLError, OSError) as exc:
         show_error(
             "La mise à jour n'a pas pu être téléchargée. Racines va s'ouvrir "
             f"normalement.\n\n({exc})"
         )
         return False
-    start_installer(installer, paths)
+    saved, message = backup_before_update(client)
+    if not saved:
+        show_error(message or MSG_BACKUP_FAILED_UPDATE)
+        return False
+    try:
+        start_installer(update, paths)
+    except (UpdateRejected, OSError) as exc:
+        LOG.error("Installation de la mise à jour refusée : %s", exc)
+        show_error(
+            "La mise à jour n'a pas pu être lancée. Racines va s'ouvrir "
+            f"normalement.\n\n({exc})"
+        )
+        return False
     return True
 
 
@@ -887,13 +1358,46 @@ def find_edge() -> str | None:
     return None
 
 
+class WindowFocus:
+    """Remet la fenêtre de Racines au premier plan (second lancement, I1).
+
+    Chaque façon d'ouvrir la fenêtre y range sa méthode ; par défaut, on ouvre
+    l'adresse dans le navigateur.
+    """
+
+    def __init__(self) -> None:
+        self.url: str | None = None
+        self._show: Callable[[], None] | None = None
+
+    def set(self, url: str, show: Callable[[], None]) -> None:
+        self.url, self._show = url, show
+
+    def show(self) -> None:
+        if self._show is not None:
+            self._show()
+        elif self.url:
+            webbrowser.open(self.url)
+
+
+WINDOW = WindowFocus()
+
+
 def open_window_webview(url: str, paths: Paths) -> bool:
     try:
         import webview
     except ImportError:
         return False
     LOG.info("Ouverture de la fenêtre (pywebview)")
-    webview.create_window(APP_NAME, url, width=1280, height=860, min_size=(900, 600))
+    window = webview.create_window(APP_NAME, url, width=1280, height=860, min_size=(900, 600))
+
+    def bring_to_front() -> None:
+        window.restore()
+        window.show()
+        # passer devant les autres fenêtres, puis redevenir une fenêtre normale
+        window.on_top = True
+        window.on_top = False
+
+    WINDOW.set(url, bring_to_front)
     kwargs: dict[str, Any] = {
         "private_mode": False,
         "storage_path": str(paths.cache / "fenetre"),
@@ -904,12 +1408,8 @@ def open_window_webview(url: str, paths: Paths) -> bool:
     return True
 
 
-def open_window_app_browser(url: str, paths: Paths) -> bool:
-    browser = find_edge()
-    if not browser:
-        return False
-    profile = paths.cache / "fenetre-edge"
-    args = [
+def edge_app_args(browser: str, url: str, profile: Path) -> list[str]:
+    return [
         browser,
         f"--app={url}",
         f"--user-data-dir={profile}",
@@ -920,6 +1420,17 @@ def open_window_app_browser(url: str, paths: Paths) -> bool:
         "--window-size=1280,860",
         "--lang=fr-FR",
     ]
+
+
+def open_window_app_browser(url: str, paths: Paths) -> bool:
+    browser = find_edge()
+    if not browser:
+        return False
+    profile = paths.cache / "fenetre-edge"
+    args = edge_app_args(browser, url, profile)
+    # Edge, relancé avec le même profil, confie la demande à la fenêtre déjà
+    # ouverte : c'est elle qui revient devant
+    WINDOW.set(url, lambda: subprocess.Popen(args))
     LOG.info("Ouverture de la fenêtre (%s --app)", Path(browser).name)
     started = time.monotonic()
     proc = subprocess.Popen(args)
@@ -947,6 +1458,7 @@ def open_window(url: str, paths: Paths) -> None:
     if open_window_app_browser(url, paths):
         return
     LOG.info("Ouverture dans le navigateur par défaut")
+    WINDOW.set(url, lambda: webbrowser.open(url))
     webbrowser.open(url)
     print(f"{APP_NAME} est ouvert sur {url} — Ctrl+C pour quitter")
     try:
@@ -961,14 +1473,83 @@ def open_window(url: str, paths: Paths) -> None:
 # --------------------------------------------------------------------------
 
 
+class InstanceLock:
+    """Un seul lanceur par dossier de données (revue v0.1, I1).
+
+    Verrou exclusif du système sur ``cache/run/racines.lock`` : ``fcntl.flock``
+    sous Linux/macOS, ``msvcrt.locking`` sous Windows. Le système le libère
+    tout seul quand le processus meurt (plantage, coupure) : pas de verrou
+    périmé à nettoyer. Le numéro du processus est écrit au début du fichier,
+    pour le journal ; l'octet verrouillé est plus loin (sous Windows, une zone
+    verrouillée ne peut pas être lue par les autres).
+    """
+
+    LOCK_OFFSET = 1 << 20
+
+    def __init__(self, path: Path):
+        self.path = path
+        self._handle: Any = None
+
+    def acquire(self) -> bool:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        handle = open(self.path, "a+b")  # noqa: SIM115 (gardé ouvert)
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                handle.seek(self.LOCK_OFFSET)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            handle.close()
+            return False
+        self._handle = handle
+        info = json.dumps({"pid": os.getpid(), "depuis": time.strftime("%Y-%m-%dT%H:%M:%S")})
+        try:
+            with open(self.path, "r+b") as out:
+                out.write(info.encode("ascii").ljust(128))
+        except OSError:
+            LOG.debug("Numéro de processus non écrit dans %s", self.path)
+        return True
+
+    def holder(self) -> dict[str, Any]:
+        """Ce que le lanceur qui tient le verrou a écrit (pour le journal)."""
+        try:
+            with open(self.path, "rb") as handle:
+                return json.loads(handle.read(128).decode("ascii").strip() or "{}")
+        except (OSError, ValueError):
+            return {}
+
+    def release(self) -> None:
+        if self._handle is None:
+            return
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                self._handle.seek(self.LOCK_OFFSET)
+                msvcrt.locking(self._handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(self._handle.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        finally:
+            self._handle.close()
+            self._handle = None
+
+
 def running_instance_url(paths: Paths) -> str | None:
     """URL d'une instance déjà lancée qui répond, sinon None."""
-    lock = paths.run / "instance.json"
     try:
-        data = json.loads(lock.read_text(encoding="utf-8"))
+        data = json.loads(paths.instance_file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    url = data.get("url")
+    url = data.get("url") if isinstance(data, dict) else None
     if not url:
         return None
     if ApiClient(url).wait_ready(timeout=1.5):
@@ -977,14 +1558,113 @@ def running_instance_url(paths: Paths) -> str | None:
 
 
 def write_instance(paths: Paths, url: str) -> None:
-    (paths.run / "instance.json").write_text(
-        json.dumps({"pid": os.getpid(), "url": url}), encoding="utf-8"
-    )
+    write_json_atomic(paths.instance_file, {"pid": os.getpid(), "url": url})
 
 
 def clear_run_files(paths: Paths) -> None:
-    for name in ("instance.json", "serveur.json", "arreter"):
-        (paths.run / name).unlink(missing_ok=True)
+    for path in (paths.instance_file, paths.server_file, paths.stop_file, paths.show_file):
+        path.unlink(missing_ok=True)
+
+
+def hand_over_to_running_instance(
+    paths: Paths,
+    lock: InstanceLock,
+    headless: bool,
+    wait: float = 120.0,
+    ack_timeout: float = 6.0,
+    poll: float = 0.5,
+) -> int:
+    """Second lancement : remettre la fenêtre de Racines devant, sans second serveur.
+
+    Le premier lanceur démarre peut-être encore (plusieurs secondes) : on
+    attend qu'il réponde. Puis on dépose le fichier « montrer » ; le premier
+    lanceur le retire et remet sa fenêtre au premier plan (ou la rouvre). S'il
+    ne répond pas, on ouvre une fenêtre sur son adresse.
+    """
+    LOG.info("Racines est déjà lancé (%s)", lock.holder() or "processus inconnu")
+    if headless:
+        LOG.error("Un autre lanceur utilise déjà %s : arrêt", paths.root)
+        return 3
+    deadline = time.monotonic() + wait
+    url = running_instance_url(paths)
+    while url is None and time.monotonic() < deadline:
+        time.sleep(poll)
+        url = running_instance_url(paths)
+    if url is None:
+        show_info(
+            "Racines est déjà en train de s'ouvrir. Patientez un instant : "
+            "la fenêtre va apparaître."
+        )
+        return 0
+    paths.show_file.write_text(str(os.getpid()), encoding="utf-8")
+    ack_deadline = time.monotonic() + ack_timeout
+    while time.monotonic() < ack_deadline:
+        if not paths.show_file.exists():
+            LOG.info("La fenêtre de Racines a été remise au premier plan")
+            return 0
+        time.sleep(min(poll, 0.2))
+    paths.show_file.unlink(missing_ok=True)
+    LOG.warning("Le premier lanceur ne répond pas : nouvelle fenêtre sur %s", url)
+    open_window(url, paths)
+    return 0
+
+
+def watch_show_requests(
+    paths: Paths, on_show: Callable[[], None], stop: threading.Event, poll: float = 0.5
+) -> threading.Thread:
+    """Fil qui répond aux seconds lancements (fichier « montrer »)."""
+
+    def run() -> None:
+        while not stop.is_set():
+            if paths.show_file.exists():
+                try:
+                    on_show()
+                except Exception:  # la fenêtre ne doit pas faire tomber Racines
+                    LOG.exception("Remise au premier plan impossible")
+                finally:
+                    # fichier retiré une fois la fenêtre montrée : c'est la
+                    # réponse qu'attend le second lancement
+                    paths.show_file.unlink(missing_ok=True)
+            stop.wait(poll)
+
+    thread = threading.Thread(target=run, name="montrer", daemon=True)
+    thread.start()
+    return thread
+
+
+# --------------------------------------------------------------------------
+# Opérations en cours à la fermeture (revue v0.1, I7)
+# --------------------------------------------------------------------------
+
+# une sauvegarde avec beaucoup de photos ou un gros import peut être long ;
+# au-delà, on arrête quand même (le journal le dit) : l'import est atomique
+# (ADR 0007) et une sauvegarde interrompue n'est qu'un .part.
+OPERATIONS_TIMEOUT = 30 * 60
+
+
+def wait_for_operations(
+    client: ApiClient | None = None, timeout: float = OPERATIONS_TIMEOUT, poll: float = 0.5
+) -> bool:
+    """Attend la fin des imports, sauvegardes et restaurations en cours,
+    y compris la sauvegarde en tâche de fond (``/backup/status``)."""
+    try:
+        from gramps_webapi.racines import operations
+    except ImportError:
+        return True
+
+    def tell(running: list[str]) -> None:
+        LOG.info("Fermeture demandée pendant : %s", ", ".join(running))
+        threading.Thread(
+            target=show_info,
+            args=(
+                f"Racines termine {running[0]}. Patientez : Racines se fermera "
+                "tout seul dans un instant. N'éteignez pas l'ordinateur.",
+            ),
+            daemon=True,
+        ).start()
+
+    extra = (lambda: backup_running(client)) if client is not None else None
+    return operations.wait_idle(timeout=timeout, poll=poll, on_wait=tell, extra=extra)
 
 
 # --------------------------------------------------------------------------
@@ -1025,15 +1705,33 @@ def main(argv: list[str] | None = None) -> int:
     fix_windowless_streams()
     args = parse_args(argv)
     paths = Paths(Path(args.data_dir) if args.data_dir else default_data_dir())
-    paths.ensure()
-    setup_logging(paths, args.verbose)
+    try:
+        paths.ensure()
+        setup_logging(paths, args.verbose)
+    except Exception as exc:  # dossier de données inaccessible
+        show_error(f"Racines n'a pas pu préparer son dossier {paths.root}.\n\n({exc})")
+        return 1
     LOG.info("Démarrage de %s %s (données : %s)", APP_NAME, racines_version(), paths.root)
+    lock = InstanceLock(paths.lock_file)
+    if not lock.acquire():
+        return hand_over_to_running_instance(paths, lock, args.headless)
+    try:
+        return run(args, paths)
+    except Exception as exc:
+        # revue v0.1, M3 : sous pythonw, une exception sans message donnerait
+        # « l'icône ne fait rien »
+        LOG.exception("Erreur inattendue")
+        show_error(
+            "Racines a rencontré un problème. Appelez Brice ; le détail est "
+            f"dans {paths.logs / 'racines.log'}.\n\n({exc})"
+        )
+        return 1
+    finally:
+        lock.release()
 
-    if not args.headless and (url := running_instance_url(paths)):
-        LOG.info("Racines est déjà ouvert : nouvelle fenêtre seulement")
-        open_window(url, paths)
-        return 0
 
+def run(args: argparse.Namespace, paths: Paths) -> int:
+    """Démarre le serveur et la fenêtre (le verrou d'instance est déjà pris)."""
     clear_run_files(paths)
     settings = Settings.load(paths.settings_file)
     port = choose_port(settings.port if args.port is None else args.port)
@@ -1042,6 +1740,10 @@ def main(argv: list[str] | None = None) -> int:
         static_dir = find_frontend_dir(args.frontend_dir)
         setup_environment(paths)
         app = create_wsgi_app(paths, settings, secret, static_dir, port)
+    except TreeMissingError as exc:
+        LOG.error("%s", exc)
+        show_error(str(exc))
+        return 1
     except Exception as exc:
         LOG.exception("Démarrage impossible")
         show_error(
@@ -1062,16 +1764,19 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     write_instance(paths, server.url)
     LOG.info("Serveur prêt sur %s", server.url)
+    WINDOW.url = server.url
+    stop_watch = threading.Event()
+    watch_show_requests(paths, WINDOW.show, stop_watch)
 
     exit_code = 0
     try:
         if not client.local_login(secret):
             raise RuntimeError("connexion locale refusée")
-        if not args.no_backup:
-            maybe_backup(client, settings, paths, app)
         if args.headless:
+            if not args.no_backup:
+                maybe_backup(client, settings, paths, app)
             info = {"url": server.url, "port": port, "secret": secret, "pid": os.getpid()}
-            paths.server_file.write_text(json.dumps(info), encoding="utf-8")
+            write_json_atomic(paths.server_file, info)
             LOG.info("Mode sans fenêtre : en attente de %s", paths.stop_file)
             wait_for_stop(paths, server)
         else:
@@ -1079,12 +1784,19 @@ def main(argv: list[str] | None = None) -> int:
                 client, settings, paths, app, racines_version()
             ):
                 return 0
+            if not args.no_backup:
+                # la fenêtre d'abord, la sauvegarde ensuite (en tâche de fond)
+                start_backup_after_window(client, settings, paths, app)
             open_window(server.url, paths)
     except Exception as exc:
         LOG.exception("Erreur pendant l'exécution")
         show_error(f"Racines a rencontré un problème : {exc}")
         exit_code = 1
     finally:
+        stop_watch.set()
+        # la fenêtre est fermée : on laisse finir import, sauvegarde ou
+        # restauration avant d'arrêter le serveur (revue v0.1, I7)
+        wait_for_operations(client)
         server.stop()
         clear_run_files(paths)
         LOG.info("Racines est fermé")

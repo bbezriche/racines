@@ -52,15 +52,23 @@ Après l'import d'un arbre, la personne de départ de l'arbre est choisie d'offi
 ## 4. Mises à jour
 
 ### Ce que voit l'utilisatrice
-À l'ouverture, si une nouvelle version est publiée : « Une mise à jour de Racines est disponible (version X). L'installer maintenant ? ». Si elle répond **Oui** : sauvegarde, téléchargement, installation silencieuse, et Racines se rouvre tout seul au bout d'une minute environ. Si elle répond **Non**, la question reviendra à la prochaine ouverture. Sans Internet, rien ne se passe.
+À l'ouverture, si une nouvelle version est publiée : « Une mise à jour de Racines est disponible (version X). L'installer maintenant ? ». Si elle répond **Oui** : téléchargement et vérification de la signature, sauvegarde (si elle échoue, par exemple disque plein, la mise à jour est reportée avec un message), installation silencieuse, et Racines se rouvre tout seul au bout d'une minute environ. Si elle répond **Non**, la question reviendra à la prochaine ouverture. Sans Internet, rien ne se passe.
+
+### Clé de signature (une seule fois, avant le 27/12/2026)
+Le lanceur n'installe que des mises à jour signées par la clé de Brice (ADR 0008). Sans le fichier `desktop/cle-mise-a-jour.pub` dans l'installateur, aucune mise à jour automatique n'est proposée.
+1. Sur le PC de Brice (Python avec `cryptography`) : `python desktop/windows/signer_mise_a_jour.py generer --sortie D:\cles-racines` (phrase de passe d'au moins 12 caractères).
+2. Garder `cle-mise-a-jour.secret.json` **hors ligne, en deux exemplaires** (clé USB + coffre). La perdre empêche toute mise à jour automatique.
+3. Commiter `desktop/cle-mise-a-jour.pub`, puis construire l'installateur qui sera installé chez l'utilisatrice.
+4. Facultatif (plus commode, moins sûr) : secrets GitHub `RACINES_SIGNING_KEY` (contenu du `.secret.json`) et `RACINES_SIGNING_PASSWORD`, et environnement `publication` avec relecture obligatoire par Brice.
 
 ### Publier une mise à jour (Brice)
 1. Changer la version dans `gramps-web-api/gramps_webapi/racines/version.py` (ex. `0.1.1`), commiter.
 2. Créer et pousser le tag correspondant : `git tag v0.1.1 && git push origin v0.1.1`.
-3. Le workflow **build-windows** teste, construit `Racines-Setup-0.1.1.exe` et crée la **Release** GitHub avec l'installateur et son empreinte SHA-256. Le tag doit correspondre exactement à `version.py`, sinon le workflow s'arrête.
-4. Les PC sous Racines la proposeront à leur prochaine ouverture.
+3. Le workflow **build-windows** teste, construit `Racines-Setup-0.1.1.exe` et crée la **Release** GitHub avec l'installateur et `SHA256SUMS`, signé (`SHA256SUMS.minisig`) si les secrets de signature existent. Le tag doit correspondre exactement à `version.py`, sinon le workflow s'arrête.
+4. Sans secrets en CI : télécharger `SHA256SUMS` de la release, puis `python desktop/windows/signer_mise_a_jour.py signer SHA256SUMS --cle D:\cles-racines\cle-mise-a-jour.secret.json --version 0.1.1` et joindre `SHA256SUMS.minisig` à la release.
+5. Les PC sous Racines la proposeront à leur prochaine ouverture.
 
-Le lanceur vérifie la taille et l'empreinte SHA-256 de l'installateur téléchargé avant de le lancer.
+Le lanceur refuse une version plus ancienne ou égale (une sauvegarde d'une version récente ne se relit pas dans une ancienne), puis vérifie la signature de `SHA256SUMS`, la version signée, la taille et l'empreinte de l'installateur, et revérifie l'empreinte juste avant de le lancer.
 
 ### Dépôt public ou privé
 - **Dépôt public (recommandé, le plus simple)** : rien à configurer. Le code est sous licence AGPL-3.0 (comme Gramps Web) ; le publier est conforme à la licence et en respecte l'esprit. Aucune donnée personnelle n'est dans le dépôt (l'arbre reste sur le PC).
@@ -91,10 +99,11 @@ Astuce : épingler *Assistance rapide* dans la barre des tâches de l'utilisatri
 | L'icône ne fait rien / la fenêtre ne s'ouvre pas | Attendre 20 s (le premier lancement est plus long). Sinon lire `…\Racines\journaux\racines.log` (fin du fichier). |
 | Message « Racines n'a pas pu démarrer » | Le détail est dans `racines.log`. Causes fréquentes : disque plein, antivirus qui bloque `pythonw.exe`, dossier `arbre` déplacé. |
 | « Racines n'a pas pu ouvrir votre arbre » dans la fenêtre | Fermer la fenêtre et relancer Racines. Si cela persiste : `racines.log`. |
-| Racines est déjà ouvert (deuxième double-clic) | Normal : une nouvelle fenêtre s'ouvre sur la même session. |
-| Fenêtre fermée mais Racines semble encore tourner | Gestionnaire des tâches > terminer `pythonw.exe` (rien n'est perdu : chaque modification est enregistrée aussitôt). |
+| Racines est déjà ouvert (deuxième double-clic) | Normal : la fenêtre déjà ouverte revient au premier plan ; aucun second Racines ne démarre (verrou `…\Racines\cache\run\racines.lock`, libéré tout seul à la fermeture ou après une coupure). |
+| Fenêtre fermée mais Racines semble encore tourner | Racines termine peut-être un import ou une sauvegarde (message « Racines termine… », 30 min au plus ; voir `racines.log`). Sinon : Gestionnaire des tâches > terminer `pythonw.exe` (un import interrompu est annulé en entier, ADR 0007). |
+| « Votre arbre est introuvable sur cet ordinateur » | Le dossier `…\Racines\arbre\<identifiant>` a disparu. Racines refuse de créer un arbre vide à sa place : restaurer le dossier, ou une sauvegarde. Si seul `racines.json` est perdu ou abîmé, Racines reprend tout seul l'arbre présent (copie `racines.json.bak`). |
 | Recherche qui ne trouve pas une personne récemment ajoutée | Supprimer `…\Racines\cache\recherche.sqlite` puis relancer (l'index se reconstruit). |
-| Les mises à jour ne sont plus proposées | Vérifier Internet, `update_repo`, et pour un dépôt privé l'expiration du `update_token`. |
+| Les mises à jour ne sont plus proposées | Vérifier Internet, `update_repo`, pour un dépôt privé l'expiration du `update_token`, la présence de `app\cle-mise-a-jour.pub` et de `SHA256SUMS.minisig` dans la release (`racines.log` dit pourquoi une mise à jour est refusée). |
 | Revenir à une version précédente | Télécharger l'ancien `Racines-Setup-<version>.exe` (Releases) et l'installer par-dessus. Attention : si l'arbre a été migré par la version récente, restaurer aussi une sauvegarde d'avant la mise à jour. |
 | Réglages avancés (format Gramps Web) | Créer `…\Racines\config\avance.cfg` (ex. `LOG_LEVEL="DEBUG"`), relancer. À réserver au dépannage. |
 | Tout réinstaller sans perdre l'arbre | Désinstaller (Paramètres > Applications > Racines), réinstaller : les données de `%LOCALAPPDATA%\Racines` sont reprises. |

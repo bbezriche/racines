@@ -8,7 +8,8 @@ l'utilisatrice n'a jamais d'écran de connexion.
 
 Sécurité : ``local-login`` est refusé (403) si le mode local est désactivé, si
 aucun secret n'est configuré, si la requête ne vient pas de la boucle locale
-(adresse, en-tête Host et, s'il est présent, en-tête Origin) ou si le secret
+(adresse, en-tête Host et, s'il est présent, en-tête Origin, ``null`` étant
+refusé) ou si le secret
 est faux. La comparaison du secret se fait en temps constant.
 """
 
@@ -30,7 +31,7 @@ from ..api.util import abort_with_message, get_db_handle, get_db_manager
 from ..api.util import get_tree_from_jwt
 from ..auth import User, user_db
 from ..auth.const import ROLE_OWNER
-from . import racines_bp
+from . import operations, racines_bp
 from .version import __version__
 
 _LOG = logging.getLogger(__name__)
@@ -59,6 +60,29 @@ def init_app(app: Flask) -> None:
     if app.config["RACINES_LOCAL_MODE"]:
         # Vie privée : aucune télémétrie depuis le PC de l'utilisatrice.
         app.config["DISABLE_TELEMETRY"] = True
+    # opérations en cours : le lanceur les attend avant de s'arrêter
+    operations.init_app(app)
+    app.before_request(_refuse_upstream_gedcom_import)
+
+
+# l'import GEDCOM de Gramps Web, sans sauvegarde avant ni conservation des
+# balises inconnues (revue v0.1, M12)
+_UPSTREAM_GEDCOM_IMPORT = "/api/importers/ged/file"
+MSG_USE_RACINES_IMPORT = (
+    "Pour importer un fichier GEDCOM, passez par « Importer un arbre » : "
+    "Racines sauvegarde votre arbre avant et garde toutes vos données."
+)
+
+
+def _refuse_upstream_gedcom_import():
+    """En mode local, l'import GEDCOM passe par la route Racines seulement."""
+    if (
+        request.method == "POST"
+        and request.path.rstrip("/") == _UPSTREAM_GEDCOM_IMPORT
+        and current_app.config.get("RACINES_LOCAL_MODE")
+    ):
+        abort_with_message(409, MSG_USE_RACINES_IMPORT, error_type="use_racines_import")
+    return None
 
 
 def is_loopback_address(addr: str | None) -> bool:
@@ -102,7 +126,10 @@ def is_local_request() -> bool:
     if not is_loopback_hostname(request.host):
         return False
     origin = request.headers.get("Origin")
-    if origin and origin != "null":
+    if origin == "null":
+        # iframe isolée, page file:// : jamais la fenêtre de Racines
+        return False
+    if origin:
         parts = urlsplit(origin)
         if parts.scheme not in ("http", "https") or not is_loopback_hostname(
             parts.netloc
@@ -206,6 +233,8 @@ def status():
         db_handle = get_db_handle()
         people_count = db_handle.get_number_of_people()
     _LOG.debug("État demandé par %s", get_jwt_identity())
+    # la requête d'état elle-même ne compte pas (GET)
+    running = operations.active()
     return (
         jsonify(
             {
@@ -216,6 +245,8 @@ def status():
                 "last_backup": _last_backup(tree_id),
                 "update_available": current_app.config.get("RACINES_UPDATE_AVAILABLE")
                 or None,
+                "busy": bool(running),
+                "operations": running,
             }
         ),
         200,

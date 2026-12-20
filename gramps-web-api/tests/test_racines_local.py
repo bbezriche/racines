@@ -126,6 +126,13 @@ def test_login_foreign_origin_refused(client):
     assert resp.status_code == 403
 
 
+def test_login_null_origin_refused(client):
+    # revue v0.1, M5 : iframe isolée ou page file://
+    resp = login(client, headers={"Origin": "null"})
+    assert resp.status_code == 403
+    assert resp.json["error"]["type"] == "not_local"
+
+
 def test_login_loopback_origin_ok(client):
     resp = login(client, headers={"Origin": "http://127.0.0.1:47321"})
     assert resp.status_code == 200
@@ -217,6 +224,8 @@ def test_status_content(app, client):
         "people_count": 0,
         "last_backup": "2026-12-20T08:00:00+00:00",
         "update_available": "0.2.0",
+        "busy": False,
+        "operations": [],
     }
 
 
@@ -235,7 +244,9 @@ def test_status_prefers_backup_module(app, client):
             return "2026-12-19T10:00:00"
 
     token = login(client).json["access_token"]
-    with patch.object(racines_local.importlib, "import_module", return_value=FakeBackup):
+    with patch.object(
+        racines_local.importlib, "import_module", return_value=FakeBackup
+    ):
         resp = client.get(URL_STATUS, headers={"Authorization": f"Bearer {token}"})
     assert resp.json["last_backup"] == "2026-12-19T10:00:00"
 
@@ -324,8 +335,91 @@ def test_local_mode_dates_in_french(tmp_path, tree):
     resp = client.post("/api/events/", json=event, headers=headers)
     assert resp.status_code == 201
     handle = resp.json[0]["new"]["handle"]
-    resp = client.get(
-        f"/api/events/{handle}?profile=self&locale=fr", headers=headers
-    )
+    resp = client.get(f"/api/events/{handle}?profile=self&locale=fr", headers=headers)
     assert resp.json["profile"]["date"] == "29 août 1987"
     client.delete(f"/api/events/{handle}", headers=headers)
+
+
+# --------------------------------------------------------------------------
+# Opérations en cours (revue v0.1, I7) et import GEDCOM amont (M12)
+# --------------------------------------------------------------------------
+
+
+def test_status_shows_running_operations(client):
+    from gramps_webapi.racines import operations
+
+    token = login(client).json["access_token"]
+    with operations.track("une sauvegarde"):
+        resp = client.get(URL_STATUS, headers={"Authorization": f"Bearer {token}"})
+    assert resp.json["busy"] is True
+    assert resp.json["operations"] == ["une sauvegarde"]
+    resp = client.get(URL_STATUS, headers={"Authorization": f"Bearer {token}"})
+    assert resp.json["busy"] is False
+
+
+def test_write_requests_are_counted_until_they_end(app, client):
+    from gramps_webapi.racines import operations
+
+    seen = {}
+
+    @app.route("/api/racines/test-operation", methods=["POST"])
+    def _test_operation():
+        seen["during"] = operations.active()
+        raise RuntimeError("panne au milieu")
+
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+    resp = client.post("/api/racines/test-operation")
+    assert resp.status_code == 500
+    assert seen["during"] == ["un enregistrement"]
+    # comptée jusqu'au bout, même quand la requête échoue
+    assert operations.active() == []
+
+
+def test_operation_labels():
+    from gramps_webapi.racines import operations
+
+    assert operations.label_for("GET", "/api/racines/status") is None
+    assert operations.label_for("POST", "/api/racines/gedcom/import") == "un import"
+    assert operations.label_for("POST", "/api/racines/backup/run") == "une sauvegarde"
+    assert (
+        operations.label_for("post", "/api/racines/backup/restore")
+        == "une restauration"
+    )
+    assert operations.label_for("PUT", "/api/people/abc") == "un enregistrement"
+
+
+def test_wait_idle(monkeypatch):
+    import threading
+
+    from gramps_webapi.racines import operations
+
+    assert operations.wait_idle(timeout=0.1) is True
+    calls = []
+    op = operations.begin("un import")
+    threading.Timer(0.3, operations.end, args=(op,)).start()
+    assert operations.wait_idle(timeout=5, poll=0.05, on_wait=calls.append) is True
+    assert calls == [["un import"]]
+    op = operations.begin("une sauvegarde")
+    try:
+        assert operations.wait_idle(timeout=0.2, poll=0.05) is False
+    finally:
+        operations.end(op)
+
+
+def test_upstream_gedcom_import_refused_in_local_mode(client):
+    token = login(client).json["access_token"]
+    resp = client.post(
+        "/api/importers/ged/file",
+        data=b"0 HEAD\n0 TRLR\n",
+        headers={"Authorization": f"Bearer {token}"},
+        content_type="application/octet-stream",
+    )
+    assert resp.status_code == 409
+    assert "Importer un arbre" in resp.json["error"]["message"]
+
+
+def test_upstream_gedcom_import_untouched_outside_local_mode(tree):
+    app = make_app(tree, RACINES_LOCAL_MODE=False)
+    resp = app.test_client().post("/api/importers/ged/file", data=b"x")
+    # refusé par l'authentification amont, pas par Racines
+    assert resp.status_code == 401

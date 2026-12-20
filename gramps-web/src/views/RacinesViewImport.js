@@ -214,6 +214,7 @@ export class RacinesViewImport extends GrampsjsView {
       _error: {state: true},
       _report: {state: true},
       _missing: {state: true},
+      _alreadyImported: {state: true},
     }
   }
 
@@ -232,6 +233,7 @@ export class RacinesViewImport extends GrampsjsView {
     this._error = ''
     this._report = null
     this._missing = false
+    this._alreadyImported = null
   }
 
   renderContent() {
@@ -406,6 +408,7 @@ export class RacinesViewImport extends GrampsjsView {
 
   _renderImporting() {
     if (this._missing) return this._renderMissing()
+    if (this._alreadyImported) return this._renderAlreadyImported()
     return html`
       <h2 class="r-h2">${this._('3. Import en cours')}</h2>
       <p>
@@ -421,6 +424,23 @@ export class RacinesViewImport extends GrampsjsView {
       ${this._error
         ? html`<p class="error" role="alert">${this._error}</p>`
         : ''}
+    `
+  }
+
+  // The same file was imported before: importing it again would put every
+  // person twice, so she chooses (the server explains why)
+  _renderAlreadyImported() {
+    return html`
+      <h2 class="r-h2">${this._('Ce fichier est déjà dans votre arbre')}</h2>
+      <p role="alert">${this._alreadyImported}</p>
+      <div class="r-actions">
+        <md-filled-button @click="${() => this._import('replace')}"
+          >${this._('Remplacer')}</md-filled-button
+        >
+        <md-text-button @click="${this._reset}"
+          >${this._('Annuler')}</md-text-button
+        >
+      </div>
     `
   }
 
@@ -506,6 +526,9 @@ export class RacinesViewImport extends GrampsjsView {
         <md-text-button href="/doublons"
           >${this._('Chercher les doublons')}</md-text-button
         >
+        <md-text-button @click="${this._reset}"
+          >${this._('Importer un autre fichier')}</md-text-button
+        >
       </div>
     `
   }
@@ -539,9 +562,12 @@ export class RacinesViewImport extends GrampsjsView {
     this._file = file
   }
 
-  _formData() {
+  _formData(ifAlreadyImported = '') {
     const data = new FormData()
     data.append('file', this._file, this._file.name)
+    if (ifAlreadyImported) {
+      data.append('if_already_imported', ifAlreadyImported)
+    }
     return data
   }
 
@@ -564,14 +590,17 @@ export class RacinesViewImport extends GrampsjsView {
     this._step = 1
   }
 
-  async _import() {
+  async _import(ifAlreadyImported = '') {
     this._step = 2
     this._error = ''
+    this._alreadyImported = null
     this._progress = 0
     const res = await racinesPost(
       this.appState,
       '/api/racines/gedcom/import',
-      this._formData(),
+      this._formData(
+        typeof ifAlreadyImported === 'string' ? ifAlreadyImported : ''
+      ),
       {
         isJson: false,
         dbChanged: true,
@@ -583,6 +612,10 @@ export class RacinesViewImport extends GrampsjsView {
     )
     if (res.missing) {
       this._missing = true
+      return
+    }
+    if (res.errorType === 'already_imported') {
+      this._alreadyImported = res.error
       return
     }
     if (res.error) {

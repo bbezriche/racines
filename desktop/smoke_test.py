@@ -2,17 +2,22 @@
 
 Démarre le lanceur dans un dossier de données neuf, puis vérifie :
 la page d'accueil (secret injecté), local-login (et son refus avec un faux
-secret), status, l'import d'un petit GEDCOM par l'endpoint existant, et
-l'arrêt propre. Utilisé sous Linux en développement et sur le runner Windows
-de l'intégration continue (avec le Python embarqué).
+secret), status, le refus d'un second lanceur sur le même dossier, l'import
+Racines du GEDCOM qui imite ELIE (et le refus de l'importer une seconde
+fois), la sauvegarde (run + list), la restauration, et l'arrêt propre.
+Utilisé sous Linux en développement et sur le runner Windows de
+l'intégration continue (avec le Python embarqué) : c'est là que se voient
+les défauts propres à Windows (fsync, verrous, chemins).
 
     python smoke_test.py [--python EXE] [--launcher FICHIER] [--frontend-dir DIR]
+                         [--gedcom FICHIER.ged] [--data-dir DOSSIER]
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import uuid
 import subprocess
 import sys
 import tempfile
@@ -22,9 +27,33 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+ELIE = HERE.parent / "tools" / "gedcom-bench" / "corpus" / "elie-6.2-ansi-cp1252.ged"
+PETIT = HERE / "tests" / "data" / "petit.ged"
+if not ELIE.is_file():  # dossier installé : le corpus est livré à côté
+    ELIE = HERE / "tests" / "data" / "elie-6.2-ansi-cp1252.ged"
+
+
+def multipart(fields: dict, file_name: str, content: bytes) -> tuple[bytes, str]:
+    """Corps multipart/form-data (champ « file » et champs texte)."""
+    boundary = uuid.uuid4().hex
+    parts = []
+    for key, value in fields.items():
+        parts.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n'
+            f"{value}\r\n".encode()
+        )
+    parts.append(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; '
+        f'filename="{file_name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
+        + content
+        + b"\r\n"
+    )
+    parts.append(f"--{boundary}--\r\n".encode())
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
 def call(method, url, token=None, body=None, data=None, ctype=None, timeout=120):
+    """Requête HTTP ; renvoie (code, corps JSON ou texte)."""
     headers = {"Accept": "application/json"}
     if body is not None:
         data = json.dumps(body).encode()
@@ -56,7 +85,7 @@ def main() -> int:
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument("--launcher", default=str(HERE / "racines_launcher.py"))
     parser.add_argument("--frontend-dir")
-    parser.add_argument("--gedcom", default=str(HERE / "tests" / "data" / "petit.ged"))
+    parser.add_argument("--gedcom", default=str(ELIE if ELIE.is_file() else PETIT))
     parser.add_argument("--data-dir")
     parser.add_argument("--timeout", type=float, default=180)
     args = parser.parse_args()
@@ -96,34 +125,90 @@ def main() -> int:
 
         status, _ = call("POST", base + "/api/racines/local-login", body={"secret": "faux"})
         check(status == 403, "local-login refuse un faux secret")
-        status, tokens = call("POST", base + "/api/racines/local-login", body={"secret": info["secret"]})
+        status, tokens = call(
+            "POST", base + "/api/racines/local-login", body={"secret": info["secret"]}
+        )
         check(status == 200 and "access_token" in tokens, "local-login accepte le bon secret")
         token = tokens["access_token"]
 
-        status, state = call("GET", base + "/api/racines/status", token=token)
+        auth = {"token": token}
+        status, state = call("GET", base + "/api/racines/status", **auth)
         check(status == 200 and state["local_mode"] is True, f"status : {state}")
-        zips = sorted((data_dir / "sauvegardes").glob("racines-*.zip"))
-        check(len(zips) == 1, f"sauvegarde du premier lancement dans sauvegardes/ ({zips})")
-        check(bool(state["last_backup"]), f"status donne la dernière sauvegarde ({state['last_backup']})")
+        # la sauvegarde de démarrage tourne en tâche de fond : on attend sa fin
+        deadline = time.monotonic() + 300
+        while True:
+            status, bstate = call("GET", base + "/api/racines/backup/status", **auth)
+            if status != 200 or not bstate.get("running") or time.monotonic() > deadline:
+                break
+            time.sleep(0.5)
+        check(
+            status == 200 and bstate["running"] is False,
+            f"sauvegarde de démarrage finie ({bstate})",
+        )
+        check(bstate["error"] is None, "sauvegarde de démarrage sans erreur")
+        status, state = call("GET", base + "/api/racines/status", **auth)
+        check(state["busy"] is False, "status : aucune opération en cours")
+        check(
+            bool(state["last_backup"]), f"sauvegarde du premier lancement ({state['last_backup']})"
+        )
 
-        ged = Path(args.gedcom).read_bytes()
+        # un second lanceur sur le même dossier ne démarre pas de serveur
+        second = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        check(second.returncode == 3, f"second lanceur refusé (code {second.returncode})")
+
+        ged_path = Path(args.gedcom)
+        body, ctype = multipart({}, ged_path.name, ged_path.read_bytes())
         status, result = call(
-            "POST",
-            base + "/api/importers/ged/file",
-            token=token,
-            data=ged,
-            ctype="application/octet-stream",
-            timeout=600,
+            "POST", base + "/api/racines/gedcom/import", data=body, ctype=ctype, timeout=600, **auth
         )
-        check(status in (200, 201, 202), f"import GEDCOM ({status})")
-        status, state = call("GET", base + "/api/racines/status", token=token)
-        check(state["people_count"] == 3, f"3 personnes après import ({state['people_count']})")
+        check(status == 201, f"import Racines du GEDCOM {ged_path.name} ({status} {result})")
+        check(result["summary"]["lost"] == 0, "aucune ligne perdue à l'import")
+        check(result["backup_file"].endswith("-avant-import.zip"), "sauvegarde avant import")
+        status, report = call(
+            "GET", base + f"/api/racines/gedcom/reports/{result['report_id']}", **auth
+        )
+        people = report["people_imported"]
+        status, state = call("GET", base + "/api/racines/status", **auth)
+        check(people > 0 and state["people_count"] == people, f"{people} personnes après import")
+        status, again = call(
+            "POST", base + "/api/racines/gedcom/import", data=body, ctype=ctype, timeout=600, **auth
+        )
+        check(
+            status == 409 and again["error"]["type"] == "already_imported",
+            "second import du même fichier refusé (pas de doublons)",
+        )
 
-        status, people = call("GET", base + "/api/people/?keys=primary_name", token=token)
-        surnames = sorted(
-            p["primary_name"]["surname_list"][0]["surname"] for p in people
+        status, persons = call("GET", base + "/api/people/?keys=primary_name", **auth)
+        surnames = {p["primary_name"]["surname_list"][0]["surname"] for p in persons}
+        check(
+            any(ch in "".join(surnames) for ch in "éèÈÉ"), f"accents conservés : {sorted(surnames)}"
         )
-        check(surnames == ["Dupré", "Dupré", "Lefèvre"], f"accents conservés : {surnames}")
+
+        status, made = call(
+            "POST",
+            base + "/api/racines/backup/run",
+            body={"reason": "manuelle"},
+            timeout=600,
+            **auth,
+        )
+        check(status == 201 and made.get("file"), f"sauvegarde à la demande ({status} {made})")
+        status, listed = call("GET", base + "/api/racines/backup/list", **auth)
+        names = [b["file"] for b in listed]
+        check(status == 200 and made["file"] in names, f"sauvegarde listée ({len(names)} au total)")
+
+        status, _ = call("POST", base + "/api/objects/delete/", timeout=600, **auth)
+        status, state = call("GET", base + "/api/racines/status", **auth)
+        check(state["people_count"] == 0, "arbre vidé avant la restauration")
+        status, restored = call(
+            "POST",
+            base + "/api/racines/backup/restore",
+            body={"file": made["file"]},
+            timeout=600,
+            **auth,
+        )
+        check(status == 200, f"restauration ({status} {restored})")
+        status, state = call("GET", base + "/api/racines/status", **auth)
+        check(state["people_count"] == people, f"{people} personnes après restauration")
     finally:
         stop_file.parent.mkdir(parents=True, exist_ok=True)
         stop_file.write_text("1")

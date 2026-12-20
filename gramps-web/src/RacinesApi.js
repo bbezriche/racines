@@ -38,6 +38,16 @@ export function racinesResult(result) {
   if (status === 404 || status === 405 || status === 501) {
     return {missing: true}
   }
+  // the server's own message and kind of error, when it gives them (e.g.
+  // « already_imported » with the choices to offer)
+  const serverError = result?.errorDetail?.response?.error
+  if (serverError?.type) {
+    return {
+      error: serverError.message || result?.error || 'Erreur inconnue',
+      errorType: serverError.type,
+      errorInfo: serverError,
+    }
+  }
   return {error: result?.error || 'Erreur inconnue'}
 }
 
