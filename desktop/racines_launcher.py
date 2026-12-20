@@ -912,6 +912,7 @@ def open_window_app_browser(url: str, paths: Paths) -> bool:
         "--disable-sync",
         "--disable-features=Translate,msEdgeSidebarV2",
         "--window-size=1280,860",
+        "--lang=fr-FR",
     ]
     LOG.info("Ouverture de la fenêtre (%s --app)", Path(browser).name)
     started = time.monotonic()
