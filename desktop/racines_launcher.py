@@ -959,7 +959,7 @@ def _github_request(url: str, token: str | None, accept: str) -> urllib.request.
 
 
 def check_for_update(
-    repo: str, current: str, token: str | None = None, timeout: float = 8.0
+    repo: str, current: str, token: str | None = None, timeout: float = 3.0
 ) -> UpdateInfo | None:
     """Dernière release GitHub si elle est plus récente et a un installateur."""
     url = f"https://api.github.com/repos/{repo}/releases/latest"
