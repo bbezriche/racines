@@ -121,6 +121,12 @@ class TestRacinesGedcomRoutes(unittest.TestCase):
         backup = rv.json["backup_file"]
         self.assertTrue(os.path.isfile(backup))
         self.assertTrue(backup.startswith(self.data_dir))
+        # régression : c'était un .gramps à part, absent de l'écran
+        # « Sauvegardes » et impossible à restaurer depuis l'application
+        self.assertTrue(backup.endswith("-avant-import.zip"), backup)
+        headers = fetch_header(self.client, role=ROLE_OWNER)
+        rv = self.client.get("/api/racines/backup/list", headers=headers)
+        self.assertIn(os.path.basename(backup), [b["file"] for b in rv.json])
 
         headers = fetch_header(self.client, role=ROLE_OWNER)
         rv = self.client.get(f"{URL}/reports/{report_id}", headers=headers)
