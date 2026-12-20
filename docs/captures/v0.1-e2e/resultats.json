@@ -3,108 +3,114 @@
     "name": "accueil-et-visite-guidee",
     "ok": true,
     "file": "01-accueil-et-visite-guidee.png",
-    "s": 2.242
+    "s": 2.077
   },
   {
     "name": "visite-passee",
     "ok": true,
     "file": "02-visite-passee.png",
-    "s": 0.599
+    "s": 0.597
   },
   {
     "name": "import-choix-du-fichier",
     "ok": true,
     "file": "03-import-choix-du-fichier.png",
-    "s": 0.43
+    "s": 0.399
   },
   {
     "name": "import-analyse",
     "ok": true,
     "file": "04-import-analyse.png",
-    "s": 0.397
+    "s": 0.385
   },
   {
     "name": "import-rapport",
     "ok": true,
     "file": "05-import-rapport.png",
-    "s": 0.416
+    "s": 0.4
   },
   {
     "name": "arbre",
     "ok": true,
     "file": "06-arbre.png",
-    "s": 4.118
+    "s": 4.117
   },
   {
     "name": "liste-des-personnes",
     "ok": true,
     "file": "07-liste-des-personnes.png",
-    "s": 0.9
+    "s": 0.883
   },
   {
     "name": "fiche",
     "ok": true,
     "file": "08-fiche.png",
-    "s": 0.852
+    "s": 0.851
   },
   {
     "name": "ajout-personne-formulaire",
     "ok": true,
     "file": "09-ajout-personne-formulaire.png",
-    "s": 0.418
+    "s": 0.4
   },
   {
     "name": "ajout-photo",
     "ok": true,
     "file": "11-ajout-photo.png",
-    "s": 3.094
+    "s": 3.067
   },
   {
     "name": "ajout-personne-fiche",
     "ok": true,
     "file": "12-ajout-personne-fiche.png",
-    "s": 0.452
+    "s": 0.45
   },
   {
     "name": "doublons",
     "ok": true,
     "file": "13-doublons.png",
-    "s": 0.85
+    "s": 0.868
   },
   {
     "name": "fusion-choix",
     "ok": true,
     "file": "14-fusion-choix.png",
-    "s": 0.921
+    "s": 0.934
   },
   {
     "name": "fusion-faite",
     "ok": true,
     "file": "15-fusion-faite.png",
-    "s": 0.439
+    "s": 0.451
   },
   {
     "name": "sauvegarder-maintenant",
     "ok": true,
     "file": "16-sauvegarder-maintenant.png",
-    "s": 1.254
+    "s": 1.264
   },
   {
     "name": "restauration-confirmation",
     "ok": true,
     "file": "17-restauration-confirmation.png",
-    "s": 1.007
+    "s": 1.001
   },
   {
     "name": "restauration-faite",
     "ok": true,
     "file": "18-restauration-faite.png",
-    "s": 0.396
+    "s": 0.4
   },
   {
     "name": "donnees-verifiees",
     "ok": true,
     "file": "19-donnees-verifiees.png",
-    "s": 0.883
+    "s": 0.9
+  },
+  {
+    "name": "reimport-propose-remplacer-ou-annuler",
+    "ok": true,
+    "file": "20-reimport-propose-remplacer-ou-annuler.png",
+    "s": 1.729
   }
 ]

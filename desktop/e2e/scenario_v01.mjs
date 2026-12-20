@@ -15,7 +15,8 @@ lanceur --headless sur un dossier vierge → interface sans écran de connexion
 → visite guidée au premier lancement, passée → import du GEDCOM qui imite
 ELIE par l'assistant → rapport → arbre (dates et noms à la française) →
 fiche → ajout d'une personne → ajout d'une photo → doublons et fusion →
-sauvegarder maintenant → restauration → vérification des données.
+sauvegarder maintenant → restauration → vérification des données →
+réimport du même fichier refusé (« Remplacer » / « Annuler »).
 
 Le navigateur est volontairement en anglais (en-US) : Racines doit
 s'afficher en français quand même.
@@ -423,6 +424,25 @@ async function main() {
       check(status.data.people_count === 9, `9 personnes (${status.data.people_count})`)
       const media = await api(page, 'GET', '/api/media/')
       check(media.data.length === 2, 'la photo ajoutée est revenue')
+    })
+
+    // revue v0.1, I2 : réimporter le même fichier ne met rien en double
+    await step(page, 'reimport-propose-remplacer-ou-annuler', async () => {
+      await go(page, base, '/importer')
+      // la page garde le rapport du premier import : on repart de zéro
+      await visibleButton(page, 'Importer un autre fichier').click()
+      await waitForText(page, '1. Choisissez le fichier de votre arbre')
+      await page.locator('input[type="file"]').setInputFiles(GEDCOM)
+      await visibleButton(page, 'Continuer').click()
+      await waitForText(page, '2. Voici ce que contient votre fichier')
+      await visibleButton(page, 'Importer mon arbre').click()
+      const body = await waitForText(page, 'Ce fichier est déjà dans votre arbre', 60000)
+      check(body.includes('mettrait toutes les personnes en double'), 'raison expliquée')
+      check(body.includes('Remplacer') && body.includes('Annuler'), 'deux choix')
+      await visibleButton(page, 'Annuler').click()
+      await waitForText(page, '1. Choisissez le fichier de votre arbre')
+      const status = await api(page, 'GET', '/api/racines/status')
+      check(status.data.people_count === 9, `toujours 9 personnes (${status.data.people_count})`)
     })
   } finally {
     const failed = results.filter(r => !r.ok)

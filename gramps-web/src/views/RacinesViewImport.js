@@ -526,6 +526,9 @@ export class RacinesViewImport extends GrampsjsView {
         <md-text-button href="/doublons"
           >${this._('Chercher les doublons')}</md-text-button
         >
+        <md-text-button @click="${this._reset}"
+          >${this._('Importer un autre fichier')}</md-text-button
+        >
       </div>
     `
   }
