@@ -18,6 +18,8 @@ import '../components/GrampsjsTaskProgressIndicator.js'
 import '../components/GrampsjsTreeQuotas.js'
 import '../components/GrampsjsUsers.js'
 import {GrampsjsView} from './GrampsjsView.js'
+// RACINES: Racines settings
+import '../RacinesSettingsCard.js'
 
 import {mdiCheck, mdiContentCopy} from '@mdi/js'
 import {
@@ -110,6 +112,10 @@ export class GrampsjsViewSettingsUser extends GrampsjsView {
       <p style="margin-top: 2.5em;">
         ${this._('Changes here only affect your account.')}
       </p>
+      <!-- RACINES: advanced mode and guided tour -->
+      <racines-settings-card
+        .appState="${this.appState}"
+      ></racines-settings-card>
 
       <grampsjs-collapsible-section
         heading="${this._('Account')}"

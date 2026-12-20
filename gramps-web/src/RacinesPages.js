@@ -1,0 +1,45 @@
+/*
+The pages of Racines, rendered by <grampsjs-pages> next to the Gramps Web
+views.
+*/
+
+import {html} from 'lit'
+import './views/RacinesViewHome.js'
+import './views/RacinesViewImport.js'
+import './views/RacinesViewDuplicates.js'
+import './views/RacinesViewBackups.js'
+import './views/RacinesViewMoreTools.js'
+
+export function renderRacinesPages(pages) {
+  const {appState} = pages
+  const {page} = appState.path
+  return html`
+    <racines-view-home
+      class="page"
+      ?active=${page === 'home'}
+      .appState="${appState}"
+      .dbInfo="${pages.dbInfo}"
+      homePersonGrampsId="${pages.settings?.homePerson ?? ''}"
+    ></racines-view-home>
+    <racines-view-import
+      class="page"
+      ?active=${page === 'importer'}
+      .appState="${appState}"
+    ></racines-view-import>
+    <racines-view-duplicates
+      class="page"
+      ?active=${page === 'doublons'}
+      .appState="${appState}"
+    ></racines-view-duplicates>
+    <racines-view-backups
+      class="page"
+      ?active=${page === 'sauvegardes'}
+      .appState="${appState}"
+    ></racines-view-backups>
+    <racines-view-more-tools
+      class="page"
+      ?active=${page === 'plus-outils'}
+      .appState="${appState}"
+    ></racines-view-more-tools>
+  `
+}
