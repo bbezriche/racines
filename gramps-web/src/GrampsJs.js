@@ -74,6 +74,8 @@ import '@material/web/dialog/dialog.js'
 import {sharedStyles} from './SharedStyles.js'
 import {applyScheme, DEFAULT_PRIMARY, DEFAULT_SECONDARY} from './theme.js'
 import {handleOIDCCallback, handleOIDCComplete} from './oidc.js'
+// RACINES: connexion automatique en mode local
+import {isRacinesLocal, racinesEnsureLoggedIn} from './RacinesLocalLogin.js'
 import {
   getTriedPlugins,
   isStillAllowed,
@@ -447,6 +449,13 @@ export class GrampsJs extends LitElement {
   }
 
   _renderLogin() {
+    // RACINES: en mode local, reconnexion automatique, jamais d'écran de connexion
+    if (isRacinesLocal()) {
+      return html`<racines-auto-login
+        .appState="${this.appState}"
+        @racines:logged-in="${this._handleReload}"
+      ></racines-auto-login>`
+    }
     return html`
       <grampsjs-login
         .appState="${this.appState}"
@@ -694,7 +703,12 @@ export class GrampsJs extends LitElement {
       this.progress = true
     }
 
-    this._loadDbInfo()
+    // RACINES: en mode local, on se connecte avant le premier chargement
+    if (isRacinesLocal()) {
+      racinesEnsureLoggedIn().then(() => this._loadDbInfo())
+    } else {
+      this._loadDbInfo()
+    }
 
     const browserLang = getBrowserLanguage()
     if (browserLang && !this.appState.settings.lang) {

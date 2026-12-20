@@ -540,5 +540,7 @@
     "Conflicts with %s": "Conflits avec %",
     "Withdrawn": "Retiré",
     "(you)": "(vous)",
-    "Registration": "Inscription"
+    "Registration": "Inscription",
+    "Opening Racines…": "Ouverture de Racines…",
+    "Racines could not open your family tree. Close this window and open Racines again. If the problem persists, call for help.": "Racines n'a pas pu ouvrir votre arbre. Fermez cette fenêtre puis rouvrez Racines. Si le problème continue, appelez Brice."
 }
