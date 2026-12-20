@@ -15,6 +15,7 @@ import {
   durationFr,
   homePersonAfterImport,
   reportWarnings,
+  backupReasonFr,
   backupStatus,
   capitalize,
   countGenerations,
@@ -293,6 +294,17 @@ describe('Racines requests', () => {
       },
     }
     expect(await countGenerations(appState, 'I0001')).toBe(6)
+  })
+
+  it('tells why a backup was made', () => {
+    // régression : la liste montrait plusieurs « Aujourd'hui à 21 h 25 »
+    // impossibles à distinguer
+    expect(backupReasonFr(null)).toBe('Sauvegarde automatique')
+    expect(backupReasonFr('avant-fusion')).toBe(
+      'Avant la réunion de deux fiches'
+    )
+    expect(backupReasonFr('manuelle')).toBe('Faite à la main')
+    expect(backupReasonFr('inconnue')).toBe('Sauvegarde automatique')
   })
 
   it('names the reason of a backup', async () => {

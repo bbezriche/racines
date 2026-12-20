@@ -25,6 +25,7 @@ import {
   formatSize,
   formatWhenFr,
   racinesGet,
+  backupReasonFr,
   racinesBackupNow,
   racinesPost,
 } from '../RacinesApi.js'
@@ -311,7 +312,11 @@ export class RacinesViewBackups extends GrampsjsView {
               ${capitalize(formatWhenFr(b.created_at)) || fileName(b.file)}
             </div>
             <div class="r-small r-muted">
-              ${[formatSize(b.size), (b.destinations ?? []).join(', ')]
+              ${[
+                backupReasonFr(b.reason),
+                formatSize(b.size),
+                (b.destinations ?? []).join(', '),
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </div>

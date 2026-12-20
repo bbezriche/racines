@@ -65,6 +65,20 @@ export function racinesBackupNow(appState, reason = 'manuelle') {
   return racinesPost(appState, '/api/racines/backup/run', {reason})
 }
 
+// Why a backup was made, in plain French, for the list of backups
+const BACKUP_REASONS = {
+  manuelle: 'Faite à la main',
+  'avant-import': "Avant l'import d'un arbre",
+  'avant-fusion': 'Avant la réunion de deux fiches',
+  'avant-restauration': 'Avant une restauration',
+  'avant-mise-a-jour': 'Avant une mise à jour de Racines',
+}
+
+export function backupReasonFr(reason) {
+  if (!reason) return 'Sauvegarde automatique'
+  return BACKUP_REASONS[reason] ?? 'Sauvegarde automatique'
+}
+
 // --- Formatting ------------------------------------------------------------
 
 const nf = new Intl.NumberFormat('fr-FR')
