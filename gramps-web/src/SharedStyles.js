@@ -3,10 +3,26 @@ import {css} from 'lit'
 export const sharedStyles = css`
   :host {
     line-height: 1.6;
-    --grampsjs-body-font-family: 'Inter var', 'Gramps Symbols', sans-serif;
-    --grampsjs-heading-font-family: 'Inter var', 'Gramps Symbols', sans-serif;
+    /* RACINES: the Windows system font first, see RacinesTheme.js */
+    --grampsjs-body-font-family: var(
+      --racines-font-family,
+      'Inter var',
+      'Gramps Symbols',
+      sans-serif
+    );
+    --grampsjs-heading-font-family: var(
+      --racines-heading-font-family,
+      'Inter var',
+      'Gramps Symbols',
+      sans-serif
+    );
     --grampsjs-mono-font-family: 'Commit Mono', monospace;
-    --md-ref-typeface-plain: 'Inter var', 'Gramps Symbols', sans-serif;
+    --md-ref-typeface-plain: var(
+      --racines-font-family,
+      'Inter var',
+      'Gramps Symbols',
+      sans-serif
+    );
     --grampsjs-body-font-size: 17px;
     font-size: var(--grampsjs-body-font-size);
     font-family: var(--grampsjs-body-font-family);
