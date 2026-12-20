@@ -33,6 +33,8 @@ import {pageTitleParts, pageTitleDetail} from '../routing.js'
 import {getViews, translate} from '../plugins/registry.js'
 import {sharedStyles, appBarIconButtonStyles} from '../SharedStyles.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
+// RACINES: help button
+import '../RacinesHelp.js'
 
 class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -491,6 +493,8 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
             ?labelled="${!this._small}"
           ></grampsjs-add-menu>`
         : ''}
+      <!-- RACINES: help on the current screen and the guided tour -->
+      <racines-help-button .appState="${this.appState}"></racines-help-button>
       <grampsjs-notification-menu
         .appState="${this.appState}"
         id="button-notifications"

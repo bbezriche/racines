@@ -82,8 +82,9 @@ import {
   pluginCodeMayRun,
 } from './plugins/loader.js'
 import {CONSENT_STORAGE_KEY, getConsent} from './plugins/install.js'
-// RACINES: plain French wording
+// RACINES: wording, guided tour and contextual help of Racines
 import {withRacinesStrings} from './RacinesStrings.js'
+import './RacinesTour.js'
 
 const MINIMUM_API_VERSION = '3.24.0'
 
@@ -297,6 +298,12 @@ export class GrampsJs extends LitElement {
       <grampsjs-object-preview
         .appState="${this.appState}"
       ></grampsjs-object-preview>
+      ${
+        /* RACINES: guided tour on first launch */
+        this.loadingState === LOADING_STATE_READY
+          ? html`<racines-tour .appState="${this.appState}"></racines-tour>`
+          : ''
+      }
     `
   }
 
