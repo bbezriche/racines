@@ -37,12 +37,17 @@ Ne pas déplacer ni renommer les fichiers de `arbre` pendant que Racines est ouv
 
 ## 3. Sauvegardes
 
-- **Automatique** : à chaque ouverture, si la dernière sauvegarde a plus de 24 h, Racines en fait une (ZIP avec l'arbre au format Gramps, un GEDCOM et les médias) dans `…\Racines\sauvegardes`, et une copie sur le disque externe s'il est branché et choisi dans les réglages de sauvegarde de l'application.
-- **Avant chaque mise à jour**, une sauvegarde est faite d'office.
-- **À la main** : depuis l'application, ou par un export GEDCOM.
+- **Automatique** : à chaque ouverture, le lanceur demande à Racines la sauvegarde quotidienne ; elle est faite si la dernière (de n'importe quel type) a plus de 24 h. C'est un ZIP (l'arbre au format Gramps, un GEDCOM 7 et les médias) rangé dans `…\Racines\sauvegardes`, avec une copie sur le disque externe s'il est branché et choisi dans les réglages de sauvegarde de l'application.
+- **Avant chaque import, chaque réunion de deux fiches (doublons), chaque restauration et chaque mise à jour**, une sauvegarde est faite d'office, dans le même dossier. L'écran « Sauvegarde » de l'application dit pour chacune pourquoi elle a été faite et permet d'y revenir en un clic.
+- **À la main** : bouton « Sauvegarder maintenant » (accueil ou écran « Sauvegarde »), ou par un export GEDCOM.
 - **Le mieux** : brancher de temps en temps le disque externe. Une sauvegarde qui reste sur le même PC ne protège pas d'une panne du disque.
 
-La date de la dernière sauvegarde automatique est notée dans `config\racines.json` (`last_backup`) et renvoyée par `GET /api/racines/status`.
+Les 30 dernières sauvegardes sont gardées (réglable). La date de la dernière sauvegarde est tenue par l'application (`…\Racines\trees\<identifiant>\sauvegarde-etat.json`) et renvoyée par `GET /api/racines/status` ; le lanceur en garde une copie dans `config\racines.json` (`last_backup`).
+
+### Formats français
+Sans aucun réglage : dates « 29 août 1987 », « 1er août 1987 », « vers 1650 », « entre 1700 et 1710 », « 3 brumaire an VIII » ; noms « DUPONT Jean » (patronyme en capitales, comme Heredis) ; interface en français même si Windows ou Edge sont dans une autre langue. Voir `docs/adr/0005-formats-francais.md`.
+
+Après l'import d'un arbre, la personne de départ de l'arbre est choisie d'office (plus petit numéro Sosa d'ELIE, sinon la première personne du fichier) ; elle se change depuis n'importe quelle fiche.
 
 ## 4. Mises à jour
 
@@ -93,6 +98,17 @@ Astuce : épingler *Assistance rapide* dans la barre des tâches de l'utilisatri
 | Revenir à une version précédente | Télécharger l'ancien `Racines-Setup-<version>.exe` (Releases) et l'installer par-dessus. Attention : si l'arbre a été migré par la version récente, restaurer aussi une sauvegarde d'avant la mise à jour. |
 | Réglages avancés (format Gramps Web) | Créer `…\Racines\config\avance.cfg` (ex. `LOG_LEVEL="DEBUG"`), relancer. À réserver au dépannage. |
 | Tout réinstaller sans perdre l'arbre | Désinstaller (Paramètres > Applications > Racines), réinstaller : les données de `%LOCALAPPDATA%\Racines` sont reprises. |
+
+### Vérifier une version avant de la publier (Brice)
+Le scénario de bout en bout rejoue tout le parcours de l'utilisatrice dans un vrai navigateur, sur un dossier de données vierge (import ELIE, arbre, fiche, ajout d'une personne avec photo, doublons et fusion, sauvegarde, restauration) et range une capture par étape dans `docs/captures/v0.1-e2e/` :
+
+```
+cd gramps-web && npm ci && npm run build && cd ..
+npm i -g playwright && npx playwright install chromium
+RACINES_PYTHON=python node desktop/e2e/scenario_v01.mjs
+```
+
+Toutes les étapes doivent être « OK » ; le détail est dans `docs/captures/v0.1-e2e/resultats.json`.
 
 ### Pour aller plus loin (Brice)
 - Lancer à la main avec journal dans la console : `"%LOCALAPPDATA%\Programs\Racines\runtime\bin\python.exe" "%LOCALAPPDATA%\Programs\Racines\app\racines_launcher.py" --verbose`.
