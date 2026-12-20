@@ -19,6 +19,7 @@ import '../components/GrampsjsIcon.js'
 import {fireEvent} from '../util.js'
 import {
   formatDateFr,
+  pairsWithout,
   racinesBackupNow,
   racinesGet,
   racinesPost,
@@ -390,7 +391,9 @@ export class RacinesViewDuplicates extends GrampsjsStaleDataMixin(
       fireEvent(this, 'grampsjs:error', {message: result.error})
       return
     }
+    // la fiche réunie n'existe plus : toutes ses paires disparaissent (M10)
     this._removePair(pair)
+    this._pairs = pairsWithout(this._pairs, titanic)
     this._message = this._('Les deux fiches ont été réunies.')
   }
 

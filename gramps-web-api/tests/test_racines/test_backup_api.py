@@ -112,11 +112,18 @@ def test_run_backup_contents(racines, external):
         assert archive.testzip() is None
         ged = archive.read("arbre-gedcom7.ged").decode("utf-8-sig")
     assert "arbre.gramps" in names
-    assert any(name.startswith("medias/") for name in names)
+    # format 2 : les médias sont dans le dossier partagé, pas dans le ZIP
+    assert not any(name.startswith("medias/") for name in names)
     assert manifest["format"] == "racines-sauvegarde"
+    assert manifest["format_version"] == 2
+    assert manifest["tree"]["id"] == racines.tree_id
     assert manifest["counts"]["people"] == EXAMPLE_PEOPLE
     assert manifest["media"]["included"] is True
     assert manifest["media"]["count"] > 0
+    for entry in manifest["media"]["files"]:
+        for folder in (os.path.dirname(local), external):
+            blob = service.blob_path(os.path.join(folder, "racines-medias"), entry["sha256"])
+            assert os.path.getsize(blob) == entry["size"]
     assert manifest["created_at"] == result["created_at"]
     assert {entry["name"] for entry in manifest["files"]} == set(names) - {"manifeste.json"}
     assert "0 HEAD" in ged and "2 VERS 7" in ged
@@ -129,8 +136,8 @@ def test_run_without_media_and_external_absent(racines, external):
     assert rv.status_code == 201
     assert len(rv.json["destinations"]) == 1
     assert any("pas branché" in warning for warning in rv.json["warnings"])
-    with zipfile.ZipFile(rv.json["destinations"][0]) as archive:
-        assert not any(n.startswith("medias/") for n in archive.namelist())
+    manifest = service.read_manifest(rv.json["destinations"][0])
+    assert manifest["media"] == {"included": False}
     _put(racines, {"include_media": True, "external_dir": None})
 
 
@@ -189,12 +196,18 @@ def test_list(racines, external):
 
 
 def test_rotation(racines):
+    """« keep » ne vaut que pour les sauvegardes quotidiennes : les sauvegardes
+    d'avant fusion ou d'avant import ne sont pas emportées (B2)."""
     settings = racines.client.get(f"{URL}/settings", headers=racines.headers()).json
+    assert _run(racines, reason="avant-import").status_code == 201
     _put(racines, {"keep": 2})
     for _ in range(3):
-        assert _run(racines).status_code == 201
-    names = [n for n in os.listdir(settings["local_dir"]) if n.endswith(".zip")]
-    assert len(names) == 2
+        assert _run(racines, only_if_due=False).status_code == 201
+    listed = racines.client.get(f"{URL}/list", headers=racines.headers()).json
+    daily = [b for b in listed if b["reason"] is None and b["valid"]]
+    assert len(daily) == 2
+    assert any(b["reason"] == "avant-import" for b in listed)
+    assert any(b["reason"] == "avant-fusion" for b in listed)
     _put(racines, {"keep": 30})
 
 
@@ -292,22 +305,23 @@ def test_drives_endpoint(racines):
 
 
 def test_rotation_order_within_one_second(tmp_path):
+    """Dans la même seconde, « -10 » est plus récent que « -2 »."""
     names = [
         "racines-20261220-101500.zip",
         "racines-20261220-101500-2.zip",
         "racines-20261220-101500-10.zip",
-        "racines-20261220-101459-avant-restauration.zip",
-        "autre-fichier.zip",
     ]
-    for name in names:
-        (tmp_path / name).write_bytes(b"")
-    deleted = service.rotate(str(tmp_path), keep=2, protect="racines-20261220-101500-10.zip")
-    assert sorted(deleted) == [
-        "racines-20261220-101459-avant-restauration.zip",
-        "racines-20261220-101500.zip",
+    stamp = "2026-12-20T10:15:00+01:00"
+    entries = [
+        {
+            "name": name,
+            "manifest": {"tree": {"id": "t"}, "reason": None, "created_at": stamp},
+            "created": datetime.fromisoformat(stamp),
+        }
+        for name in names
     ]
-    assert sorted(os.listdir(tmp_path)) == [
-        "autre-fichier.zip",
-        "racines-20261220-101500-10.zip",
-        "racines-20261220-101500-2.zip",
+    entries.sort(key=lambda e: (e["created"], service.sort_key(e["name"])), reverse=True)
+    now = datetime.fromisoformat(stamp)
+    assert service.plan_rotation(entries, "t", keep=2, now=now) == [
+        "racines-20261220-101500.zip"
     ]
