@@ -82,6 +82,8 @@ import {
   pluginCodeMayRun,
 } from './plugins/loader.js'
 import {CONSENT_STORAGE_KEY, getConsent} from './plugins/install.js'
+// RACINES: plain French wording
+import {withRacinesStrings} from './RacinesStrings.js'
 
 const MINIMUM_API_VERSION = '3.24.0'
 
@@ -762,7 +764,11 @@ export class GrampsJs extends LitElement {
 
   async _loadFrontendStrings(lang) {
     const additionalStrings = await getFrontendStrings(lang)
-    const strings = {...this.appState.i18n.strings, ...additionalStrings}
+    // RACINES: plain French wording on top of the translations
+    const strings = withRacinesStrings(
+      {...this.appState.i18n.strings, ...additionalStrings},
+      lang
+    )
     this._updateAppState({i18n: {strings, lang}})
   }
 
@@ -1238,6 +1244,8 @@ export class GrampsJs extends LitElement {
         const additionalStrings = await getFrontendStrings(lang)
         _strings = Object.assign(additionalStrings, _strings)
       }
+      // RACINES: plain French wording on top of the translations
+      _strings = withRacinesStrings(_strings, lang)
       this._updateAppState({i18n: {strings: _strings, lang}})
     }
     this._loadingStrings = false

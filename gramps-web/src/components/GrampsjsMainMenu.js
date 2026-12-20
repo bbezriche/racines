@@ -31,6 +31,15 @@ import {
   mdiTimeline,
   mdiTimelineOutline,
   mdiPuzzleOutline,
+  // RACINES: icons of the Racines pages
+  mdiAccountMultipleCheck,
+  mdiAccountMultipleCheckOutline,
+  mdiCloudCheck,
+  mdiCloudCheckOutline,
+  mdiDotsHorizontalCircle,
+  mdiDotsHorizontalCircleOutline,
+  mdiFileImport,
+  mdiFileImportOutline,
 } from '@mdi/js'
 import {sharedStyles} from '../SharedStyles.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
@@ -89,6 +98,33 @@ const GROUPS = [
       label: 'Revisions',
     },
   ],
+  // RACINES: the Racines pages in the advanced mode
+  [
+    {
+      id: 'racines-backups',
+      href: '/sauvegardes',
+      pages: ['sauvegardes'],
+      label: 'Sauvegardes',
+    },
+    {
+      id: 'racines-duplicates',
+      href: '/doublons',
+      pages: ['doublons'],
+      label: 'Doublons possibles',
+    },
+    {
+      id: 'racines-import',
+      href: '/importer',
+      pages: ['importer'],
+      label: 'Importer mon ancien arbre',
+    },
+    {
+      id: 'racines-more',
+      href: '/plus-outils',
+      pages: ['plus-outils'],
+      label: "Plus d'outils",
+    },
+  ],
 ]
 
 // [outline, filled] icons; a single one where MDI has no outline variant
@@ -108,6 +144,14 @@ const ICONS = {
   reports: [mdiFileExportOutline, mdiFileExport],
   export: [mdiDownloadOutline, mdiDownload],
   revisions: [mdiSourceCommit],
+  // RACINES: the Racines pages
+  'racines-backups': [mdiCloudCheckOutline, mdiCloudCheck],
+  'racines-duplicates': [
+    mdiAccountMultipleCheckOutline,
+    mdiAccountMultipleCheck,
+  ],
+  'racines-import': [mdiFileImportOutline, mdiFileImport],
+  'racines-more': [mdiDotsHorizontalCircleOutline, mdiDotsHorizontalCircle],
 }
 
 class GrampsjsMainMenu extends GrampsjsAppStateMixin(LitElement) {
