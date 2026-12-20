@@ -1,21 +1,24 @@
-# Construit l'installateur Windows de Racines, le teste, et le publie.
+# Teste Racines, construit l'installateur Windows, le teste, et le publie.
 #
-# - à chaque push/PR : construction + test de fumée + artefact
-#   Racines-Setup-<version>.exe (onglet « Actions » > ce workflow > Artifacts) ;
-# - sur un tag v* (ex. v0.1.0) : idem + GitHub Release avec l'installateur et
-#   son empreinte SHA-256, que le lanceur de Racines détecte au démarrage.
+# - à chaque push (toutes les branches) et PR : tous les tests Racines (API,
+#   lanceur, interface), le scénario de bout en bout dans Chromium, puis
+#   construction + test de fumée Windows (import ELIE, sauvegarde,
+#   restauration) + artefact Racines-Setup-<version>.exe ;
+# - sur un tag v* (ex. v0.1.0) : idem + GitHub Release avec l'installateur,
+#   SHA256SUMS et, si la clé est fournie, SHA256SUMS.minisig (ADR 0008).
 # Choix techniques : docs/adr/0003-empaquetage-windows.md.
 name: build-windows
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
+# lecture seule partout ; seul le job « publication » écrit (revue v0.1, I5)
 permissions:
-  contents: write  # publier la GitHub Release sur tag
+  contents: read
 
 concurrency:
   group: build-windows-${{ github.ref }}
@@ -41,12 +44,45 @@ jobs:
           python -m pip install --upgrade pip
           pip install "PyGObject<=3.50.0" pycairo
           pip install -e "./gramps-web-api[test]" pytest-cov
-      - name: Tests API Racines
+      - name: Tests API Racines (tous, couverture ≥ 85 %)
         working-directory: gramps-web-api
-        run: python -m pytest tests/test_racines_local.py -q --cov=gramps_webapi/racines --cov-fail-under=85
+        run: >-
+          python -m pytest tests/test_racines tests/test_racines_*.py -q
+          --cov=gramps_webapi/racines --cov-fail-under=85
       - name: Tests du lanceur (dont bout en bout sans fenêtre)
         working-directory: desktop
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
         run: python -m pytest tests -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: gramps-web/package-lock.json
+      - name: Tests de l'interface
+        working-directory: gramps-web
+        env:
+          HUSKY_SKIP_INSTALL: "1"
+          HUSKY: "0"
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Scénario de bout en bout (vrai lanceur, Chromium)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          node desktop/e2e/scenario_v01.mjs --python python
+      - name: Captures du scénario
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-scenario-v01
+          path: docs/captures/v0.1-e2e
+          if-no-files-found: ignore
 
   windows:
     name: Installateur Windows
@@ -104,7 +140,7 @@ jobs:
           & "$root\runtime\bin\python.exe" "$root\app\smoke_test.py" `
               --python "$root\runtime\bin\python.exe" `
               --launcher "$root\app\racines_launcher.py" `
-              --gedcom "$root\app\tests\data\petit.ged" `
+              --gedcom "${{ github.workspace }}\tools\gedcom-bench\corpus\elie-6.2-ansi-cp1252.ged" `
               --data-dir "$env:RUNNER_TEMP\racines-fumee"
           if ($LASTEXITCODE -ne 0) {
             Get-Content "$env:RUNNER_TEMP\racines-fumee\journaux\racines.log" -ErrorAction SilentlyContinue
@@ -138,7 +174,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $exe = "dist\Racines-Setup-${{ steps.version.outputs.version }}.exe"
           $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  Racines-Setup-${{ steps.version.outputs.version }}.exe" | Out-File -Encoding ascii "$exe.sha256"
+          # SHA256SUMS : signé au moment de la publication (ADR 0008)
+          [IO.File]::WriteAllText("$PWD\dist\SHA256SUMS", "$hash  Racines-Setup-${{ steps.version.outputs.version }}.exe`n")
           Get-ChildItem dist | Format-Table Name, Length
 
       - name: Test de l'installateur (installation silencieuse, démarrage, désinstallation)
@@ -179,11 +216,49 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+
+  publication:
+    name: Publication de la release (tag)
+    runs-on: ubuntu-24.04
+    needs: windows
+    if: github.ref_type == 'tag'
+    # environnement à protéger par une relecture obligatoire de Brice
+    # (Settings > Environments > publication > Required reviewers)
+    environment: publication
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Racines-Setup-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Signer SHA256SUMS (si la clé est fournie)
+        env:
+          RACINES_SIGNING_KEY: ${{ secrets.RACINES_SIGNING_KEY }}
+          RACINES_SIGNING_PASSWORD: ${{ secrets.RACINES_SIGNING_PASSWORD }}
+        run: |
+          ls -l dist
+          (cd dist && sha256sum -c SHA256SUMS)
+          if [ -n "$RACINES_SIGNING_KEY" ]; then
+            pip install "cryptography>=42"
+            python desktop/windows/signer_mise_a_jour.py signer dist/SHA256SUMS --version "${GITHUB_REF_NAME}"
+            if [ -f desktop/cle-mise-a-jour.pub ]; then
+              python desktop/windows/signer_mise_a_jour.py verifier dist/SHA256SUMS
+            fi
+          else
+            echo "::warning::Pas de clé de signature : Brice doit signer SHA256SUMS et joindre SHA256SUMS.minisig à la release, sinon les lanceurs ne proposeront pas cette mise à jour."
+          fi
       - name: Publier la release
-        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/Racines-Setup-${{ steps.version.outputs.version }}.exe
-            dist/Racines-Setup-${{ steps.version.outputs.version }}.exe.sha256
+            dist/Racines-Setup-*.exe
+            dist/SHA256SUMS
+            dist/SHA256SUMS.minisig
+          fail_on_unmatched_files: false
           generate_release_notes: true
