@@ -17,7 +17,7 @@ import {
   mdiArrowLeft,
   mdiChartGantt,
   mdiChevronRight,
-  mdiCog,
+  mdiPaletteOutline,
   mdiFamilyTree,
   mdiFitToScreen,
   mdiHomeAccount,
@@ -54,6 +54,8 @@ import {
   getTreeViewTabIndex,
   treeViewPath,
 } from '../treeDefaults.js'
+// RACINES: colours and photos of the charts
+import '../RacinesTreeStyle.js'
 
 // Zoom factor of one zoom step, distance of one pan step in pixels, and the
 // duration of a zoom or pan in milliseconds
@@ -269,6 +271,42 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
 
         #menu-controls md-filled-text-field {
           width: 6em;
+        }
+
+        /* RACINES: the « Personnaliser » button and dialog */
+        #controls md-filled-tonal-button.racines-customize {
+          margin: 0 2px 0 4px;
+          --md-filled-tonal-button-container-height: 40px;
+          --md-filled-tonal-button-container-color: var(--grampsjs-tonal-color);
+          --md-filled-tonal-button-label-text-color: var(
+            --grampsjs-on-tonal-color
+          );
+          --md-filled-tonal-button-icon-color: var(--md-sys-color-primary);
+        }
+
+        .racines-customize-dialog {
+          width: min(640px, calc(100vw - 32px));
+          max-width: 640px;
+        }
+
+        .racines-h3 {
+          font-size: 17px;
+          font-weight: var(--grampsjs-font-weight-heading);
+          margin: 4px 0 6px 0;
+        }
+
+        table.racines-settings {
+          width: 100%;
+          border-collapse: collapse;
+        }
+
+        table.racines-settings td {
+          padding: 6px 0;
+          font-size: 16px;
+        }
+
+        table.racines-settings td:last-child {
+          text-align: right;
         }
 
         md-fab {
@@ -646,18 +684,25 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       ${this.definition.renderControls?.(this) ?? ''}
       <span class="divider"></span>
       ${this.definition.exportable ? this.renderExportControls() : ''}
-      <md-icon-button
+      <!-- RACINES: a labelled button, and colours and photos on top of the
+           chart settings -->
+      <md-filled-tonal-button
         id="btn-controls"
-        aria-label="${this._('Preferences')}"
+        class="racines-customize"
         @click=${this._openMenuControls}
-        ><grampsjs-icon path="${mdiCog}" color="currentColor"></grampsjs-icon
-      ></md-icon-button>
-      <grampsjs-tooltip for="btn-controls" .appState="${this.appState}"
-        >${this._('Preferences')}</grampsjs-tooltip
+        ><grampsjs-icon
+          slot="icon"
+          path="${mdiPaletteOutline}"
+          color="currentColor"
+        ></grampsjs-icon
+        >${this._('Personnaliser')}</md-filled-tonal-button
       >
-      <md-dialog id="menu-controls">
+      <md-dialog id="menu-controls" class="racines-customize-dialog">
+        <div slot="headline">${this._('Personnaliser l’arbre')}</div>
         <div slot="content">
-          <table>
+          <racines-tree-style .appState="${this.appState}"></racines-tree-style>
+          <h3 class="racines-h3">${this._('Affichage')}</h3>
+          <table class="racines-settings">
             ${repeat(
               this.definition.settings,
               // Each setting has its own input, so that an input does not
@@ -676,8 +721,9 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           <md-text-button @click="${this._resetSettings}"
             >${this._('Reset')}</md-text-button
           >
-          <md-text-button @click="${this._closeMenuControls}"
-            >${this._('Close')}</md-text-button
+          <!-- RACINES: the main action is a filled button -->
+          <md-filled-button @click="${this._closeMenuControls}"
+            >${this._('Close')}</md-filled-button
           >
         </div>
       </md-dialog>

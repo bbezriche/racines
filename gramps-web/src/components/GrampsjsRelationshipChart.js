@@ -4,6 +4,8 @@ import {GrampsjsChartBase} from './GrampsjsChartBase.js'
 import {RelationshipChart} from '../charts/RelationshipChart.js'
 import {chartTransitionDuration, getImageUrl} from '../charts/util.js'
 import {getSymbols} from '../symbols.js'
+// RACINES: photos setting
+import {showTreePhotos} from '../RacinesApi.js'
 
 class GrampsjsRelationshipChart extends GrampsjsChartBase {
   static get properties() {
@@ -63,7 +65,11 @@ class GrampsjsRelationshipChart extends GrampsjsChartBase {
       : null
     return {
       shadowHandles: connected ? [connected.handle] : [],
-      getImageUrl: node => getImageUrl(node.person, 100),
+      // RACINES: the photos can be hidden in « Personnaliser l'arbre »
+      getImageUrl: node =>
+        showTreePhotos(this.appState.settings)
+          ? getImageUrl(node.person, 100)
+          : '',
       nameDisplayFormat: this.nameDisplayFormat,
       ...getSymbols(this.appState.settings, s => this._(s)),
       canEdit: this.canEdit,

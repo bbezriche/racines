@@ -10,6 +10,8 @@ import {GrampsjsChartBase} from './GrampsjsChartBase.js'
 import {rootRelatives} from './GrampsjsChartRelativesMenu.js'
 import {chartTransitionDuration, getImageUrl} from '../charts/util.js'
 import {getSymbols} from '../symbols.js'
+// RACINES: photos setting
+import {showTreePhotos} from '../RacinesApi.js'
 
 // Properties that change the layout of the chart
 const layoutProperties = [
@@ -138,7 +140,11 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
         ancestors: this._('Parents'),
         descendants: this._('Children'),
       },
-      getImageUrl: d => getImageUrl(d.person, 100),
+      // RACINES: the photos can be hidden in « Personnaliser l'arbre »
+      getImageUrl: d =>
+        showTreePhotos(this.appState.settings)
+          ? getImageUrl(d.person, 100)
+          : '',
       menuSide: this._menuSide(),
       bboxWidth: this.containerWidth,
       bboxHeight: this.containerHeight,
