@@ -20,6 +20,17 @@ URL_LOGIN = "/api/racines/local-login"
 URL_STATUS = "/api/racines/status"
 
 
+@pytest.fixture(autouse=True)
+def keep_gramps_date_format():
+    """Le mode local règle le format de date de Gramps (global au processus) :
+    on le remet comme avant pour ne pas changer les autres tests."""
+    from gramps.gen.config import config
+
+    previous = config.get("preferences.date-format")
+    yield
+    config.set("preferences.date-format", previous)
+
+
 @pytest.fixture(scope="module")
 def tree():
     dbman = CLIDbManager(DbState())
@@ -294,3 +305,27 @@ def test_is_loopback_address(addr, expected):
 )
 def test_is_loopback_hostname(host, expected):
     assert racines_local.is_loopback_hostname(host) is expected
+
+
+def test_local_mode_dates_in_french(tmp_path, tree):
+    """En mode local, les dates des fiches sont en français lisible, sans
+    réglage (régression : l'API renvoyait « 1987-08-29 »)."""
+    app = make_app(tree, RACINES_DATA_DIR=str(tmp_path))
+    with app.app_context():
+        add_user(name="racines", password="inutilise", role=ROLE_OWNER)
+    client = app.test_client()
+    token = login(client).json["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    event = {
+        "_class": "Event",
+        "type": "Birth",
+        "date": {"_class": "Date", "dateval": [29, 8, 1987, False]},
+    }
+    resp = client.post("/api/events/", json=event, headers=headers)
+    assert resp.status_code == 201
+    handle = resp.json[0]["new"]["handle"]
+    resp = client.get(
+        f"/api/events/{handle}?profile=self&locale=fr", headers=headers
+    )
+    assert resp.json["profile"]["date"] == "29 août 1987"
+    client.delete(f"/api/events/{handle}", headers=headers)
