@@ -121,6 +121,19 @@ class Paths:
     def stop_file(self) -> Path:
         return self.run / "arreter"
 
+    @property
+    def show_file(self) -> Path:
+        """Demande d'un second lancement : « remets ta fenêtre devant »."""
+        return self.run / "montrer"
+
+    @property
+    def lock_file(self) -> Path:
+        return self.run / "racines.lock"
+
+    @property
+    def instance_file(self) -> Path:
+        return self.run / "instance.json"
+
     def ensure(self) -> None:
         for path in (
             self.trees,
@@ -149,6 +162,8 @@ class Settings:
     check_updates: bool = True
     last_backup: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    # d'où viennent les réglages (voir load) ; jamais enregistré
+    status: str = field(default="ok", compare=False)
 
     KNOWN = (
         "secret_key",
@@ -162,28 +177,104 @@ class Settings:
         "last_backup",
     )
 
+    # type attendu de chaque réglage (un réglage d'un autre type est ignoré)
+    TYPES = {
+        "secret_key": (str,),
+        "port": (int,),
+        "tree_id": (str, type(None)),
+        "tree_name": (str,),
+        "user": (str,),
+        "update_repo": (str,),
+        "update_token": (str, type(None)),
+        "check_updates": (bool,),
+        "last_backup": (str, type(None)),
+    }
+
+    @staticmethod
+    def backup_path(path: Path) -> Path:
+        return path.with_suffix(".json.bak")
+
+    @staticmethod
+    def _read(path: Path) -> dict[str, Any] | None:
+        """Contenu d'un fichier de réglages, ou None s'il est illisible."""
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
     @classmethod
     def load(cls, path: Path) -> "Settings":
+        """Lit les réglages ; un fichier abîmé est mis de côté et la copie
+        ``.bak`` (dernier fichier valide) prend le relais.
+
+        ``status`` dit d'où viennent les réglages : ``ok``, ``absent`` (premier
+        lancement, ou fichier perdu), ``copie`` (repris de la copie) ou
+        ``illisible`` (valeurs par défaut).
+        """
         data: dict[str, Any] = {}
+        status = "absent"
         if path.exists():
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as exc:
-                LOG.error("Réglages illisibles (%s), valeurs par défaut", exc)
-                broken = path.with_suffix(".json.illisible")
-                shutil.copyfile(path, broken)
-        settings = cls(**{k: data[k] for k in cls.KNOWN if k in data})
+            read = cls._read(path)
+            if read is not None:
+                data, status = read, "ok"
+            else:
+                LOG.error("Réglages illisibles : %s mis de côté", path)
+                try:
+                    shutil.copyfile(path, path.with_suffix(".json.illisible"))
+                except OSError:
+                    LOG.exception("Copie des réglages illisibles impossible")
+                status = "illisible"
+        if status != "ok":
+            backup = cls._read(cls.backup_path(path))
+            if backup is not None:
+                LOG.warning("Réglages repris de la copie %s", cls.backup_path(path))
+                data, status = backup, "copie"
+        known: dict[str, Any] = {}
+        for key in cls.KNOWN:
+            if key not in data:
+                continue
+            value = data[key]
+            valid = isinstance(value, cls.TYPES[key]) and not (
+                isinstance(value, bool) and bool not in cls.TYPES[key]
+            )
+            if key == "port" and valid and not 0 <= value <= 65535:
+                valid = False
+            if valid:
+                known[key] = value
+            else:
+                LOG.error("Réglage « %s » invalide (%r) : ignoré", key, value)
+        settings = cls(**known)
         settings.extra = {k: v for k, v in data.items() if k not in cls.KNOWN}
+        settings.status = status
         if not settings.secret_key:
             settings.secret_key = secrets.token_urlsafe(48)
         return settings
 
     def save(self, path: Path) -> None:
+        """Écriture sûre : fichier temporaire écrit sur le disque, copie du
+        fichier précédent (``.bak``), puis remplacement."""
         data = {k: getattr(self, k) for k in self.KNOWN}
         data.update(self.extra)
+        text = json.dumps(data, indent=2, ensure_ascii=False)
         tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        with open(tmp, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if self._read(path) is not None:
+            shutil.copyfile(path, self.backup_path(path))
         os.replace(tmp, path)
+
+
+def write_json_atomic(path: Path, data: Any) -> None:
+    """Fichier JSON écrit d'un coup (temporaire puis remplacement)."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(data))
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, path)
 
 
 def setup_logging(paths: Paths, verbose: bool = False) -> None:
@@ -422,8 +513,14 @@ def build_app_config(
         "REPORT_DIR": str(cache / "rapports"),
         "EXPORT_DIR": str(cache / "exports"),
         "BACKUP_DIR": str(paths.backups / "gramps-web"),
-        # un seul lanceur à la fois (verrou à nous) : le verrou Gramps
-        # laissé par un arrêt brutal ne doit pas bloquer le démarrage
+        # Verrou Gramps ignoré : un seul lanceur par dossier de données grâce
+        # au verrou du lanceur (InstanceLock, pris avant tout le reste). Le
+        # verrou Gramps est un fichier « lock » posé à chaque ouverture en
+        # écriture (une par requête dans Gramps Web) : après une coupure de
+        # courant, il resterait et bloquerait Racines au démarrage suivant,
+        # et deux requêtes d'écriture simultanées se refuseraient l'une
+        # l'autre. Notre verrou, lui, est libéré par le système à la mort du
+        # processus. (Revue v0.1, I1.)
         "IGNORE_DB_LOCK": True,
         "DISABLE_TELEMETRY": True,
         "REGISTRATION_DISABLED": True,
@@ -436,6 +533,67 @@ def build_app_config(
         "RACINES_LAST_BACKUP": settings.last_backup,
         "RACINES_UPDATE_AVAILABLE": None,
     }
+
+
+class TreeMissingError(RuntimeError):
+    """L'arbre noté dans les réglages a disparu : on ne crée pas d'arbre vide."""
+
+
+def existing_trees(paths: Paths) -> list[tuple[str, str, float]]:
+    """Arbres présents sur le disque : (dossier, nom, date de modification).
+
+    Du plus récemment modifié au plus ancien.
+    """
+    found = []
+    if not paths.trees.is_dir():
+        return found
+    for folder in paths.trees.iterdir():
+        db_file = folder / "sqlite.db"
+        if not folder.is_dir() or not db_file.is_file():
+            continue
+        try:
+            name = (folder / "name.txt").read_text(encoding="utf-8").strip()
+        except OSError:
+            name = ""
+        found.append((folder.name, name or DEFAULT_TREE_NAME, db_file.stat().st_mtime))
+    found.sort(key=lambda item: item[2], reverse=True)
+    return found
+
+
+def resolve_tree(paths: Paths, settings: Settings) -> None:
+    """Retrouve l'arbre de l'utilisatrice, même si ``racines.json`` est perdu.
+
+    Revue v0.1, I8 : ne jamais démarrer en silence sur un arbre vide alors
+    qu'une base existe. Si l'arbre des réglages n'est pas sur le disque, on
+    reprend l'arbre présent (le plus récemment modifié s'il y en a plusieurs).
+    S'il n'y en a aucun alors que les réglages en nommaient un, on s'arrête
+    avec un message clair plutôt que d'en créer un vide.
+    """
+    if settings.tree_id and (paths.trees / settings.tree_id / "sqlite.db").is_file():
+        return
+    trees = existing_trees(paths)
+    if trees:
+        dirname, name, _mtime = trees[0]
+        LOG.warning(
+            "Arbre des réglages %s introuvable (réglages : %s) : reprise de "
+            "l'arbre « %s » (%s) trouvé sur le disque%s",
+            settings.tree_id,
+            settings.status,
+            name,
+            dirname,
+            f", le plus récent de {len(trees)}" if len(trees) > 1 else "",
+        )
+        settings.tree_id = dirname
+        settings.tree_name = name
+        settings.extra["arbre_retrouve_le"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        return
+    if settings.tree_id:
+        raise TreeMissingError(
+            "Votre arbre est introuvable sur cet ordinateur (dossier "
+            f"{paths.trees}). Racines ne crée pas un arbre vide à sa place. "
+            "N'importez rien et appelez Brice : vos sauvegardes sont dans "
+            f"{paths.backups}."
+        )
 
 
 def ensure_tree(settings: Settings) -> str:
@@ -507,6 +665,7 @@ def create_wsgi_app(
     """Prépare l'arbre, les comptes et l'application Flask."""
     from gramps_webapi.app import create_app
 
+    resolve_tree(paths, settings)
     ensure_tree(settings)
     migrate_user_db(paths)
     config = build_app_config(paths, settings, secret, static_dir, port)
@@ -815,6 +974,15 @@ def show_error(message: str) -> None:
         ctypes.windll.user32.MessageBoxW(None, message, APP_NAME, 0x10 | 0x40000)
 
 
+def show_info(message: str) -> None:
+    """Information à l'utilisatrice (boîte de dialogue Windows, bouton OK)."""
+    LOG.info(message)
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(None, message, APP_NAME, 0x40 | 0x40000)
+
+
 def start_installer(installer: Path, paths: Paths) -> None:
     """Lance l'installateur Inno Setup en silencieux, détaché du lanceur.
 
@@ -887,13 +1055,46 @@ def find_edge() -> str | None:
     return None
 
 
+class WindowFocus:
+    """Remet la fenêtre de Racines au premier plan (second lancement, I1).
+
+    Chaque façon d'ouvrir la fenêtre y range sa méthode ; par défaut, on ouvre
+    l'adresse dans le navigateur.
+    """
+
+    def __init__(self) -> None:
+        self.url: str | None = None
+        self._show: Callable[[], None] | None = None
+
+    def set(self, url: str, show: Callable[[], None]) -> None:
+        self.url, self._show = url, show
+
+    def show(self) -> None:
+        if self._show is not None:
+            self._show()
+        elif self.url:
+            webbrowser.open(self.url)
+
+
+WINDOW = WindowFocus()
+
+
 def open_window_webview(url: str, paths: Paths) -> bool:
     try:
         import webview
     except ImportError:
         return False
     LOG.info("Ouverture de la fenêtre (pywebview)")
-    webview.create_window(APP_NAME, url, width=1280, height=860, min_size=(900, 600))
+    window = webview.create_window(APP_NAME, url, width=1280, height=860, min_size=(900, 600))
+
+    def bring_to_front() -> None:
+        window.restore()
+        window.show()
+        # passer devant les autres fenêtres, puis redevenir une fenêtre normale
+        window.on_top = True
+        window.on_top = False
+
+    WINDOW.set(url, bring_to_front)
     kwargs: dict[str, Any] = {
         "private_mode": False,
         "storage_path": str(paths.cache / "fenetre"),
@@ -904,12 +1105,8 @@ def open_window_webview(url: str, paths: Paths) -> bool:
     return True
 
 
-def open_window_app_browser(url: str, paths: Paths) -> bool:
-    browser = find_edge()
-    if not browser:
-        return False
-    profile = paths.cache / "fenetre-edge"
-    args = [
+def edge_app_args(browser: str, url: str, profile: Path) -> list[str]:
+    return [
         browser,
         f"--app={url}",
         f"--user-data-dir={profile}",
@@ -920,6 +1117,17 @@ def open_window_app_browser(url: str, paths: Paths) -> bool:
         "--window-size=1280,860",
         "--lang=fr-FR",
     ]
+
+
+def open_window_app_browser(url: str, paths: Paths) -> bool:
+    browser = find_edge()
+    if not browser:
+        return False
+    profile = paths.cache / "fenetre-edge"
+    args = edge_app_args(browser, url, profile)
+    # Edge, relancé avec le même profil, confie la demande à la fenêtre déjà
+    # ouverte : c'est elle qui revient devant
+    WINDOW.set(url, lambda: subprocess.Popen(args))
     LOG.info("Ouverture de la fenêtre (%s --app)", Path(browser).name)
     started = time.monotonic()
     proc = subprocess.Popen(args)
@@ -947,6 +1155,7 @@ def open_window(url: str, paths: Paths) -> None:
     if open_window_app_browser(url, paths):
         return
     LOG.info("Ouverture dans le navigateur par défaut")
+    WINDOW.set(url, lambda: webbrowser.open(url))
     webbrowser.open(url)
     print(f"{APP_NAME} est ouvert sur {url} — Ctrl+C pour quitter")
     try:
@@ -961,14 +1170,83 @@ def open_window(url: str, paths: Paths) -> None:
 # --------------------------------------------------------------------------
 
 
+class InstanceLock:
+    """Un seul lanceur par dossier de données (revue v0.1, I1).
+
+    Verrou exclusif du système sur ``cache/run/racines.lock`` : ``fcntl.flock``
+    sous Linux/macOS, ``msvcrt.locking`` sous Windows. Le système le libère
+    tout seul quand le processus meurt (plantage, coupure) : pas de verrou
+    périmé à nettoyer. Le numéro du processus est écrit au début du fichier,
+    pour le journal ; l'octet verrouillé est plus loin (sous Windows, une zone
+    verrouillée ne peut pas être lue par les autres).
+    """
+
+    LOCK_OFFSET = 1 << 20
+
+    def __init__(self, path: Path):
+        self.path = path
+        self._handle: Any = None
+
+    def acquire(self) -> bool:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        handle = open(self.path, "a+b")  # noqa: SIM115 (gardé ouvert)
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                handle.seek(self.LOCK_OFFSET)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            handle.close()
+            return False
+        self._handle = handle
+        info = json.dumps({"pid": os.getpid(), "depuis": time.strftime("%Y-%m-%dT%H:%M:%S")})
+        try:
+            with open(self.path, "r+b") as out:
+                out.write(info.encode("ascii").ljust(128))
+        except OSError:
+            LOG.debug("Numéro de processus non écrit dans %s", self.path)
+        return True
+
+    def holder(self) -> dict[str, Any]:
+        """Ce que le lanceur qui tient le verrou a écrit (pour le journal)."""
+        try:
+            with open(self.path, "rb") as handle:
+                return json.loads(handle.read(128).decode("ascii").strip() or "{}")
+        except (OSError, ValueError):
+            return {}
+
+    def release(self) -> None:
+        if self._handle is None:
+            return
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                self._handle.seek(self.LOCK_OFFSET)
+                msvcrt.locking(self._handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(self._handle.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        finally:
+            self._handle.close()
+            self._handle = None
+
+
 def running_instance_url(paths: Paths) -> str | None:
     """URL d'une instance déjà lancée qui répond, sinon None."""
-    lock = paths.run / "instance.json"
     try:
-        data = json.loads(lock.read_text(encoding="utf-8"))
+        data = json.loads(paths.instance_file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    url = data.get("url")
+    url = data.get("url") if isinstance(data, dict) else None
     if not url:
         return None
     if ApiClient(url).wait_ready(timeout=1.5):
@@ -977,14 +1255,109 @@ def running_instance_url(paths: Paths) -> str | None:
 
 
 def write_instance(paths: Paths, url: str) -> None:
-    (paths.run / "instance.json").write_text(
-        json.dumps({"pid": os.getpid(), "url": url}), encoding="utf-8"
-    )
+    write_json_atomic(paths.instance_file, {"pid": os.getpid(), "url": url})
 
 
 def clear_run_files(paths: Paths) -> None:
-    for name in ("instance.json", "serveur.json", "arreter"):
-        (paths.run / name).unlink(missing_ok=True)
+    for path in (paths.instance_file, paths.server_file, paths.stop_file, paths.show_file):
+        path.unlink(missing_ok=True)
+
+
+def hand_over_to_running_instance(
+    paths: Paths,
+    lock: InstanceLock,
+    headless: bool,
+    wait: float = 120.0,
+    ack_timeout: float = 6.0,
+    poll: float = 0.5,
+) -> int:
+    """Second lancement : remettre la fenêtre de Racines devant, sans second serveur.
+
+    Le premier lanceur démarre peut-être encore (plusieurs secondes) : on
+    attend qu'il réponde. Puis on dépose le fichier « montrer » ; le premier
+    lanceur le retire et remet sa fenêtre au premier plan (ou la rouvre). S'il
+    ne répond pas, on ouvre une fenêtre sur son adresse.
+    """
+    LOG.info("Racines est déjà lancé (%s)", lock.holder() or "processus inconnu")
+    if headless:
+        LOG.error("Un autre lanceur utilise déjà %s : arrêt", paths.root)
+        return 3
+    deadline = time.monotonic() + wait
+    url = running_instance_url(paths)
+    while url is None and time.monotonic() < deadline:
+        time.sleep(poll)
+        url = running_instance_url(paths)
+    if url is None:
+        show_info(
+            "Racines est déjà en train de s'ouvrir. Patientez un instant : "
+            "la fenêtre va apparaître."
+        )
+        return 0
+    paths.show_file.write_text(str(os.getpid()), encoding="utf-8")
+    ack_deadline = time.monotonic() + ack_timeout
+    while time.monotonic() < ack_deadline:
+        if not paths.show_file.exists():
+            LOG.info("La fenêtre de Racines a été remise au premier plan")
+            return 0
+        time.sleep(min(poll, 0.2))
+    paths.show_file.unlink(missing_ok=True)
+    LOG.warning("Le premier lanceur ne répond pas : nouvelle fenêtre sur %s", url)
+    open_window(url, paths)
+    return 0
+
+
+def watch_show_requests(
+    paths: Paths, on_show: Callable[[], None], stop: threading.Event, poll: float = 0.5
+) -> threading.Thread:
+    """Fil qui répond aux seconds lancements (fichier « montrer »)."""
+
+    def run() -> None:
+        while not stop.is_set():
+            if paths.show_file.exists():
+                try:
+                    on_show()
+                except Exception:  # la fenêtre ne doit pas faire tomber Racines
+                    LOG.exception("Remise au premier plan impossible")
+                finally:
+                    # fichier retiré une fois la fenêtre montrée : c'est la
+                    # réponse qu'attend le second lancement
+                    paths.show_file.unlink(missing_ok=True)
+            stop.wait(poll)
+
+    thread = threading.Thread(target=run, name="montrer", daemon=True)
+    thread.start()
+    return thread
+
+
+# --------------------------------------------------------------------------
+# Opérations en cours à la fermeture (revue v0.1, I7)
+# --------------------------------------------------------------------------
+
+# une sauvegarde avec beaucoup de photos ou un gros import peut être long ;
+# au-delà, on arrête quand même (le journal le dit) : l'import est atomique
+# (ADR 0007) et une sauvegarde interrompue n'est qu'un .part.
+OPERATIONS_TIMEOUT = 30 * 60
+
+
+def wait_for_operations(timeout: float = OPERATIONS_TIMEOUT, poll: float = 0.5) -> bool:
+    """Attend la fin des imports, sauvegardes et restaurations en cours."""
+    try:
+        from gramps_webapi.racines import operations
+    except ImportError:
+        return True
+
+    def tell(running: list[str]) -> None:
+        LOG.info("Fermeture demandée pendant : %s", ", ".join(running))
+        threading.Thread(
+            target=show_info,
+            args=(
+                f"Racines termine {running[0]}. Patientez : Racines se fermera "
+                "tout seul dans un instant. N'éteignez pas l'ordinateur.",
+            ),
+            daemon=True,
+        ).start()
+
+    return operations.wait_idle(timeout=timeout, poll=poll, on_wait=tell)
 
 
 # --------------------------------------------------------------------------
@@ -1025,15 +1398,33 @@ def main(argv: list[str] | None = None) -> int:
     fix_windowless_streams()
     args = parse_args(argv)
     paths = Paths(Path(args.data_dir) if args.data_dir else default_data_dir())
-    paths.ensure()
-    setup_logging(paths, args.verbose)
+    try:
+        paths.ensure()
+        setup_logging(paths, args.verbose)
+    except Exception as exc:  # dossier de données inaccessible
+        show_error(f"Racines n'a pas pu préparer son dossier {paths.root}.\n\n({exc})")
+        return 1
     LOG.info("Démarrage de %s %s (données : %s)", APP_NAME, racines_version(), paths.root)
+    lock = InstanceLock(paths.lock_file)
+    if not lock.acquire():
+        return hand_over_to_running_instance(paths, lock, args.headless)
+    try:
+        return run(args, paths)
+    except Exception as exc:
+        # revue v0.1, M3 : sous pythonw, une exception sans message donnerait
+        # « l'icône ne fait rien »
+        LOG.exception("Erreur inattendue")
+        show_error(
+            "Racines a rencontré un problème. Appelez Brice ; le détail est "
+            f"dans {paths.logs / 'racines.log'}.\n\n({exc})"
+        )
+        return 1
+    finally:
+        lock.release()
 
-    if not args.headless and (url := running_instance_url(paths)):
-        LOG.info("Racines est déjà ouvert : nouvelle fenêtre seulement")
-        open_window(url, paths)
-        return 0
 
+def run(args: argparse.Namespace, paths: Paths) -> int:
+    """Démarre le serveur et la fenêtre (le verrou d'instance est déjà pris)."""
     clear_run_files(paths)
     settings = Settings.load(paths.settings_file)
     port = choose_port(settings.port if args.port is None else args.port)
@@ -1042,6 +1433,10 @@ def main(argv: list[str] | None = None) -> int:
         static_dir = find_frontend_dir(args.frontend_dir)
         setup_environment(paths)
         app = create_wsgi_app(paths, settings, secret, static_dir, port)
+    except TreeMissingError as exc:
+        LOG.error("%s", exc)
+        show_error(str(exc))
+        return 1
     except Exception as exc:
         LOG.exception("Démarrage impossible")
         show_error(
@@ -1062,6 +1457,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     write_instance(paths, server.url)
     LOG.info("Serveur prêt sur %s", server.url)
+    WINDOW.url = server.url
+    stop_watch = threading.Event()
+    watch_show_requests(paths, WINDOW.show, stop_watch)
 
     exit_code = 0
     try:
@@ -1071,7 +1469,7 @@ def main(argv: list[str] | None = None) -> int:
             maybe_backup(client, settings, paths, app)
         if args.headless:
             info = {"url": server.url, "port": port, "secret": secret, "pid": os.getpid()}
-            paths.server_file.write_text(json.dumps(info), encoding="utf-8")
+            write_json_atomic(paths.server_file, info)
             LOG.info("Mode sans fenêtre : en attente de %s", paths.stop_file)
             wait_for_stop(paths, server)
         else:
@@ -1085,6 +1483,10 @@ def main(argv: list[str] | None = None) -> int:
         show_error(f"Racines a rencontré un problème : {exc}")
         exit_code = 1
     finally:
+        stop_watch.set()
+        # la fenêtre est fermée : on laisse finir import, sauvegarde ou
+        # restauration avant d'arrêter le serveur (revue v0.1, I7)
+        wait_for_operations()
         server.stop()
         clear_run_files(paths)
         LOG.info("Racines est fermé")

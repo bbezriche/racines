@@ -567,3 +567,298 @@ def test_setup_runtime_env_dev_is_noop(monkeypatch, tmp_path):
     monkeypatch.delenv("GI_TYPELIB_PATH", raising=False)
     rl.setup_runtime_env(str(tmp_path / "bin" / "python"))
     assert "GI_TYPELIB_PATH" not in rl.os.environ
+
+
+# --- instance unique (revue v0.1, I1) ----------------------------------------
+
+
+def test_instance_lock_is_exclusive(tmp_path):
+    first = rl.InstanceLock(tmp_path / "racines.lock")
+    second = rl.InstanceLock(tmp_path / "racines.lock")
+    assert first.acquire() is True
+    assert second.acquire() is False
+    assert first.holder()["pid"] == rl.os.getpid()
+    first.release()
+    assert second.acquire() is True
+    second.release()
+
+
+HOLD_LOCK = """
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import racines_launcher as rl
+from pathlib import Path
+lock = rl.InstanceLock(Path(sys.argv[2]))
+print("pris" if lock.acquire() else "refuse", flush=True)
+time.sleep(float(sys.argv[3]))
+"""
+
+
+def test_instance_lock_held_by_another_process_and_freed_at_death(tmp_path):
+    lock_path = tmp_path / "racines.lock"
+    proc = subprocess.Popen(
+        [sys.executable, "-c", HOLD_LOCK, str(HERE.parent), str(lock_path), "30"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert proc.stdout.readline().strip() == "pris"
+        mine = rl.InstanceLock(lock_path)
+        assert mine.acquire() is False
+        assert mine.holder()["pid"] == proc.pid
+    finally:
+        proc.kill()  # comme une coupure : pas de nettoyage
+        proc.wait()
+    # le système a libéré le verrou : pas de verrou périmé
+    assert mine.acquire() is True
+    mine.release()
+
+
+def test_second_headless_launch_refused(tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    lock = rl.InstanceLock(paths.lock_file)
+    assert rl.hand_over_to_running_instance(paths, lock, headless=True) == 3
+
+
+def test_second_launch_brings_first_window_to_front(monkeypatch, tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    monkeypatch.setattr(rl, "running_instance_url", lambda p: "http://127.0.0.1:1/")
+    opened = []
+    monkeypatch.setattr(rl, "open_window", lambda url, p: opened.append(url))
+    shown = []
+    stop = rl.threading.Event()
+    rl.watch_show_requests(paths, lambda: shown.append(1), stop, poll=0.05)
+    try:
+        code = rl.hand_over_to_running_instance(
+            paths, rl.InstanceLock(paths.lock_file), headless=False, poll=0.05
+        )
+    finally:
+        stop.set()
+    assert code == 0
+    assert shown == [1]
+    # pas de second serveur, pas de seconde fenêtre
+    assert opened == []
+    assert not paths.show_file.exists()
+
+
+def test_second_launch_opens_window_if_first_does_not_answer(monkeypatch, tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    monkeypatch.setattr(rl, "running_instance_url", lambda p: "http://127.0.0.1:1/")
+    opened = []
+    monkeypatch.setattr(rl, "open_window", lambda url, p: opened.append(url))
+    code = rl.hand_over_to_running_instance(
+        paths, rl.InstanceLock(paths.lock_file), False, ack_timeout=0.2, poll=0.05
+    )
+    assert code == 0
+    assert opened == ["http://127.0.0.1:1/"]
+    assert not paths.show_file.exists()
+
+
+def test_second_launch_waits_for_a_starting_first(monkeypatch, tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    answers = iter([None, None, "http://127.0.0.1:1/"])
+    monkeypatch.setattr(rl, "running_instance_url", lambda p: next(answers))
+    monkeypatch.setattr(rl, "open_window", lambda url, p: None)
+    code = rl.hand_over_to_running_instance(
+        paths, rl.InstanceLock(paths.lock_file), False, ack_timeout=0.1, poll=0.01
+    )
+    assert code == 0
+
+
+def test_second_launch_while_first_never_ready(monkeypatch, tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    monkeypatch.setattr(rl, "running_instance_url", lambda p: None)
+    told = []
+    monkeypatch.setattr(rl, "show_info", told.append)
+    code = rl.hand_over_to_running_instance(
+        paths, rl.InstanceLock(paths.lock_file), False, wait=0.1, poll=0.02
+    )
+    assert code == 0
+    assert "déjà en train de s'ouvrir" in told[0]
+
+
+def test_main_with_lock_taken_starts_no_server(monkeypatch, tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    held = rl.InstanceLock(paths.lock_file)
+    assert held.acquire()
+    monkeypatch.setattr(rl, "run", lambda *a: pytest.fail("second serveur démarré"))
+    try:
+        assert rl.main(["--headless", "--data-dir", str(tmp_path)]) == 3
+    finally:
+        held.release()
+
+
+def test_window_focus_falls_back_to_browser(monkeypatch):
+    opened = []
+    monkeypatch.setattr(rl.webbrowser, "open", opened.append)
+    focus = rl.WindowFocus()
+    focus.url = "http://127.0.0.1:1/"
+    focus.show()
+    assert opened == ["http://127.0.0.1:1/"]
+    focus.set("http://x/", lambda: opened.append("devant"))
+    focus.show()
+    assert opened[-1] == "devant"
+
+
+def test_instance_file_written_atomically(tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    rl.write_instance(paths, "http://127.0.0.1:2/")
+    assert json.loads(paths.instance_file.read_text())["url"] == "http://127.0.0.1:2/"
+    assert [p.name for p in paths.run.iterdir()] == ["instance.json"]
+
+
+# --- fermeture pendant une opération (revue v0.1, I7) -------------------------
+
+
+def test_close_waits_for_running_operations(monkeypatch):
+    from gramps_webapi.racines import operations
+
+    told = []
+    monkeypatch.setattr(rl, "show_info", told.append)
+    op = operations.begin("une sauvegarde")
+    rl.threading.Timer(0.3, operations.end, args=(op,)).start()
+    started = rl.time.monotonic()
+    assert rl.wait_for_operations(timeout=10, poll=0.05) is True
+    assert rl.time.monotonic() - started >= 0.25
+    rl.time.sleep(0.05)  # le message part dans un fil
+    assert told and "termine une sauvegarde" in told[0]
+
+
+def test_close_gives_up_after_the_maximum_delay(monkeypatch):
+    from gramps_webapi.racines import operations
+
+    monkeypatch.setattr(rl, "show_info", lambda m: None)
+    op = operations.begin("un import")
+    try:
+        assert rl.wait_for_operations(timeout=0.2, poll=0.05) is False
+    finally:
+        operations.end(op)
+
+
+# --- réglages perdus ou abîmés (revue v0.1, I8 et M3) --------------------------
+
+
+def test_settings_save_keeps_a_copy_and_recovers_from_it(tmp_path):
+    path = tmp_path / "racines.json"
+    settings = rl.Settings.load(path)
+    assert settings.status == "absent"
+    settings.tree_id = "arbre1"
+    settings.save(path)
+    settings.save(path)
+    assert json.loads((tmp_path / "racines.json.bak").read_text())["tree_id"] == "arbre1"
+    # coupure de courant : fichier de 0 octet
+    path.write_bytes(b"")
+    again = rl.Settings.load(path)
+    assert again.status == "copie"
+    assert again.tree_id == "arbre1"
+    assert again.secret_key == settings.secret_key
+
+
+def test_settings_with_wrong_types_are_ignored(tmp_path):
+    path = tmp_path / "racines.json"
+    path.write_text(
+        json.dumps({"port": "abc", "check_updates": "oui", "tree_id": 12, "user": "racines"}),
+        encoding="utf-8",
+    )
+    settings = rl.Settings.load(path)
+    assert settings.port == rl.DEFAULT_PORT
+    assert settings.check_updates is True
+    assert settings.tree_id is None
+    path.write_text(json.dumps({"port": True}), encoding="utf-8")
+    assert rl.Settings.load(path).port == rl.DEFAULT_PORT
+    path.write_text(json.dumps({"port": 99999}), encoding="utf-8")
+    assert rl.Settings.load(path).port == rl.DEFAULT_PORT
+    path.write_text("[1, 2]", encoding="utf-8")
+    assert rl.Settings.load(path).status == "illisible"
+
+
+def _fake_tree(paths, dirname, name, mtime):
+    folder = paths.trees / dirname
+    folder.mkdir(parents=True)
+    (folder / "sqlite.db").write_bytes(b"x")
+    (folder / "name.txt").write_text(name, encoding="utf-8")
+    rl.os.utime(folder / "sqlite.db", (mtime, mtime))
+
+
+def test_lost_settings_reuse_the_tree_on_disk(tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    _fake_tree(paths, "ancien", "Essai", 1_000_000)
+    _fake_tree(paths, "vrai", "Famille Dupré", 2_000_000)
+    settings = rl.Settings.load(paths.settings_file)  # fichier perdu
+    rl.resolve_tree(paths, settings)
+    assert settings.tree_id == "vrai"
+    assert settings.tree_name == "Famille Dupré"
+    assert "arbre_retrouve_le" in settings.extra
+
+
+def test_settings_tree_kept_when_present(tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    _fake_tree(paths, "a", "A", 2_000_000)
+    _fake_tree(paths, "b", "B", 1_000_000)
+    settings = rl.Settings(tree_id="b")
+    rl.resolve_tree(paths, settings)
+    assert settings.tree_id == "b"
+
+
+def test_missing_tree_is_never_replaced_by_an_empty_one(tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    settings = rl.Settings(tree_id="disparu")
+    with pytest.raises(rl.TreeMissingError, match="ne crée pas un arbre vide"):
+        rl.resolve_tree(paths, settings)
+
+
+def test_first_launch_has_no_tree_to_resolve(tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    settings = rl.Settings.load(paths.settings_file)
+    rl.resolve_tree(paths, settings)
+    assert settings.tree_id is None
+
+
+def test_main_shows_unexpected_errors(monkeypatch, tmp_path):
+    errors = []
+    monkeypatch.setattr(rl, "show_error", errors.append)
+
+    def boom(*a):
+        raise ValueError("réglage inattendu")
+
+    monkeypatch.setattr(rl, "run", boom)
+    assert rl.main(["--headless", "--data-dir", str(tmp_path)]) == 1
+    assert "réglage inattendu" in errors[0]
+    # le verrou est rendu
+    lock = rl.InstanceLock(rl.Paths(tmp_path).lock_file)
+    assert lock.acquire()
+    lock.release()
+
+
+LOST_SETTINGS = FIRST_LAUNCH.replace(
+    'settings = rl.Settings.load(paths.settings_file)',
+    'paths.settings_file.write_bytes(b""); '
+    'rl.Settings.backup_path(paths.settings_file).unlink(missing_ok=True); '
+    'settings = rl.Settings.load(paths.settings_file)',
+)
+
+
+def test_lost_settings_file_restart_on_the_same_tree(tmp_path, frontend):
+    data = tmp_path / "donnees"
+    first = _first_launch(data, frontend)
+    out = subprocess.run(
+        [sys.executable, "-c", LOST_SETTINGS, str(HERE.parent), str(data), str(frontend)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=300,
+    )
+    again = json.loads(out.stdout.strip().splitlines()[-1])
+    assert again["tree_id"] == first["tree_id"]
+    assert [p.name for p in (data / "arbre").iterdir()] == [first["tree_id"]]
