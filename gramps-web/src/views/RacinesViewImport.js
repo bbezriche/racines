@@ -27,7 +27,6 @@ import {
   racinesGet,
   racinesPost,
   reportIsComplete,
-  reportKeptPercent,
 } from '../RacinesApi.js'
 
 export const IMPORT_STEPS = [
@@ -438,8 +437,8 @@ export class RacinesViewImport extends GrampsjsView {
           ${complete
             ? this._('Tout votre arbre a été repris.')
             : this._(
-                'Votre arbre a été repris à %s %.',
-                reportKeptPercent(r).toLocaleString('fr-FR')
+                'Votre arbre a été repris, sauf %s éléments : ils sont listés dans le détail.',
+                formatNumber(s.lost)
               )}
         </p>
         <p class="r-muted">
