@@ -10,6 +10,6 @@ racines_bp = Blueprint("racines", __name__, url_prefix="/api/racines")
 
 # Les sous-paquets ajoutent leurs routes au blueprint lors de leur import ;
 # ils doivent donc être importés après la création de ``racines_bp``.
-from . import duplicates  # pylint: disable=wrong-import-position
+from . import backup, duplicates  # pylint: disable=wrong-import-position
 
-__all__ = ["racines_bp", "duplicates"]
+__all__ = ["racines_bp", "backup", "duplicates"]
