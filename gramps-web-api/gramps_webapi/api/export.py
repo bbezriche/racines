@@ -324,6 +324,12 @@ def run_export(
             try:
                 with consistent_read(db_handle) as snapshot_db:
                     result = export_function(snapshot_db, file_path, user, options)
+                    # RACINES: réécrit les balises GEDCOM d'origine conservées
+                    # à l'import (voir racines/gedcom/exporter.py, ADR 0004)
+                    if result and extension == "ged":
+                        from ..racines.gedcom.exporter import postprocess_file
+
+                        postprocess_file(snapshot_db, file_path)
             except HandleError:
                 # skipping the reference would silently write an incomplete file
                 abort_with_message(

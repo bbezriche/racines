@@ -1,0 +1,31 @@
+"""Racines : extensions de Gramps Web API pour l'usage local et familial.
+
+Toutes les routes Racines vivent sous ``/api/racines`` dans le blueprint
+``racines_bp``. Chaque module de ce paquet ajoute ses routes au blueprint ;
+il suffit de l'importer ci-dessous.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from flask import Flask
+from flask_smorest import Blueprint
+
+racines_bp = Blueprint(
+    "racines",
+    __name__,
+    url_prefix="/api/racines",
+    description="Fonctions propres à Racines",
+)
+
+# Les modules s'enregistrent sur racines_bp à l'import.
+from .gedcom import routes as gedcom_routes  # noqa: E402
+
+__all__ = ["racines_bp", "init_racines"]
+
+
+def init_racines(app: Flask, api: Any) -> None:
+    """Applique la configuration Racines et enregistre le blueprint."""
+    gedcom_routes.init_app(app)
+    api.register_blueprint(racines_bp)
