@@ -23,13 +23,12 @@ import {
   racinesGet,
   racinesPost,
 } from '../RacinesApi.js'
+import {personProfileName} from '../personName.js'
 
 const PAGE = 10
 
 function name(profile) {
-  return (
-    `${profile?.name_given ?? ''} ${profile?.name_surname ?? ''}`.trim() || '…'
-  )
+  return personProfileName(profile)
 }
 
 function eventText(ev) {

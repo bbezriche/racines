@@ -5,6 +5,33 @@
 
 const MISSING = '…'
 
+// RACINES: convention d'affichage des noms, réglable une fois pour toute
+// l'application. Par défaut celle de Gramps Web (« John Smith »,
+// « Smith, John ») ; Racines choisit celle des logiciels français (Heredis) :
+// patronyme en capitales, d'abord, sans virgule (« DUPONT Jean »).
+const convention = {surnameFirst: false, upperSurname: false, comma: true}
+
+export function setNameConvention(changes) {
+  Object.assign(convention, changes)
+}
+
+export function getNameConvention() {
+  return {...convention}
+}
+
+// RACINES: a surname as shown, in capitals with the French convention
+export function displaySurname(surname) {
+  if (!surname) return surname
+  return convention.upperSurname ? surname.toLocaleUpperCase('fr-FR') : surname
+}
+
+// RACINES: the surname at the start of a name, with the comma of the
+// convention (« Smith, » or « DUPONT »)
+export function leadingSurname(surname) {
+  const text = displaySurname(surname) || MISSING
+  return convention.comma ? `${text},` : text
+}
+
 // The surnames of a Gramps name, each with its prefix and connector
 function surnameText(name) {
   return (name?.surname_list ?? [])
@@ -22,14 +49,15 @@ function surnameText(name) {
 // any of the three is `unnamed`.
 function formatParts(
   {given, surname, suffix},
-  {surnameFirst = false, unnamed = MISSING} = {}
+  // RACINES: the order follows the convention unless asked
+  {surnameFirst = convention.surnameFirst, unnamed = MISSING} = {}
 ) {
   if (!given && !surname && !suffix) {
     return unnamed
   }
   const parts = surnameFirst
-    ? [`${surname || MISSING},`, given || MISSING, suffix]
-    : [given || MISSING, surname || MISSING, suffix]
+    ? [leadingSurname(surname), given || MISSING, suffix]
+    : [given || MISSING, displaySurname(surname) || MISSING, suffix]
   return parts.filter(Boolean).join(' ')
 }
 

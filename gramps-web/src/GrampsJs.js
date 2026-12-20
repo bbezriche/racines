@@ -76,6 +76,8 @@ import {applyScheme, DEFAULT_PRIMARY, DEFAULT_SECONDARY} from './theme.js'
 import {handleOIDCCallback, handleOIDCComplete} from './oidc.js'
 // RACINES: connexion automatique en mode local
 import {isRacinesLocal, racinesEnsureLoggedIn} from './RacinesLocalLogin.js'
+// RACINES: noms « DUPONT Jean » et français par défaut
+import {applyRacinesFormats, RACINES_DEFAULT_LANG} from './RacinesFormats.js'
 import {
   getTriedPlugins,
   isStillAllowed,
@@ -87,6 +89,9 @@ import {CONSENT_STORAGE_KEY, getConsent} from './plugins/install.js'
 // RACINES: wording, guided tour and contextual help of Racines
 import {withRacinesStrings} from './RacinesStrings.js'
 import './RacinesTour.js'
+
+// RACINES: noms « DUPONT Jean » dans toute l'application
+applyRacinesFormats()
 
 const MINIMUM_API_VERSION = '3.24.0'
 
@@ -719,7 +724,8 @@ export class GrampsJs extends LitElement {
       this._loadDbInfo()
     }
 
-    const browserLang = getBrowserLanguage()
+    // RACINES: français par défaut, quelle que soit la langue du navigateur
+    const browserLang = RACINES_DEFAULT_LANG || getBrowserLanguage()
     if (browserLang && !this.appState.settings.lang) {
       this.appState.updateSettings({lang: browserLang})
       this._loadFrontendStrings(browserLang)

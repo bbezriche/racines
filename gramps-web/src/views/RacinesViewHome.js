@@ -33,11 +33,10 @@ import {
   racinesGet,
   racinesBackupNow,
 } from '../RacinesApi.js'
+import {personProfileName} from '../personName.js'
 
 function personName(profile) {
-  const given = profile?.name_given ?? ''
-  const surname = profile?.name_surname ?? ''
-  return `${given} ${surname}`.trim() || '…'
+  return personProfileName(profile)
 }
 
 function year(date) {

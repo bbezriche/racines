@@ -1,5 +1,7 @@
 import {local, select} from 'd3-selection'
 import {chartNameDisplayFormat, fireEvent} from '../util.js'
+// RACINES: naming convention
+import {displaySurname, leadingSurname} from '../personName.js'
 import {
   appendAddPersonButton,
   colorAddPersonButtons,
@@ -78,13 +80,17 @@ export function appendPersonCard(
   const lines = [
     {
       show: hasName,
+      // RACINES: surname as the naming convention says (« DUPONT »)
       text: p =>
-        surnameFirst ? `${p.name_surname || '…'},` : p.name_given || '…',
+        surnameFirst ? leadingSurname(p.name_surname) : p.name_given || '…',
       weight: 500,
     },
     {
       show: hasName,
-      text: p => (surnameFirst ? p.name_given || '…' : p.name_surname || '…'),
+      text: p =>
+        surnameFirst
+          ? p.name_given || '…'
+          : displaySurname(p.name_surname) || '…',
       weight: 500,
     },
     {

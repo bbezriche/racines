@@ -22,7 +22,12 @@ import './GrampsjsEditGender.js'
 import {hasConnectionRule} from './GrampsjsPersonRelationship.js'
 import './GrampsjsFormExternalSearch.js'
 import {fireEvent, objectIconPath, menuSelectionHandler} from '../util.js'
-import {personProfileName} from '../personName.js'
+// RACINES: naming convention
+import {
+  displaySurname,
+  getNameConvention,
+  personProfileName,
+} from '../personName.js'
 import {treeViewPath} from '../treeDefaults.js'
 
 export class GrampsjsPerson extends GrampsjsObject {
@@ -209,7 +214,8 @@ export class GrampsjsPerson extends GrampsjsObject {
     if (!this.data.profile) {
       return ''
     }
-    const surname = this.data.profile.name_surname || '…'
+    // RACINES: surname as the naming convention says (« DUPONT Jean »)
+    const surname = displaySurname(this.data.profile.name_surname) || '…'
     const suffix = this.data.profile.name_suffix || ''
     const call = this.data?.primary_name?.call
     let given = this.data.profile.name_given || call || '…'
@@ -224,6 +230,10 @@ export class GrampsjsPerson extends GrampsjsObject {
             ${given.substring(callIndex + call.length)}
           `
         : given
+    // RACINES: order of the naming convention
+    if (getNameConvention().surnameFirst) {
+      return html`${surname} ${given} ${suffix}`
+    }
     return html`${given} ${surname} ${suffix}`
   }
 

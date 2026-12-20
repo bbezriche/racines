@@ -8,6 +8,8 @@ import {
   tagsColumn,
 } from './GrampsjsViewObjectsBase.js'
 import {prettyTimeDiffTimestamp, personFilter, filterCounts} from '../util.js'
+// RACINES: naming convention
+import {displaySurname} from '../personName.js'
 import {
   associationsFilter,
   privacyFilter,
@@ -67,7 +69,8 @@ export class GrampsjsViewPeople extends GrampsjsViewObjectsBase {
     const age = row?.profile?.death?.age ?? ''
     return {
       grampsId: row.gramps_id,
-      surname: row?.profile?.name_surname,
+      // RACINES: surname as the naming convention says (« DUPONT »)
+      surname: displaySurname(row?.profile?.name_surname),
       given: row?.profile?.name_given,
       birth: birthDate,
       birthPlace: row?.profile?.birth?.place_name,
