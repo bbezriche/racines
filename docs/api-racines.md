@@ -18,10 +18,18 @@ Tous les endpoints sont sous `/api/racines/`, dans le blueprint `gramps_webapi/r
 - L'export GEDCOM 5.5.1 habituel (`/api/exporters/ged/file`) réécrit les balises d'origine conservées (ADR 0004). Les notes de type « Racines : GEDCOM d'origine » sont des données techniques : le frontend doit les replier et les marquer « ne pas modifier ».
 
 ## Sauvegarde (agent Fonctions)
-- `GET /api/racines/backup/settings` / `PUT` : `{"daily": true, "keep": 30, "local_dir": "...", "external_dir": "E:\\Racines-sauvegardes" | null, "include_media": true}`.
-- `POST /api/racines/backup/run` → `{"file","size","created_at","destinations":[...]}` ; format : ZIP contenant Gramps XML (.gramps) + GEDCOM 7 + médias. Corps facultatif : `{"only_if_due": true}` (lanceur, au démarrage : 200 `{"skipped": true, "last_backup"}` si la dernière sauvegarde a moins de 24 h) ; `{"reason": "manuelle" | "avant-fusion" | "avant-mise-a-jour" | "avant-import"}` (422 sinon), reprise dans le nom du fichier et dans `list`. Dossier : `RACINES_BACKUP_DIR` s'il est défini (le lanceur y met `…\Racines\sauvegardes`), sinon `RACINES_DATA_DIR/trees/<arbre>/sauvegardes`.
-- Pour les autres modules : `racines.backup.backup_now(tree, user_id, reason=...)` ; `racines.backup.service.last_backup(tree)` fait foi pour `status.last_backup`.
-- `GET /api/racines/backup/list` → liste des sauvegardes. `POST /api/racines/backup/restore` `{"file"}` (sauvegarde de sécurité avant restauration).
+Voir `docs/adr/0006-sauvegardes.md` (médias partagés, conservation, restauration).
+- `GET /api/racines/backup/settings` / `PUT` : `{"daily": true, "keep": 30, "local_dir": "...", "external_dir": "E:\\" | "E:\\Racines-sauvegardes" | null, "include_media": true}`. Dossiers : chemin absolu, sans `..`, hors dossiers système (422 sinon). Sur le disque externe, Racines écrit dans `<external_dir>\Racines-sauvegardes` (sauf si le dossier s'appelle déjà ainsi). `keep` ne vaut que pour les sauvegardes quotidiennes.
+- `POST /api/racines/backup/run` → 201 `{"file","size","created_at","reason","destinations":[...],"counts","warnings"}` ; format 2 : ZIP (`manifeste.json`, `arbre.gramps`, `arbre-gedcom7.ged`) + médias rangés par empreinte dans `racines-medias/` à côté. Corps facultatif :
+  - `{"only_if_due": true}` (lanceur, au démarrage) : 200 `{"skipped": true, "last_backup"}` si la dernière sauvegarde a moins de 24 h ou si `daily` est faux ;
+  - `{"background": true}` : 202 `{"started", "running": true}`, la sauvegarde se fait en tâche de fond (combinable avec `only_if_due`) ;
+  - `{"reason": "manuelle" | "avant-fusion" | "avant-mise-a-jour" | "avant-import"}` (422 sinon), reprise dans le nom du fichier et dans `list`. Une sauvegarde `avant-fusion` de moins de 15 min est réutilisée : 200 avec `"reused": true`.
+  - Erreurs : 507 disque presque plein (message en français), 500 autre échec.
+- `GET /api/racines/backup/status` → `{"running", "last_backup", "error"}` (sauvegarde en tâche de fond).
+- Dossier sur le PC : `RACINES_BACKUP_DIR` s'il est défini (le lanceur y met `…\Racines\sauvegardes`), sinon `RACINES_DATA_DIR/trees/<arbre>/sauvegardes`.
+- Pour les autres modules : `racines.backup.backup_now(tree, user_id, reason=...)` (l'import GEDCOM l'appelle avec `avant-import`, l'écran Doublons avec `avant-fusion`) ; `racines.backup.service.last_backup(tree)` fait foi pour `status.last_backup`.
+- `GET /api/racines/backup/list` → `[{"file","location": "local"|"external","path","size","valid","created_at","reason","counts","other_tree","tree_name","media_included"}]`, de la plus récente à la plus ancienne (date du manifeste). Toutes les raisons y figurent, dont `avant-import` et `avant-restauration`.
+- `POST /api/racines/backup/restore` `{"file": "<nom listé>", "location": "local"|"external"}` → `{"restored","safety_backup","changes","counts","media": {"restored","unchanged","kept_current","missing","refused"},"warnings"}`. 404 nom inconnu ou chemin, 422 sauvegarde abîmée ou incohérente (arbre non modifié), 507/500 si la sauvegarde de sécurité échoue (arbre non modifié).
 - `GET /api/racines/backup/drives` → disques amovibles détectés (Windows : lettres de lecteur amovibles ; Linux : /media/*).
 
 ## Doublons (agent Fonctions)

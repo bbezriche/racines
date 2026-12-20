@@ -117,7 +117,7 @@ def list_drives(platform: str | None = None) -> list[dict[str, Any]]:
     if platform.startswith("win"):
         import ctypes  # pylint: disable=import-outside-toplevel
 
-        kernel32 = ctypes.windll.kernel32  # n'existe que sous Windows
+        kernel32 = getattr(ctypes, "windll").kernel32  # n'existe que sous Windows
         return list_windows_drives(
             kernel32, system_drive=os.environ.get("SystemDrive", "C:")
         )

@@ -75,6 +75,52 @@ export function racinesBackupNow(appState, reason = 'manuelle') {
   return racinesPost(appState, '/api/racines/backup/run', {reason})
 }
 
+export async function racinesPut(appState, endpoint, payload) {
+  const result = await appState
+    .apiPut(endpoint, payload, {dbChanged: false})
+    .catch(e => ({error: e.message}))
+  if (result && !('error' in result)) {
+    return {data: result.data ?? result}
+  }
+  return racinesResult(result)
+}
+
+// Restore a backup chosen in the list: its name and where it is, nothing else
+export function racinesRestoreBackup(appState, backup) {
+  return racinesPost(
+    appState,
+    '/api/racines/backup/restore',
+    {file: backup.file, location: backup.location ?? 'local'},
+    {dbChanged: true}
+  )
+}
+
+// Where a backup is, in plain French
+export function backupLocationFr(location) {
+  return location === 'external' ? 'Sur le disque externe' : 'Sur ce PC'
+}
+
+// Whether the backups are already copied to this drive: the setting is the
+// root of the drive or a folder on it
+export function isDriveUsed(externalDir, drive) {
+  if (!externalDir || !drive?.path) return false
+  const norm = p =>
+    String(p)
+      .replace(/[\\/]+$/, '')
+      .toLowerCase()
+  const dir = norm(externalDir)
+  const root = norm(drive.path)
+  return (
+    dir === root || dir.startsWith(`${root}\\`) || dir.startsWith(`${root}/`)
+  )
+}
+
+// The pairs of possible duplicates that do not involve a person (after that
+// person has been merged into another one and no longer exists)
+export function pairsWithout(pairs, handle) {
+  return (pairs ?? []).filter(p => p.handle1 !== handle && p.handle2 !== handle)
+}
+
 // Why a backup was made, in plain French, for the list of backups
 const BACKUP_REASONS = {
   manuelle: 'Faite à la main',

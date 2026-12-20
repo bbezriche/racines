@@ -27,6 +27,11 @@ import {
   isAdvancedMode,
   isTourDone,
   racinesBackupNow,
+  racinesRestoreBackup,
+  racinesPut,
+  backupLocationFr,
+  isDriveUsed,
+  pairsWithout,
   racinesResult,
   reportIsComplete,
   reportKeptPercent,
@@ -317,6 +322,64 @@ describe('Racines requests', () => {
     )
     expect(backupReasonFr('manuelle')).toBe('Faite à la main')
     expect(backupReasonFr('inconnue')).toBe('Sauvegarde automatique')
+  })
+
+  it('restores a listed backup by name and place only', async () => {
+    const calls = []
+    const appState = {
+      apiPost: async (url, payload, options) => {
+        calls.push([url, payload, options.dbChanged])
+        return {data: {restored: 'a.zip'}}
+      },
+    }
+    await racinesRestoreBackup(appState, {
+      file: 'a.zip',
+      location: 'external',
+      path: 'E:\\Racines-sauvegardes\\a.zip',
+    })
+    await racinesRestoreBackup(appState, {file: 'b.zip'})
+    expect(calls).toEqual([
+      [
+        '/api/racines/backup/restore',
+        {file: 'a.zip', location: 'external'},
+        true,
+      ],
+      ['/api/racines/backup/restore', {file: 'b.zip', location: 'local'}, true],
+    ])
+  })
+
+  it('tells where a backup is and whether a drive is used', () => {
+    expect(backupLocationFr('external')).toBe('Sur le disque externe')
+    expect(backupLocationFr('local')).toBe('Sur ce PC')
+    const drive = {path: 'E:\\'}
+    expect(isDriveUsed(null, drive)).toBe(false)
+    expect(isDriveUsed('E:\\', drive)).toBe(true)
+    expect(isDriveUsed('e:\\Racines-sauvegardes', drive)).toBe(true)
+    expect(isDriveUsed('F:\\Racines-sauvegardes', drive)).toBe(false)
+    expect(isDriveUsed('/media/cle', {path: '/media/cle'})).toBe(true)
+    expect(isDriveUsed('/media/cle2', {path: '/media/cle'})).toBe(false)
+  })
+
+  it('saves settings with PUT', async () => {
+    const appState = {
+      apiPut: async (url, payload) => ({data: {url, ...payload}}),
+    }
+    const res = await racinesPut(appState, '/x', {external_dir: 'E:\\'})
+    expect(res.data).toEqual({url: '/x', external_dir: 'E:\\'})
+    const failing = {
+      apiPut: async () => ({error: 'non', errorDetail: {status: 422}}),
+    }
+    expect(await racinesPut(failing, '/x', {})).toEqual({error: 'non'})
+  })
+
+  it('forgets every pair of a merged person', () => {
+    // régression M10 : les autres paires de la fiche supprimée restaient
+    const pairs = [
+      {handle1: 'a', handle2: 'b'},
+      {handle1: 'c', handle2: 'b'},
+      {handle1: 'c', handle2: 'd'},
+    ]
+    expect(pairsWithout(pairs, 'b')).toEqual([{handle1: 'c', handle2: 'd'}])
   })
 
   it('names the reason of a backup', async () => {
