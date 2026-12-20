@@ -87,17 +87,20 @@ def wait_idle(
     poll: float = 0.5,
     log_every: float = 10.0,
     on_wait: Callable[[list[str]], None] | None = None,
+    extra: Callable[[], list[str]] | None = None,
 ) -> bool:
     """Attend la fin des opérations en cours, au plus ``timeout`` secondes.
 
     Renvoie True si plus rien n'est en cours. ``on_wait`` est appelé une fois,
     au début de l'attente, avec les libellés (pour prévenir l'utilisatrice).
+    ``extra`` donne d'autres opérations en cours, hors requêtes (sauvegarde
+    en tâche de fond).
     """
     deadline = time.monotonic() + timeout
     next_log = 0.0
     warned = False
     while True:
-        running = active()
+        running = active() + (extra() if extra is not None else [])
         if not running:
             return True
         now = time.monotonic()

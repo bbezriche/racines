@@ -120,6 +120,15 @@ find "$RT/share/locale" -name '*.mo' ! -name 'gramps.mo' \
 cp "$REPO_ROOT/desktop/racines_launcher.py" "$REPO_ROOT/desktop/smoke_test.py" "$DEST/app/"
 mkdir -p "$DEST/app/tests/data"
 cp "$REPO_ROOT/desktop/tests/data/petit.ged" "$DEST/app/tests/data/"
+# corpus ELIE : le test de fumée de l'installation l'importe (revue v0.1, I11)
+cp "$REPO_ROOT/tools/gedcom-bench/corpus/elie-6.2-ansi-cp1252.ged" "$DEST/app/tests/data/"
+# clé publique des mises à jour (ADR 0008) : sans elle, le lanceur ne
+# propose aucune mise à jour automatique
+if [[ -f "$REPO_ROOT/desktop/cle-mise-a-jour.pub" ]]; then
+  cp "$REPO_ROOT/desktop/cle-mise-a-jour.pub" "$DEST/app/"
+else
+  echo "AVERTISSEMENT : desktop/cle-mise-a-jour.pub absente, mises à jour automatiques désactivées" >&2
+fi
 cp -a "$REPO_ROOT/gramps-web/dist" "$DEST/app/frontend"
 mkdir -p "$DEST/app/alembic"
 cp "$REPO_ROOT/gramps-web-api/alembic.ini" "$DEST/app/alembic/"

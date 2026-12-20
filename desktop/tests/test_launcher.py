@@ -258,7 +258,7 @@ def test_backup_runs_and_is_remembered(tmp_path):
     # régression : le lanceur décidait seul à partir de sa propre date et
     # ignorait les sauvegardes faites avant un import ou une fusion
     assert client.calls == [("POST", "/api/racines/backup/run")]
-    assert client.bodies == [{"only_if_due": True}]
+    assert client.bodies == [{"only_if_due": True, "background": True}]
     assert app.config["RACINES_LAST_BACKUP"] == "2026-12-20T20:00:00+00:00"
     assert rl.Settings.load(paths.settings_file).last_backup == settings.last_backup
 
@@ -308,6 +308,7 @@ def test_is_newer(cand, cur, newer):
 
 
 def release(tag="v0.2.0", **extra):
+    version = tag.lstrip("v")
     data = {
         "tag_name": tag,
         "draft": False,
@@ -315,16 +316,17 @@ def release(tag="v0.2.0", **extra):
         "assets": [
             {"name": "notes.txt", "url": "api/1", "browser_download_url": "dl/1", "size": 3},
             {
-                "name": f"Racines-Setup-{tag.lstrip('v')}.exe",
+                "name": f"Racines-Setup-{version}.exe",
                 "url": "api/2",
                 "browser_download_url": "dl/2",
                 "size": 10,
             },
+            {"name": "SHA256SUMS", "url": "api/3", "browser_download_url": "dl/3", "size": 90},
             {
-                "name": f"Racines-Setup-{tag.lstrip('v')}.exe.sha256",
-                "url": "api/3",
-                "browser_download_url": "dl/3",
-                "size": 64,
+                "name": "SHA256SUMS.minisig",
+                "url": "api/4",
+                "browser_download_url": "dl/4",
+                "size": 300,
             },
         ],
     }
@@ -337,13 +339,125 @@ def test_select_update():
     assert info.version == "0.2.0"
     assert info.asset_name == "Racines-Setup-0.2.0.exe"
     assert (info.download_url, info.api_url) == ("dl/2", "api/2")
-    assert (info.sha256_download_url, info.sha256_api_url) == ("dl/3", "api/3")
+    assert (info.sums_download_url, info.sums_api_url) == ("dl/3", "api/3")
+    assert (info.signature_download_url, info.signature_api_url) == ("dl/4", "api/4")
 
 
 def test_select_update_ignores_old_and_prereleases():
     assert rl.select_update(release("v0.1.0"), "0.1.0") is None
     assert rl.select_update(release(prerelease=True), "0.1.0") is None
-    assert rl.select_update(release(assets=[]), "0.1.0") is None
+
+
+def test_update_never_goes_back_to_an_older_version():
+    # une sauvegarde v0.2 ne se relit pas en v0.1
+    assert rl.select_update(release("v0.1.9"), "0.2.0") is None
+    assert rl.select_update(release("v0.2.0"), "0.2.0") is None
+
+
+def test_installer_must_carry_the_release_version():
+    data = release("v0.3.0")
+    data["assets"][1]["name"] = "Racines-Setup-0.1.0.exe"  # ancien installateur
+    assert rl.select_update(data, "0.2.0") is None
+
+
+# --- signature des mises à jour (revue v0.1, I5) --------------------------------
+
+sys.path.insert(0, str(HERE.parent / "windows"))
+import signer_mise_a_jour as signer  # noqa: E402
+
+
+class Signer:
+    """Clé de test au format minisign, comme le script de Brice."""
+
+    def __init__(self):
+        secret, public = signer.generate(b"phrase de passe de test")
+        self.key_id, self.private = signer.load_secret(secret, b"phrase de passe de test")
+        self.public_text = public
+        self.keys = [rl.parse_public_key(public)]
+
+    def sign(self, data: bytes, version="0.2.0") -> str:
+        return signer.sign(data, self.key_id, self.private, f"timestamp:1 version:{version}")
+
+
+@pytest.fixture(scope="module")
+def key():
+    return Signer()
+
+
+def test_minisign_roundtrip(key):
+    data = b"contenu"
+    trusted = rl.verify_minisign(data, key.sign(data), key.keys)
+    assert trusted == "timestamp:1 version:0.2.0"
+
+
+def test_minisign_rejects_tampering(key):
+    sig = key.sign(b"contenu")
+    with pytest.raises(rl.UpdateRejected, match="invalide"):
+        rl.verify_minisign(b"contenu modifie", sig, key.keys)
+    lines = sig.splitlines()
+    lines[2] = "trusted comment: timestamp:1 version:9.9.9"
+    with pytest.raises(rl.UpdateRejected, match="invalide"):
+        rl.verify_minisign(b"contenu", "\n".join(lines), key.keys)
+    with pytest.raises(rl.UpdateRejected, match="illisible"):
+        rl.verify_minisign(b"contenu", "n'importe quoi", key.keys)
+
+
+def test_minisign_rejects_unknown_key(key):
+    other = Signer()
+    with pytest.raises(rl.UpdateRejected, match="inconnue"):
+        rl.verify_minisign(b"x", other.sign(b"x"), key.keys)
+
+
+def test_minisign_accepts_legacy_ed_signatures(key):
+    # minisign -l (signature du fichier lui-même, sans empreinte)
+    signature = key.private.sign(b"x")
+    comment = "timestamp:1"
+    text = (
+        "untrusted comment: x\n"
+        + rl.base64.b64encode(b"Ed" + key.key_id + signature).decode()
+        + f"\ntrusted comment: {comment}\n"
+        + rl.base64.b64encode(key.private.sign(signature + comment.encode())).decode()
+        + "\n"
+    )
+    assert rl.verify_minisign(b"x", text, key.keys) == comment
+
+
+def test_public_key_parsing():
+    with pytest.raises(rl.UpdateRejected):
+        rl.parse_public_key("untrusted comment: x\n")
+    with pytest.raises(rl.UpdateRejected):
+        rl.parse_public_key(rl.base64.b64encode(b"RW" + b"0" * 40).decode())
+
+
+def test_load_public_keys(monkeypatch, tmp_path, key):
+    monkeypatch.setattr(rl, "PUBLIC_KEY_FILE", tmp_path / "absente.pub")
+    assert rl.load_public_keys() == []
+    (tmp_path / "cle.pub").write_text(key.public_text, encoding="ascii")
+    monkeypatch.setattr(rl, "PUBLIC_KEY_FILE", tmp_path / "cle.pub")
+    assert rl.load_public_keys() == key.keys
+    (tmp_path / "cle.pub").write_text("abîmée", encoding="utf-8")
+    assert rl.load_public_keys() == []
+
+
+def test_signer_script_end_to_end(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("RACINES_SIGNING_PASSWORD", "phrase de passe longue")
+    pub = tmp_path / "cle.pub"
+    assert signer.main(["generer", "--sortie", str(tmp_path / "cles"), "--publique", str(pub)]) == 0
+    with pytest.raises(SystemExit):  # jamais deux fois la même clé
+        signer.main(["generer", "--sortie", str(tmp_path / "cles"), "--publique", str(pub)])
+    exe = tmp_path / "Racines-Setup-0.2.0.exe"
+    exe.write_bytes(b"installateur")
+    signer.main(["sommes", str(exe)])
+    sums = tmp_path / "SHA256SUMS"
+    assert rl.parse_sums(sums.read_text())[exe.name] == hashlib.sha256(b"installateur").hexdigest()
+    monkeypatch.setenv(
+        "RACINES_SIGNING_KEY", (tmp_path / "cles" / signer.SECRET_NAME).read_text()
+    )
+    assert signer.main(["signer", str(sums), "--version", "v0.2.0"]) == 0
+    assert signer.main(["verifier", str(sums), "--publique", str(pub)]) == 0
+    assert "version:0.2.0" in capsys.readouterr().out
+    # la clé secrète est chiffrée
+    assert "ENCRYPTED" in (tmp_path / "cles" / signer.SECRET_NAME).read_text()
 
 
 def _fake_download(files):
@@ -355,37 +469,120 @@ def _fake_download(files):
     return download
 
 
-def test_download_update_public(monkeypatch, tmp_path):
-    payload = b"0123456789"
-    digest = hashlib.sha256(payload).hexdigest()
-    fake = _fake_download({"dl/2": payload, "dl/3": f"{digest}  x.exe\n".encode()})
+def _signed_files(key, payload=b"0123456789", version="0.2.0", name=None, prefix="dl"):
+    name = name or f"Racines-Setup-{version}.exe"
+    sums = f"{hashlib.sha256(payload).hexdigest()}  {name}\n".encode()
+    return {
+        f"{prefix}/2": payload,
+        f"{prefix}/3": sums,
+        f"{prefix}/4": key.sign(sums, version).encode(),
+    }
+
+
+def test_download_update_public(monkeypatch, tmp_path, key):
+    fake = _fake_download(_signed_files(key))
     monkeypatch.setattr(rl, "_download", fake)
-    path = rl.download_update(rl.select_update(release(), "0.1.0"), None, tmp_path)
-    assert path.read_bytes() == payload
-    assert fake.calls == [("dl/2", None), ("dl/3", None)]
+    update = rl.download_update(rl.select_update(release(), "0.1.0"), None, tmp_path, key.keys)
+    assert update.installer.read_bytes() == b"0123456789"
+    assert update.sha256 == hashlib.sha256(b"0123456789").hexdigest()
+    # dossier neuf, dans le dossier de l'utilisatrice
+    assert update.installer.parent.parent == tmp_path
+    assert [c[0] for c in fake.calls] == ["dl/3", "dl/4", "dl/2"]
 
 
-def test_download_update_private_uses_api_urls(monkeypatch, tmp_path):
-    payload = b"0123456789"
-    digest = hashlib.sha256(payload).hexdigest()
-    fake = _fake_download({"api/2": payload, "api/3": digest.encode()})
+def test_download_update_private_uses_api_urls(monkeypatch, tmp_path, key):
+    fake = _fake_download(_signed_files(key, prefix="api"))
     monkeypatch.setattr(rl, "_download", fake)
-    rl.download_update(rl.select_update(release(), "0.1.0"), "jeton", tmp_path)
-    assert fake.calls == [("api/2", "jeton"), ("api/3", "jeton")]
+    rl.download_update(rl.select_update(release(), "0.1.0"), "jeton", tmp_path, key.keys)
+    assert fake.calls == [("api/3", "jeton"), ("api/4", "jeton"), ("api/2", "jeton")]
 
 
-def test_download_update_rejects_bad_checksum(monkeypatch, tmp_path):
-    fake = _fake_download({"dl/2": b"0123456789", "dl/3": b"0" * 64})
-    monkeypatch.setattr(rl, "_download", fake)
-    with pytest.raises(IOError):
-        rl.download_update(rl.select_update(release(), "0.1.0"), None, tmp_path)
-    assert not (tmp_path / "Racines-Setup-0.2.0.exe").exists()
+def test_download_update_requires_a_key_and_a_signature(monkeypatch, tmp_path, key):
+    monkeypatch.setattr(rl, "_download", _fake_download(_signed_files(key)))
+    info = rl.select_update(release(), "0.1.0")
+    with pytest.raises(rl.UpdateRejected, match="Aucune clé"):
+        rl.download_update(info, None, tmp_path, [])
+    info.signature_download_url = None
+    with pytest.raises(rl.UpdateRejected, match="sans empreintes signées"):
+        rl.download_update(info, None, tmp_path, key.keys)
 
 
-def test_download_update_rejects_truncated_file(monkeypatch, tmp_path):
-    monkeypatch.setattr(rl, "_download", _fake_download({"dl/2": b"court"}))
-    with pytest.raises(IOError):
-        rl.download_update(rl.select_update(release(), "0.1.0"), None, tmp_path)
+def test_download_update_rejects_unsigned_change(monkeypatch, tmp_path, key):
+    files = _signed_files(key)
+    files["dl/2"] = b"9876543210"  # installateur remplacé, sommes signées intactes
+    monkeypatch.setattr(rl, "_download", _fake_download(files))
+    with pytest.raises(rl.UpdateRejected, match="SHA-256"):
+        rl.download_update(rl.select_update(release(), "0.1.0"), None, tmp_path, key.keys)
+    assert not list(tmp_path.rglob("*.exe"))
+
+
+def test_download_update_rejects_forged_sums(monkeypatch, tmp_path, key):
+    files = _signed_files(key)
+    files["dl/3"] = f"{hashlib.sha256(b'x').hexdigest()}  Racines-Setup-0.2.0.exe\n".encode()
+    monkeypatch.setattr(rl, "_download", _fake_download(files))
+    with pytest.raises(rl.UpdateRejected, match="invalide"):
+        rl.download_update(rl.select_update(release(), "0.1.0"), None, tmp_path, key.keys)
+
+
+def test_download_update_rejects_replayed_old_release(monkeypatch, tmp_path, key):
+    # sommes et signature authentiques de la 0.1.0, publiées sous le tag v0.2.0
+    files = _signed_files(key, version="0.1.0", name="Racines-Setup-0.2.0.exe")
+    monkeypatch.setattr(rl, "_download", _fake_download(files))
+    with pytest.raises(rl.UpdateRejected, match="autre version"):
+        rl.download_update(rl.select_update(release(), "0.1.0"), None, tmp_path, key.keys)
+    files = _signed_files(key, name="Racines-Setup-0.1.0.exe")
+    monkeypatch.setattr(rl, "_download", _fake_download(files))
+    with pytest.raises(rl.UpdateRejected, match="absent des empreintes"):
+        rl.download_update(rl.select_update(release(), "0.1.0"), None, tmp_path, key.keys)
+
+
+def test_download_update_rejects_truncated_file(monkeypatch, tmp_path, key):
+    files = _signed_files(key)
+    files["dl/2"] = b"court"
+    monkeypatch.setattr(rl, "_download", _fake_download(files))
+    with pytest.raises(rl.UpdateRejected, match="incomplet"):
+        rl.download_update(rl.select_update(release(), "0.1.0"), None, tmp_path, key.keys)
+
+
+def test_start_installer_rechecks_just_before_running(monkeypatch, tmp_path):
+    exe = tmp_path / "Racines-Setup-0.2.0.exe"
+    exe.write_bytes(b"bon")
+    update = rl.VerifiedUpdate(exe, hashlib.sha256(b"bon").hexdigest(), "0.2.0")
+    paths = rl.Paths(tmp_path)
+    launched = []
+    opened = []
+    real_open = rl._open_for_exec
+
+    def spy_open(path):
+        handle = real_open(path)
+        opened.append(handle)
+        return handle
+
+    def fake_popen(args, **kwargs):
+        # le fichier vérifié est encore tenu ouvert au moment du lancement
+        launched.append((args[0], opened[-1].closed))
+
+    monkeypatch.setattr(rl, "_open_for_exec", spy_open)
+    monkeypatch.setattr(rl.subprocess, "Popen", fake_popen)
+    rl.start_installer(update, paths)
+    assert launched == [(str(exe), False)]
+    assert opened[-1].closed
+    # remplacé entre le téléchargement et le lancement : refusé
+    exe.write_bytes(b"malveillant")
+    with pytest.raises(rl.UpdateRejected, match="a changé"):
+        rl.start_installer(update, paths)
+    assert len(launched) == 1
+
+
+def test_github_token_not_sent_to_another_host():
+    handler = rl._NoAuthOnRedirect()
+    req = rl._github_request("https://api.github.com/x", "jeton", "application/octet-stream")
+    new = handler.redirect_request(
+        req, None, 302, "Found", {}, "https://objects.githubusercontent.com/y"
+    )
+    assert new.get_header("Authorization") is None
+    same = handler.redirect_request(req, None, 302, "Found", {}, "https://api.github.com/z")
+    assert same.get_header("Authorization") == "Bearer jeton"
 
 
 def test_check_for_update_offline(monkeypatch):
@@ -423,41 +620,103 @@ def test_check_for_update_sends_token(monkeypatch):
     }
 
 
-def _update_env(monkeypatch, tmp_path, answer):
+def _update_env(monkeypatch, tmp_path, answer, backup=(201, {"file": "f.zip"})):
     paths = rl.Paths(tmp_path)
     paths.ensure()
     info = rl.select_update(release(), "0.1.0")
     events = []
+    monkeypatch.setattr(rl, "load_public_keys", lambda: [(b"k" * 8, b"p" * 32)])
     monkeypatch.setattr(rl, "check_for_update", lambda *a, **k: info)
     monkeypatch.setattr(rl, "ask_yes_no", lambda *a: events.append("question") or answer)
     monkeypatch.setattr(
-        rl, "run_backup", lambda *a, **k: events.append("sauvegarde") or True
-    )
-    monkeypatch.setattr(
-        rl, "download_update", lambda *a: events.append("telechargement") or tmp_path / "x.exe"
+        rl,
+        "download_update",
+        lambda *a: events.append("telechargement")
+        or rl.VerifiedUpdate(tmp_path / "x.exe", "0" * 64, "0.2.0"),
     )
     monkeypatch.setattr(rl, "start_installer", lambda *a: events.append("installation"))
-    return paths, events
+    monkeypatch.setattr(rl, "show_error", lambda m: events.append(("erreur", m)))
+    client = FakeClient(*backup)
+    return paths, events, client
 
 
 def test_update_refused(monkeypatch, tmp_path):
-    paths, events = _update_env(monkeypatch, tmp_path, answer=False)
+    paths, events, client = _update_env(monkeypatch, tmp_path, answer=False)
     app = FakeApp()
-    assert rl.handle_update(None, rl.Settings(), paths, app, "0.1.0") is False
+    assert rl.handle_update(client, rl.Settings(), paths, app, "0.1.0") is False
     assert events == ["question"]
     assert app.config["RACINES_UPDATE_AVAILABLE"] == "0.2.0"
 
 
-def test_update_accepted_backs_up_first(monkeypatch, tmp_path):
-    paths, events = _update_env(monkeypatch, tmp_path, answer=True)
-    assert rl.handle_update(None, rl.Settings(), paths, FakeApp(), "0.1.0") is True
-    assert events == ["question", "sauvegarde", "telechargement", "installation"]
+def test_update_accepted_verifies_then_backs_up_then_installs(monkeypatch, tmp_path):
+    paths, events, client = _update_env(monkeypatch, tmp_path, answer=True)
+    assert rl.handle_update(client, rl.Settings(), paths, FakeApp(), "0.1.0") is True
+    assert events == ["question", "telechargement", "installation"]
+    # sauvegarde synchrone, avec sa raison
+    assert client.calls == [("POST", "/api/racines/backup/run")]
+    assert client.bodies == [{"reason": "avant-mise-a-jour"}]
+
+
+def test_update_with_reused_backup_installs(monkeypatch, tmp_path):
+    paths, events, client = _update_env(
+        monkeypatch, tmp_path, answer=True, backup=(200, {"reused": True, "file": "f.zip"})
+    )
+    assert rl.handle_update(client, rl.Settings(), paths, FakeApp(), "0.1.0") is True
+    assert events[-1] == "installation"
+
+
+@pytest.mark.parametrize(
+    "status,payload,words",
+    [
+        (507, {"error": {"message": "disque plein"}}, "disque est presque plein"),
+        (500, {"error": {"message": "x"}}, "n'a pas pu être sauvegardé"),
+        (200, {"skipped": True}, "n'a pas pu être sauvegardé"),
+        (202, {"started": True}, "n'a pas pu être sauvegardé"),
+    ],
+)
+def test_update_cancelled_when_backup_fails(monkeypatch, tmp_path, status, payload, words):
+    paths, events, client = _update_env(
+        monkeypatch, tmp_path, answer=True, backup=(status, payload)
+    )
+    assert rl.handle_update(client, rl.Settings(), paths, FakeApp(), "0.1.0") is False
+    assert "installation" not in events
+    assert words in events[-1][1]
+
+
+def test_update_cancelled_when_backup_unreachable(monkeypatch, tmp_path):
+    paths, events, _client = _update_env(monkeypatch, tmp_path, answer=True)
+
+    class Down:
+        def request(self, *a, **k):
+            raise rl.urllib.error.URLError("serveur arrêté")
+
+    assert rl.handle_update(Down(), rl.Settings(), paths, FakeApp(), "0.1.0") is False
+    assert "installation" not in events
+
+
+def test_update_rejected_signature_is_not_installed(monkeypatch, tmp_path):
+    paths, events, client = _update_env(monkeypatch, tmp_path, answer=True)
+
+    def rejected(*a):
+        raise rl.UpdateRejected("Signature invalide")
+
+    monkeypatch.setattr(rl, "download_update", rejected)
+    assert rl.handle_update(client, rl.Settings(), paths, FakeApp(), "0.1.0") is False
+    assert client.calls == []  # pas de sauvegarde inutile
+    assert "n'a pas pu être vérifiée" in events[-1][1]
+
+
+def test_update_not_offered_without_public_key(monkeypatch, tmp_path):
+    paths, events, client = _update_env(monkeypatch, tmp_path, answer=True)
+    monkeypatch.setattr(rl, "load_public_keys", lambda: [])
+    assert rl.handle_update(client, rl.Settings(), paths, FakeApp(), "0.1.0") is False
+    assert events == []
 
 
 def test_update_check_disabled(monkeypatch, tmp_path):
-    paths, events = _update_env(monkeypatch, tmp_path, answer=True)
+    paths, events, client = _update_env(monkeypatch, tmp_path, answer=True)
     settings = rl.Settings(check_updates=False)
-    assert rl.handle_update(None, settings, paths, FakeApp(), "0.1.0") is False
+    assert rl.handle_update(client, settings, paths, FakeApp(), "0.1.0") is False
     assert events == []
 
 
@@ -862,3 +1121,94 @@ def test_lost_settings_file_restart_on_the_same_tree(tmp_path, frontend):
     again = json.loads(out.stdout.strip().splitlines()[-1])
     assert again["tree_id"] == first["tree_id"]
     assert [p.name for p in (data / "arbre").iterdir()] == [first["tree_id"]]
+
+
+# --- sauvegarde de démarrage en tâche de fond, après la fenêtre --------------
+
+
+def test_startup_backup_runs_in_background(tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    client = FakeClient(202, {"started": True, "running": True})
+    assert rl.maybe_backup(client, rl.Settings(), paths) is True
+    assert client.bodies == [{"only_if_due": True, "background": True}]
+
+
+def test_startup_backup_starts_after_the_window(monkeypatch, tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    events = []
+    client = FakeClient(202, {"started": True})
+    original = client.request
+    client.request = lambda *a, **k: events.append("sauvegarde") or original(*a, **k)
+    thread = rl.start_backup_after_window(client, rl.Settings(), paths, None, delay=0.2)
+    events.append("fenetre")  # open_window est appelé juste après, sans attendre
+    thread.join(5)
+    assert events == ["fenetre", "sauvegarde"]
+
+
+def test_run_opens_window_before_the_backup(monkeypatch, tmp_path, frontend):
+    """Ordre dans run() : mise à jour, sauvegarde en fond (différée), fenêtre."""
+    order = []
+
+    class FakeServer:
+        url = "http://127.0.0.1:1/"
+
+        def __init__(self, *a):
+            pass
+
+        def start(self):
+            pass
+
+        def stop(self):
+            order.append("arret")
+
+        def is_alive(self):
+            return True
+
+    class Client(FakeClient):
+        def wait_ready(self):
+            return True
+
+        def local_login(self, secret):
+            return True
+
+    monkeypatch.setattr(rl, "create_wsgi_app", lambda *a: type("A", (), {"wsgi_app": None, "config": {}})())
+    monkeypatch.setattr(rl, "IndexInjector", lambda *a: None)
+    monkeypatch.setattr(rl, "Server", FakeServer)
+    monkeypatch.setattr(rl, "ApiClient", lambda url: Client(200, {"running": False}))
+    monkeypatch.setattr(rl, "handle_update", lambda *a: order.append("maj") or False)
+    monkeypatch.setattr(
+        rl, "start_backup_after_window", lambda *a, **k: order.append("sauvegarde-differee")
+    )
+    monkeypatch.setattr(rl, "maybe_backup", lambda *a: order.append("sauvegarde-immediate"))
+    monkeypatch.setattr(rl, "open_window", lambda *a: order.append("fenetre"))
+    monkeypatch.setattr(rl, "wait_for_operations", lambda c: order.append("attente"))
+    args = rl.parse_args(["--data-dir", str(tmp_path), "--frontend-dir", str(frontend)])
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    assert rl.run(args, paths) == 0
+    assert order == ["maj", "sauvegarde-differee", "fenetre", "attente", "arret"]
+
+
+def test_close_waits_for_background_backup(monkeypatch):
+    statuses = iter([True, True, False])
+
+    class Client:
+        def request(self, method, path, **kwargs):
+            assert (method, path) == ("GET", "/api/racines/backup/status")
+            return 200, {"running": next(statuses)}
+
+    told = []
+    monkeypatch.setattr(rl, "show_info", told.append)
+    assert rl.wait_for_operations(Client(), timeout=10, poll=0.01) is True
+    rl.time.sleep(0.05)
+    assert "termine une sauvegarde" in told[0]
+
+
+def test_backup_status_unreachable_does_not_block():
+    class Down:
+        def request(self, *a, **k):
+            raise rl.urllib.error.URLError("arrêté")
+
+    assert rl.backup_running(Down()) == []

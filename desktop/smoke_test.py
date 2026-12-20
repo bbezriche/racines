@@ -29,6 +29,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ELIE = HERE.parent / "tools" / "gedcom-bench" / "corpus" / "elie-6.2-ansi-cp1252.ged"
 PETIT = HERE / "tests" / "data" / "petit.ged"
+if not ELIE.is_file():  # dossier installé : le corpus est livré à côté
+    ELIE = HERE / "tests" / "data" / "elie-6.2-ansi-cp1252.ged"
 
 
 def multipart(fields: dict, file_name: str, content: bytes) -> tuple[bytes, str]:
@@ -132,6 +134,19 @@ def main() -> int:
         auth = {"token": token}
         status, state = call("GET", base + "/api/racines/status", **auth)
         check(status == 200 and state["local_mode"] is True, f"status : {state}")
+        # la sauvegarde de démarrage tourne en tâche de fond : on attend sa fin
+        deadline = time.monotonic() + 300
+        while True:
+            status, bstate = call("GET", base + "/api/racines/backup/status", **auth)
+            if status != 200 or not bstate.get("running") or time.monotonic() > deadline:
+                break
+            time.sleep(0.5)
+        check(
+            status == 200 and bstate["running"] is False,
+            f"sauvegarde de démarrage finie ({bstate})",
+        )
+        check(bstate["error"] is None, "sauvegarde de démarrage sans erreur")
+        status, state = call("GET", base + "/api/racines/status", **auth)
         check(state["busy"] is False, "status : aucune opération en cours")
         check(
             bool(state["last_backup"]), f"sauvegarde du premier lancement ({state['last_backup']})"
