@@ -17,14 +17,18 @@ import {GrampsjsStaleDataMixin} from '../mixins/GrampsjsStaleDataMixin.js'
 import {racinesStyles} from '../RacinesStyles.js'
 import '../components/GrampsjsIcon.js'
 import {fireEvent} from '../util.js'
-import {formatDateFr, racinesGet, racinesPost} from '../RacinesApi.js'
+import {
+  formatDateFr,
+  racinesBackupNow,
+  racinesGet,
+  racinesPost,
+} from '../RacinesApi.js'
+import {personProfileName} from '../personName.js'
 
 const PAGE = 10
 
 function name(profile) {
-  return (
-    `${profile?.name_given ?? ''} ${profile?.name_surname ?? ''}`.trim() || '…'
-  )
+  return personProfileName(profile)
 }
 
 function eventText(ev) {
@@ -368,12 +372,7 @@ export class RacinesViewDuplicates extends GrampsjsStaleDataMixin(
   async _merge(phoenix, titanic) {
     const pair = this._merging
     this._merging = null
-    const backup = await racinesPost(
-      this.appState,
-      '/api/racines/backup/run',
-      {},
-      {saving: false}
-    )
+    const backup = await racinesBackupNow(this.appState, 'avant-fusion')
     if (backup.error) {
       fireEvent(this, 'grampsjs:error', {
         message: this._(

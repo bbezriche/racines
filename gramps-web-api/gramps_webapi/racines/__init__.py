@@ -22,7 +22,7 @@ racines_bp = Blueprint(
 )
 
 # Les modules s'enregistrent sur racines_bp à l'import.
-from . import local  # noqa: E402
+from . import formats, local  # noqa: E402
 from .gedcom import routes as gedcom_routes  # noqa: E402
 from . import backup, coherence, duplicates  # noqa: E402
 
@@ -32,5 +32,6 @@ __all__ = ["racines_bp", "init_racines", "__version__"]
 def init_racines(app: Flask, api: Any) -> None:
     """Applique la configuration Racines et enregistre le blueprint."""
     local.init_app(app)
+    formats.init_app(app)
     gedcom_routes.init_app(app)
     api.register_blueprint(racines_bp)

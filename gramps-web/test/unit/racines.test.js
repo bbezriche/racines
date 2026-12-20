@@ -10,7 +10,12 @@ import {
 import {applyColors} from '../../src/theme.js'
 import {RACINES_FR, withRacinesStrings} from '../../src/RacinesStrings.js'
 import {
+  analysisContents,
   analysisSummary,
+  durationFr,
+  homePersonAfterImport,
+  reportWarnings,
+  backupReasonFr,
   backupStatus,
   capitalize,
   countGenerations,
@@ -21,6 +26,7 @@ import {
   gedcomTagLabel,
   isAdvancedMode,
   isTourDone,
+  racinesBackupNow,
   racinesResult,
   reportIsComplete,
   reportKeptPercent,
@@ -131,7 +137,20 @@ describe('Racines wording', () => {
 
   it('has no Gramps jargon in its own words', () => {
     for (const value of Object.values(RACINES_FR)) {
-      expect(value).not.toMatch(/souche|individu|objet média/i)
+      expect(value).not.toMatch(
+        /souche|individu|objet média|medium|étendu|incrémenté|gramps/i
+      )
+    }
+    // régression : jargon vu dans le formulaire « Nouvelle personne » et la
+    // liste des personnes
+    for (const key of [
+      'Gramps ID',
+      'Range',
+      'Span',
+      'Select an existing media object',
+      'Add a new media object',
+    ]) {
+      expect(RACINES_FR[key]).toBeTruthy()
     }
   })
 })
@@ -177,13 +196,45 @@ describe('Racines formatting', () => {
       analysisSummary({
         people: 2345,
         date_range: {min: '1452-01-01', max: '2024'},
-        warnings: ['a', 'b'],
+        warnings: ['a', {level: 'attention', message_fr: 'b'}],
         unknown_tags: [{tag: '_UID', count: 3}],
       })
-    ).toMatch(/^2\s345 personnes, de 1452 à 2024, 3 points à vérifier$/)
+    ).toMatch(/^2\s345 personnes, de 1452 à 2024, 2 points à vérifier$/)
+    // régression : un fichier ELIE propre annonçait « 25 points à
+    // vérifier » (balises gardées en note et remarques techniques comptées)
+    expect(
+      analysisSummary({
+        people: 9,
+        warnings: [
+          {level: 'info', message_fr: 'Remarque technique : Error'},
+          {level: 'info', message_fr: '35 ligne(s) gardées'},
+        ],
+        unknown_tags: [{tag: '_SOSA', count: 7}],
+      })
+    ).toBe('9 personnes, rien à vérifier')
+    expect(
+      analysisContents({families: 4, events: 26, sources: 1, media: 1})
+    ).toBe('4 familles, 26 événements, 1 source, 1 photo ou document.')
+    expect(durationFr(0.4)).toBe("en moins d'une seconde")
+    expect(durationFr(1)).toBe('en 1 seconde')
+    expect(durationFr(12.4)).toBe('en 12 secondes')
+    expect(
+      reportWarnings([
+        {level: 'info', message_fr: 'Remarque technique : Error: family'},
+        {level: 'info', message_fr: '35 lignes gardées'},
+        {level: 'attention', message_fr: 'Photo introuvable'},
+      ]).map(w => w.message_fr)
+    ).toEqual(['35 lignes gardées', 'Photo introuvable'])
     expect(analysisSummary({people: 1, warnings: []})).toBe(
       '1 personne, rien à vérifier'
     )
+  })
+
+  it('starts the tree from someone after an import', () => {
+    const report = {suggested_home_person: 'I0003'}
+    expect(homePersonAfterImport({}, report)).toBe('I0003')
+    expect(homePersonAfterImport({homePerson: 'I0001'}, report)).toBe('')
+    expect(homePersonAfterImport({}, {})).toBe('')
   })
 
   it('reads a migration report', () => {
@@ -243,6 +294,33 @@ describe('Racines requests', () => {
       },
     }
     expect(await countGenerations(appState, 'I0001')).toBe(6)
+  })
+
+  it('tells why a backup was made', () => {
+    // régression : la liste montrait plusieurs « Aujourd'hui à 21 h 25 »
+    // impossibles à distinguer
+    expect(backupReasonFr(null)).toBe('Sauvegarde automatique')
+    expect(backupReasonFr('avant-fusion')).toBe(
+      'Avant la réunion de deux fiches'
+    )
+    expect(backupReasonFr('manuelle')).toBe('Faite à la main')
+    expect(backupReasonFr('inconnue')).toBe('Sauvegarde automatique')
+  })
+
+  it('names the reason of a backup', async () => {
+    const calls = []
+    const appState = {
+      apiPost: async (url, payload) => {
+        calls.push([url, payload])
+        return {data: {file: 'f.zip'}}
+      },
+    }
+    await racinesBackupNow(appState)
+    await racinesBackupNow(appState, 'avant-fusion')
+    expect(calls).toEqual([
+      ['/api/racines/backup/run', {reason: 'manuelle'}],
+      ['/api/racines/backup/run', {reason: 'avant-fusion'}],
+    ])
   })
 
   it('reads the Racines settings', () => {

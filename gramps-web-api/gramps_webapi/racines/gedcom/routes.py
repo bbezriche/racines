@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -19,8 +18,6 @@ from typing import Any
 from flask import Flask, current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity
 from gramps.gen.db.utils import make_database
-from gramps.gen.user import User
-from gramps.plugins.export.exportxml import export_data as export_xml
 
 from ...api.auth import jwt_required, require_permissions
 from ...api.util import abort_with_message, get_db_handle, get_tree_from_jwt
@@ -108,15 +105,18 @@ def analyze():
     return jsonify(payload), 200
 
 
-def backup_before_import(db, folder: Path) -> str:
-    """Sauvegarde Gramps XML de l'arbre avant import ; renvoie le chemin."""
-    backups = folder / "sauvegardes"
-    backups.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
-    path = backups / f"avant-import-{stamp}.gramps"
-    if not export_xml(db, str(path), User()):
+def backup_before_import(tree: str, user_id: str) -> str:
+    """Sauvegarde Racines complète (ZIP) avant import ; renvoie son chemin.
+
+    C'est la même sauvegarde que celle de l'écran « Sauvegardes » : elle y
+    apparaît et se restaure en un clic.
+    """
+    from ..backup import backup_now  # import tardif : évite un cycle
+
+    result = backup_now(tree, user_id, reason="avant-import")
+    if not result:
         raise RuntimeError("La sauvegarde avant import a échoué.")
-    return str(path)
+    return result["destinations"][0]
 
 
 def _post_import_updates() -> None:
@@ -142,10 +142,8 @@ def import_file():
     """Sauvegarde l'arbre, importe le GEDCOM et produit le rapport."""
     require_permissions([PERM_IMPORT_FILE])
     data, name = _uploaded_bytes()
-    db = get_db_handle(readonly=False)
-    folder = data_dir(db)
     try:
-        backup = backup_before_import(db, folder)
+        backup = backup_before_import(get_tree_from_jwt(), get_jwt_identity())
     except Exception:
         current_app.logger.exception("Sauvegarde avant import impossible")
         abort_with_message(
@@ -153,6 +151,8 @@ def import_file():
             "La sauvegarde automatique avant import a échoué : l'import est "
             "annulé pour protéger votre arbre.",
         )
+    db = get_db_handle(readonly=False)
+    folder = data_dir(db)
     result = import_gedcom(db, data)
     report_id = uuid.uuid4().hex
     report = build_report(result, report_id, name)

@@ -24,6 +24,8 @@ from ..common import require
 from . import drives, service
 
 PERMS = [PERM_VIEW_PRIVATE, PERM_EDIT_OBJ]
+# raisons acceptées par la route (les autres modules appellent backup_now)
+REASONS = ("manuelle", "avant-fusion", "avant-mise-a-jour", "avant-import")
 MSG_FAILED = (
     "La sauvegarde n'a pas pu être faite. Réessayez, et si le problème "
     "continue, prévenez la personne qui vous aide."
@@ -78,13 +80,20 @@ def run_backup():
     """Back up the tree now.
 
     With ``{"only_if_due": true}``, only if the last backup is more than a day
-    old and the daily backup is on (for the launcher, at start-up).
+    old and the daily backup is on (for the launcher, at start-up). An
+    optional ``reason`` among ``REASONS`` goes in the file name and the
+    manifest (e.g. ``"avant-fusion"`` before merging two people).
     """
     body = request.get_json(silent=True) or {}
     only_if_due = body.get("only_if_due") is True
+    reason = body.get("reason")
+    if reason is not None and reason not in REASONS:
+        abort_with_message(422, "Raison de sauvegarde inconnue.")
     tree = get_tree_from_jwt_or_fail()
     try:
-        result = backup_now(tree, get_jwt_identity(), only_if_due=only_if_due)
+        result = backup_now(
+            tree, get_jwt_identity(), reason=reason, only_if_due=only_if_due
+        )
     except (OSError, service.BackupFileError, RuntimeError):
         current_app.logger.exception("Racines backup failed")
         abort_with_message(500, MSG_FAILED)

@@ -9,7 +9,8 @@ Un double-clic sur l'icône « Racines » lance ce script. Il :
    réglages de l'interface) ;
 4. sert l'interface construite en y injectant ``window.__RACINES__`` (secret
    de connexion à usage local, renouvelé à chaque démarrage) ;
-5. lance une sauvegarde si la dernière date de plus de 24 h ;
+5. demande à l'API la sauvegarde quotidienne (faite si la dernière date de
+   plus de 24 h) ;
 6. propose les mises à jour publiées sur GitHub ;
 7. ouvre la fenêtre de l'application (pywebview/WebView2, sinon Edge en mode
    application) et arrête proprement le serveur quand elle se ferme.
@@ -21,7 +22,6 @@ et le test de fumée de l'intégration continue.
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import hashlib
 import json
 import logging
@@ -45,7 +45,6 @@ APP_NAME = "Racines"
 DEFAULT_PORT = 47321
 HOST = "127.0.0.1"
 DEFAULT_UPDATE_REPO = "bbezriche/racines"
-BACKUP_INTERVAL = dt.timedelta(hours=24)
 LOCAL_USER = "racines"
 DEFAULT_TREE_NAME = "Mon arbre"
 INSTALLER_PREFIX = "Racines-Setup-"
@@ -330,7 +329,9 @@ def find_frontend_dir(explicit: str | None = None) -> Path:
     ]
     for cand in candidates:
         if cand and (Path(cand) / "index.html").is_file():
-            return Path(cand)
+            # chemin absolu : Flask lirait un chemin relatif depuis son
+            # propre dossier, et l'interface resterait blanche
+            return Path(cand).resolve()
     raise FileNotFoundError(
         "Interface introuvable : construisez gramps-web (npm run build) "
         "ou indiquez --frontend-dir."
@@ -628,28 +629,31 @@ class ApiClient:
 # --------------------------------------------------------------------------
 
 
-def parse_time(value: str | None) -> dt.datetime | None:
-    if not value:
-        return None
+def run_backup(
+    client: ApiClient,
+    settings: Settings,
+    paths: Paths,
+    app: Any = None,
+    *,
+    only_if_due: bool = False,
+    reason: str | None = None,
+) -> bool:
+    """Appelle POST /api/racines/backup/run ; tolère son absence.
+
+    C'est l'API qui décide si la sauvegarde quotidienne est due
+    (``only_if_due``) : elle seule connaît la date de la dernière
+    sauvegarde, y compris celles faites avant un import ou une fusion.
+    Renvoie True si une sauvegarde a été faite.
+    """
+    body: dict[str, Any] = {}
+    if only_if_due:
+        body["only_if_due"] = True
+    if reason:
+        body["reason"] = reason
     try:
-        parsed = dt.datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=dt.timezone.utc)
-    return parsed
-
-
-def backup_due(last_backup: str | None, now: dt.datetime | None = None) -> bool:
-    last = parse_time(last_backup)
-    now = now or dt.datetime.now(dt.timezone.utc)
-    return last is None or now - last >= BACKUP_INTERVAL
-
-
-def run_backup(client: ApiClient, settings: Settings, paths: Paths, app: Any = None) -> bool:
-    """Appelle POST /api/racines/backup/run ; tolère son absence."""
-    try:
-        status, payload = client.request("POST", "/api/racines/backup/run", body={}, timeout=600)
+        status, payload = client.request(
+            "POST", "/api/racines/backup/run", body=body, timeout=600
+        )
     except (urllib.error.URLError, OSError) as exc:
         LOG.error("Sauvegarde impossible : %s", exc)
         return False
@@ -659,22 +663,24 @@ def run_backup(client: ApiClient, settings: Settings, paths: Paths, app: Any = N
     if status >= 300:
         LOG.error("Sauvegarde en échec (%s) : %s", status, payload)
         return False
-    created = None
-    if isinstance(payload, dict):
-        created = payload.get("created_at")
-    settings.last_backup = created or dt.datetime.now(dt.timezone.utc).isoformat()
-    settings.save(paths.settings_file)
-    if app is not None:
-        app.config["RACINES_LAST_BACKUP"] = settings.last_backup
-    LOG.info("Sauvegarde faite : %s", payload)
-    return True
+    payload = payload if isinstance(payload, dict) else {}
+    done = not payload.get("skipped")
+    last = payload.get("created_at") if done else payload.get("last_backup")
+    if last:
+        settings.last_backup = last
+        settings.save(paths.settings_file)
+        if app is not None:
+            app.config["RACINES_LAST_BACKUP"] = last
+    if done:
+        LOG.info("Sauvegarde faite : %s", payload.get("file"))
+    else:
+        LOG.info("Sauvegarde récente (%s), rien à faire", last)
+    return done
 
 
 def maybe_backup(client: ApiClient, settings: Settings, paths: Paths, app: Any = None) -> bool:
-    if not backup_due(settings.last_backup):
-        LOG.info("Sauvegarde récente (%s), rien à faire", settings.last_backup)
-        return False
-    return run_backup(client, settings, paths, app)
+    """Sauvegarde quotidienne au démarrage, si l'API la juge due."""
+    return run_backup(client, settings, paths, app, only_if_due=True)
 
 
 # --------------------------------------------------------------------------
@@ -847,7 +853,7 @@ def handle_update(
     )
     if not ask_yes_no(APP_NAME, question):
         return False
-    run_backup(client, settings, paths, app)
+    run_backup(client, settings, paths, app, reason="avant-mise-a-jour")
     try:
         installer = download_update(info, token, paths.cache / "mises-a-jour")
     except (urllib.error.URLError, OSError) as exc:

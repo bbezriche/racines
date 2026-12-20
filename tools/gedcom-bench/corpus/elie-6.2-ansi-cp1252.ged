@@ -135,6 +135,14 @@
 1 DEAT
 2 DATE INT 1532 (d'après son testament)
 1 FAMS @F2@
+0 @I9@ INDI
+1 NAME Jean-Baptiste /LEFEVRE/
+1 SEX M
+1 BIRT
+2 DATE 14 FEB 1752
+2 PLAC Saint-Étienne, 42218, Loire, Auvergne-Rhône-Alpes, France
+1 CHAN
+2 DATE 2 OCT 2011
 0 @F1@ FAM
 1 HUSB @I1@
 1 WIFE @I2@

@@ -67,7 +67,9 @@ def write(name: str, text: str, encoding: str, newline: str = "\r\n") -> None:
 
 
 # --------------------------------------------------------------------------
-# 1. Imitation au plus près d'un export ELIE 6.2
+# 1. Imitation au plus près d'un export ELIE 6.2 (avec, comme dans tout arbre
+#    saisi pendant des années, une même personne saisie deux fois : @I9@ est
+#    @I1@ sans accent ni famille, pour l'écran « Doublons possibles »)
 #    (d'après « Spécificités GedCom propres à ELIE », MCS, déc. 2016, et la
 #    page « ELIE et GedCom » : témoins en ASSO sous l'événement, notes
 #    @T..@, _UGVN, _SOSA, _FLAG, _SIGN, _CRE, _GED, OBJE avec _MODI et _BUBL)
@@ -210,6 +212,14 @@ ELIE = """
 1 DEAT
 2 DATE INT 1532 (d'après son testament)
 1 FAMS @F2@
+0 @I9@ INDI
+1 NAME Jean-Baptiste /LEFEVRE/
+1 SEX M
+1 BIRT
+2 DATE 14 FEB 1752
+2 PLAC Saint-Étienne, 42218, Loire, Auvergne-Rhône-Alpes, France
+1 CHAN
+2 DATE 2 OCT 2011
 0 @F1@ FAM
 1 HUSB @I1@
 1 WIFE @I2@

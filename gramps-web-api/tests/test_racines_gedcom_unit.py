@@ -271,7 +271,7 @@ def test_import_elie_content():
     db = _db()
     result = import_gedcom(db, (CORPUS / "elie-6.2-ansi-cp1252.ged").read_bytes())
     people = {p.gramps_id: p for p in db.iter_people()}
-    assert len(people) == 8
+    assert len(people) == 9
     surnames = {p.get_primary_name().get_surname() for p in people.values()}
     assert "LEFÈVRE" in surnames
     notes = "\n".join(n.get() for n in db.iter_notes())
@@ -386,3 +386,38 @@ def test_note_text_keeps_replacement():
     damaged = f"{rawstore.MAGIC}\n@@OBJET INDI I1\n@@ANCRE []\n@@REMPLACE {{pas json"
     assert rawstore.parse_note_text(damaged) is None
     assert rawstore.parse_note_text(f'{rawstore.MAGIC}\n@@REMPLACE "x"') is None
+
+
+def test_elie_corpus_has_a_duplicate_pair():
+    """Le scénario de bout en bout fusionne un doublon du corpus ELIE."""
+    from gramps_webapi.racines.duplicates.engine import (
+        PlaceNames,
+        find_duplicates,
+        load_records,
+    )
+
+    db = _db()
+    import_gedcom(db, (CORPUS / "elie-6.2-ansi-cp1252.ged").read_bytes())
+    ids = {p.handle: p.gramps_id for p in db.iter_people()}
+    pairs = find_duplicates(load_records(db), PlaceNames(db), threshold=0.7)
+    found = [{ids[p["handle1"]], ids[p["handle2"]]} for p in pairs]
+    assert {"I0001", "I0009"} in found
+
+
+def test_suggested_home_person():
+    """Régression : après import, « Voir mon arbre » montrait un arbre vide
+    faute de personne de départ."""
+    from gramps_webapi.racines.gedcom.importer import suggest_home_person
+
+    db = _db()
+    result = import_gedcom(db, (CORPUS / "elie-6.2-ansi-cp1252.ged").read_bytes())
+    # Pierre LEFÈVRE porte le plus petit Sosa (4) du fichier
+    gid = suggest_home_person(result)
+    person = db.get_person_from_gramps_id(gid)
+    assert person.get_primary_name().get_first_name() == "Pierre"
+    assert build_report(result, "id", "f.ged")["suggested_home_person"] == gid
+    # sans Sosa : la première personne du fichier
+    db = _db()
+    result = import_gedcom(db, (CORPUS / "unions-adoptions.ged").read_bytes())
+    first = next(r for r in result.original.records if r.tag == "INDI")
+    assert suggest_home_person(result) == result.xref_map[first.xref].strip("@")

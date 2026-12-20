@@ -97,7 +97,7 @@ class TestRacinesGedcomRoutes(unittest.TestCase):
         self.assertEqual(body["gedcom_version"], "5.5.1")
         self.assertEqual(body["charset_detected"], "Windows-1252 (ANSI)")
         self.assertEqual(body["charset_declared"], "ANSI")
-        self.assertEqual(body["people"], 8)
+        self.assertEqual(body["people"], 9)
         self.assertEqual(body["families"], 4)
         self.assertEqual(body["sources"], 1)
         self.assertEqual(body["media"], 1)
@@ -121,13 +121,19 @@ class TestRacinesGedcomRoutes(unittest.TestCase):
         backup = rv.json["backup_file"]
         self.assertTrue(os.path.isfile(backup))
         self.assertTrue(backup.startswith(self.data_dir))
+        # régression : c'était un .gramps à part, absent de l'écran
+        # « Sauvegardes » et impossible à restaurer depuis l'application
+        self.assertTrue(backup.endswith("-avant-import.zip"), backup)
+        headers = fetch_header(self.client, role=ROLE_OWNER)
+        rv = self.client.get("/api/racines/backup/list", headers=headers)
+        self.assertIn(os.path.basename(backup), [b["file"] for b in rv.json])
 
         headers = fetch_header(self.client, role=ROLE_OWNER)
         rv = self.client.get(f"{URL}/reports/{report_id}", headers=headers)
         self.assertEqual(rv.status_code, 200)
         report = rv.json
         self.assertEqual(report["file_name"], "Famille.ged")
-        self.assertEqual(report["people_imported"], 8)
+        self.assertEqual(report["people_imported"], 9)
         self.assertGreater(report["summary"]["kept_as_note"], 0)
         by_tag = {t["tag"]: t for t in report["by_tag"]}
         self.assertEqual(by_tag["_UGVN"]["kept_as_note"], 1)

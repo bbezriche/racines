@@ -20,6 +20,17 @@ URL_LOGIN = "/api/racines/local-login"
 URL_STATUS = "/api/racines/status"
 
 
+@pytest.fixture(autouse=True)
+def keep_gramps_date_format():
+    """Le mode local règle le format de date de Gramps (global au processus) :
+    on le remet comme avant pour ne pas changer les autres tests."""
+    from gramps.gen.config import config
+
+    previous = config.get("preferences.date-format")
+    yield
+    config.set("preferences.date-format", previous)
+
+
 @pytest.fixture(scope="module")
 def tree():
     dbman = CLIDbManager(DbState())
@@ -219,7 +230,8 @@ def test_status_defaults(client):
 def test_status_prefers_backup_module(app, client):
     class FakeBackup:
         @staticmethod
-        def get_last_backup():
+        def last_backup(tree):
+            assert tree
             return "2026-12-19T10:00:00"
 
     token = login(client).json["access_token"]
@@ -231,7 +243,7 @@ def test_status_prefers_backup_module(app, client):
 def test_status_survives_broken_backup_module(app, client):
     class BrokenBackup:
         @staticmethod
-        def get_last_backup():
+        def last_backup(tree):
             raise OSError("disque absent")
 
     app.config["RACINES_LAST_BACKUP"] = "2026-12-18T10:00:00"
@@ -242,6 +254,22 @@ def test_status_survives_broken_backup_module(app, client):
         resp = client.get(URL_STATUS, headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 200
     assert resp.json["last_backup"] == "2026-12-18T10:00:00"
+
+
+def test_status_reads_real_backup_service(tmp_path, tree):
+    """Régression : /status lisait une fonction absente du module de
+    sauvegarde et renvoyait toujours la valeur figée du lanceur."""
+    app = make_app(tree, RACINES_DATA_DIR=str(tmp_path))
+    with app.app_context():
+        add_user(name="racines", password="inutilise", role=ROLE_OWNER)
+    client = app.test_client()
+    token = login(client).json["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get(URL_STATUS, headers=headers).json["last_backup"] is None
+    resp = client.post("/api/racines/backup/run", json={}, headers=headers)
+    assert resp.status_code == 201
+    status = client.get(URL_STATUS, headers=headers).json
+    assert status["last_backup"] == resp.json["created_at"]
 
 
 @pytest.mark.parametrize(
@@ -277,3 +305,27 @@ def test_is_loopback_address(addr, expected):
 )
 def test_is_loopback_hostname(host, expected):
     assert racines_local.is_loopback_hostname(host) is expected
+
+
+def test_local_mode_dates_in_french(tmp_path, tree):
+    """En mode local, les dates des fiches sont en français lisible, sans
+    réglage (régression : l'API renvoyait « 1987-08-29 »)."""
+    app = make_app(tree, RACINES_DATA_DIR=str(tmp_path))
+    with app.app_context():
+        add_user(name="racines", password="inutilise", role=ROLE_OWNER)
+    client = app.test_client()
+    token = login(client).json["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    event = {
+        "_class": "Event",
+        "type": "Birth",
+        "date": {"_class": "Date", "dateval": [29, 8, 1987, False]},
+    }
+    resp = client.post("/api/events/", json=event, headers=headers)
+    assert resp.status_code == 201
+    handle = resp.json[0]["new"]["handle"]
+    resp = client.get(
+        f"/api/events/{handle}?profile=self&locale=fr", headers=headers
+    )
+    assert resp.json["profile"]["date"] == "29 août 1987"
+    client.delete(f"/api/events/{handle}", headers=headers)

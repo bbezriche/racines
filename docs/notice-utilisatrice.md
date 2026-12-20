@@ -1,0 +1,40 @@
+# Racines : la notice
+
+## Ouvrir Racines
+Double-cliquez sur l'icône **Racines** du bureau. Attendez quelques secondes : la page **Accueil** s'ouvre. Il n'y a ni mot de passe ni compte à créer.
+
+Pour revenir à l'accueil à tout moment : cliquez sur **Accueil**, en haut à gauche.
+
+## Chercher une personne
+1. Sur l'accueil, cliquez dans le cadre **Chercher une personne…**
+2. Tapez le début du nom ou du prénom, par exemple « Lefèvre ».
+3. Cliquez sur la bonne personne dans la liste : sa fiche s'ouvre.
+
+Les noms s'écrivent « LEFÈVRE Pierre » : le nom de famille en capitales, puis le prénom.
+
+## Ajouter une personne
+1. À gauche, cliquez sur **Ajouter une personne**.
+2. Remplissez **Prénom** et **Nom**. Le reste est facultatif.
+3. Pour la naissance, tapez l'année, puis le mois et le jour si vous les connaissez. Si la date n'est pas sûre, choisissez **Vers**, **Avant** ou **Après**.
+4. Cliquez sur **Ajouter**, en bas à droite.
+
+## Ajouter une photo à une personne
+- **En créant la personne** : avant de cliquer sur **Ajouter**, descendez jusqu'à **Photos**, cliquez sur **Ajouter une photo ou un document**, puis **Sélectionner un fichier**. Choisissez la photo, cliquez sur **Enregistrer**, puis sur **Ajouter**.
+- **Pour une photo seule** : sur l'accueil, cliquez sur **Ajouter une photo**.
+
+Vos photos d'origine ne sont jamais modifiées.
+
+## Sauvegarder
+Racines sauvegarde tout seul, chaque jour, et aussi avant chaque opération importante.
+
+Pour sauvegarder tout de suite : sur l'accueil, cliquez sur **Sauvegarder maintenant**. Le message **Sauvegarde terminée** s'affiche.
+
+Le mieux : branchez de temps en temps votre disque externe. Racines y fait une copie sans rien demander.
+
+## Si vous avez fait une erreur
+Cliquez sur **Sauvegarde** à gauche. Dans la liste, chaque sauvegarde porte sa date. Cliquez sur **Restaurer** à côté de la bonne, puis sur **Oui, restaurer**. Votre arbre revient comme il était ce jour-là.
+
+## Si quelque chose ne va pas
+- La fenêtre ne s'ouvre pas : attendez une minute, puis double-cliquez de nouveau sur l'icône.
+- Un message vous inquiète ou vous ne savez pas quoi faire : **ne touchez à rien et appelez Brice**. Votre arbre est sauvegardé ; rien n'est perdu.
+- Si Brice vous demande de l'aide à distance : menu Démarrer, tapez « Assistance rapide », ouvrez-la et saisissez le code qu'il vous dicte.

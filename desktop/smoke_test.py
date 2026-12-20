@@ -102,6 +102,9 @@ def main() -> int:
 
         status, state = call("GET", base + "/api/racines/status", token=token)
         check(status == 200 and state["local_mode"] is True, f"status : {state}")
+        zips = sorted((data_dir / "sauvegardes").glob("racines-*.zip"))
+        check(len(zips) == 1, f"sauvegarde du premier lancement dans sauvegardes/ ({zips})")
+        check(bool(state["last_backup"]), f"status donne la dernière sauvegarde ({state['last_backup']})")
 
         ged = Path(args.gedcom).read_bytes()
         status, result = call(

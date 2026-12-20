@@ -84,8 +84,19 @@ def _settings_path(tree: str) -> str:
     return os.path.join(get_tree_data_dir(tree), SETTINGS_FILE)
 
 
+CONFIG_BACKUP_DIR = "RACINES_BACKUP_DIR"
+
+
 def default_local_dir(tree: str) -> str:
-    """Return the default backup folder of a tree."""
+    """Return the default backup folder of a tree.
+
+    The ``RACINES_BACKUP_DIR`` option (set by the Windows launcher to
+    ``%LOCALAPPDATA%\\Racines\\sauvegardes``) wins; otherwise a folder of the
+    tree's data directory.
+    """
+    configured = current_app.config.get(CONFIG_BACKUP_DIR)
+    if configured:
+        return str(configured)
     return os.path.join(get_tree_data_dir(tree), "sauvegardes")
 
 

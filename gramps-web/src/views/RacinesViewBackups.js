@@ -25,6 +25,8 @@ import {
   formatSize,
   formatWhenFr,
   racinesGet,
+  backupReasonFr,
+  racinesBackupNow,
   racinesPost,
 } from '../RacinesApi.js'
 
@@ -310,7 +312,11 @@ export class RacinesViewBackups extends GrampsjsView {
               ${capitalize(formatWhenFr(b.created_at)) || fileName(b.file)}
             </div>
             <div class="r-small r-muted">
-              ${[formatSize(b.size), (b.destinations ?? []).join(', ')]
+              ${[
+                backupReasonFr(b.reason),
+                formatSize(b.size),
+                (b.destinations ?? []).join(', '),
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </div>
@@ -371,7 +377,7 @@ export class RacinesViewBackups extends GrampsjsView {
   async _backupNow() {
     this._busy = true
     this._message = ''
-    const res = await racinesPost(this.appState, '/api/racines/backup/run', {})
+    const res = await racinesBackupNow(this.appState)
     this._busy = false
     if (res.data) {
       this._message = this._('Sauvegarde terminée.')

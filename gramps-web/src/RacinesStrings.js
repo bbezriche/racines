@@ -9,6 +9,19 @@ wins over both the frontend and the backend translations.
 
 export const RACINES_FR = {
   Home: 'Accueil',
+  // the column of the lists: « Identifiant Gramps » means nothing to her
+  'Gramps ID': 'N°',
+  // buttons of the forms (Gramps: « objet medium »)
+  'Select an existing media object': 'Choisir une photo déjà dans Racines',
+  'Add a new media object': 'Ajouter une photo ou un document',
+  'Select an existing place': 'Choisir un lieu déjà connu',
+  'Add a new place': 'Ajouter un nouveau lieu',
+  // kinds of date of the date field (Gramps: « Étendu(e) », « Incrémenté(e) »)
+  Regular: 'Précise',
+  Range: 'Entre deux dates',
+  Span: 'De… à…',
+  Earliest: 'Au plus tôt',
+  Latest: 'Au plus tard',
   'Family Tree': 'Arbre',
   People: 'Personnes',
   Person: 'Personne',

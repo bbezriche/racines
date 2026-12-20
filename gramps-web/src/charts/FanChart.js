@@ -17,6 +17,8 @@ import {
 import {categoricalColors, categoricalOther, chartPalette} from './palette.js'
 import {LegendCategorical, LegendColorBar, isHoverDevice} from './util.js'
 import {chartNameDisplayFormat, fireEvent} from '../util.js'
+// RACINES: naming convention
+import {displaySurname} from '../personName.js'
 
 // Values by which the arcs can be coloured. `fct` returns the value of a
 // person, and `type` says how values are mapped to colours.
@@ -702,9 +704,10 @@ function appendNames(
 ) {
   const surnameFirst =
     nameDisplayFormat === chartNameDisplayFormat.surnameThenGiven
+  // RACINES: surname as the naming convention says (« DUPONT »)
   const [firstName, secondName] = surnameFirst
-    ? [p => p.name_surname, p => p.name_given]
-    : [p => p.name_given, p => p.name_surname]
+    ? [p => displaySurname(p.name_surname), p => p.name_given]
+    : [p => p.name_given, p => displaySurname(p.name_surname)]
   const [firstWeight, secondWeight] = surnameFirst ? [500, 300] : [300, 500]
   const profile = d => d.person.profile
   // An unknown partner has the label on the second line

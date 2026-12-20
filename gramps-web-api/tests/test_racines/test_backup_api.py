@@ -143,6 +143,36 @@ def test_only_if_due(racines):
     assert rv.json["last_backup"]
 
 
+def test_reason(racines):
+    rv = _run(racines, reason="avant-fusion")
+    assert rv.status_code == 201
+    name = rv.json["file"]
+    assert "-avant-fusion" in name
+    rv = racines.client.get(f"{URL}/list", headers=racines.headers())
+    entry = next(b for b in rv.json if b["file"] == name)
+    assert entry["reason"] == "avant-fusion"
+
+
+def test_reason_unknown(racines):
+    for reason in ("../x", "nimporte-quoi", 3):
+        assert _run(racines, reason=reason).status_code == 422
+
+
+def test_backup_dir_from_config(racines, tmp_path):
+    """Régression : RACINES_BACKUP_DIR (posé par le lanceur) était ignoré et
+    les sauvegardes allaient dans un sous-dossier caché de l'arbre."""
+    target = str(tmp_path / "sauvegardes")
+    racines.app.config["RACINES_BACKUP_DIR"] = target
+    try:
+        rv = racines.client.get(f"{URL}/settings", headers=racines.headers())
+        assert rv.json["local_dir"] == target
+        rv = _run(racines)
+        assert rv.status_code == 201
+        assert os.path.isfile(os.path.join(target, rv.json["file"]))
+    finally:
+        racines.app.config.pop("RACINES_BACKUP_DIR")
+
+
 def test_list(racines, external):
     _put(racines, {"external_dir": external})
     _run(racines)

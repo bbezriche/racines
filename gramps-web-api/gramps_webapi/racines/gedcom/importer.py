@@ -480,6 +480,29 @@ def _message_fr(problem: str) -> tuple[str, str]:
     return ("info", f"Remarque technique de l'import : {problem}")
 
 
+def suggest_home_person(result: ImportResult) -> str | None:
+    """Identifiant Gramps de la personne de départ de l'arbre après import.
+
+    Celle de plus petit numéro Sosa (``_SOSA`` d'ELIE, 1 = la personne
+    dont on fait l'arbre), sinon la première personne du fichier.
+    """
+    first = None
+    best: tuple[int, str] | None = None
+    for rec in result.original.records:
+        if rec.tag != "INDI" or not rec.xref:
+            continue
+        gid = result.xref_map.get(rec.xref, "").strip("@")
+        if not gid:
+            continue
+        first = first or gid
+        for child in rec.children:
+            value = child.value.strip()
+            if child.tag == "_SOSA" and value.isdigit():
+                if best is None or int(value) < best[0]:
+                    best = (int(value), gid)
+    return best[1] if best else first
+
+
 def build_report(result: ImportResult, report_id: str, file_name: str) -> dict:
     """Rapport de migration au format de docs/api-racines.md."""
     by_tag: dict[str, dict[str, Any]] = {}
@@ -589,6 +612,7 @@ def build_report(result: ImportResult, report_id: str, file_name: str) -> dict:
         "summary": summary,
         "by_tag": sorted(by_tag.values(), key=lambda x: (-x["total"], x["tag"])),
         "people_imported": result.people_imported,
+        "suggested_home_person": suggest_home_person(result),
         "duration_s": result.duration_s,
         "warnings": warnings,
         "header": [

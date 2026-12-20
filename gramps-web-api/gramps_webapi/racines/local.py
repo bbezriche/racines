@@ -171,25 +171,24 @@ def local_login():
     return jsonify(tokens), 200
 
 
-def _last_backup() -> str | None:
+def _last_backup(tree_id: str | None) -> str | None:
     """Date ISO de la dernière sauvegarde, si elle est connue.
 
-    Le module de sauvegarde (``racines.backup``) fait foi s'il expose
-    ``get_last_backup()`` ; sinon on prend la valeur posée par le lanceur.
+    Le service de sauvegarde (``racines.backup.service.last_backup``) fait
+    foi ; à défaut (aucune sauvegarde faite par lui, ou lecture impossible),
+    on prend la valeur posée par le lanceur.
     """
-    try:
-        backup = importlib.import_module(f"{__package__}.backup")
-    except ImportError:
-        backup = None
-    getter = getattr(backup, "get_last_backup", None)
-    if callable(getter):
+    value = None
+    if tree_id:
         try:
-            value = getter()
-        except Exception as exc:  # la page d'état ne doit jamais planter
+            service = importlib.import_module(f"{__package__}.backup.service")
+            value = service.last_backup(tree_id)
+        except Exception as exc:  # pylint: disable=broad-except
+            # la page d'état ne doit jamais planter
             _LOG.warning("Lecture de la dernière sauvegarde impossible : %s", exc)
             value = None
-        if value:
-            return value if isinstance(value, str) else value.isoformat()
+    if value:
+        return value if isinstance(value, str) else value.isoformat()
     value = current_app.config.get("RACINES_LAST_BACKUP")
     return str(value) if value else None
 
@@ -214,7 +213,7 @@ def status():
                 "local_mode": bool(current_app.config.get("RACINES_LOCAL_MODE")),
                 "tree_name": tree_name,
                 "people_count": people_count,
-                "last_backup": _last_backup(),
+                "last_backup": _last_backup(tree_id),
                 "update_available": current_app.config.get("RACINES_UPDATE_AVAILABLE")
                 or None,
             }

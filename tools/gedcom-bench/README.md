@@ -56,13 +56,13 @@ valoir 0).
 | ansel-reel.ged | ANSEL | 30 | 23 | 7 | 0 | 0 | 0 | 0 | 0/0 | 0 |
 | balises-inconnues.ged | UTF-8 | 52 | 26 | 7 | 19 | 0 | 0 | 0 | 22/22 | 0 |
 | dates-incertaines.ged | UTF-8 | 50 | 41 | 6 | 3 | 0 | 0 | 0 | 0/0 | 0 |
-| elie-6.2-ansi-cp1252.ged | Windows-1252 (ANSI) | 216 | 163 | 18 | 35 | 0 | 0 | 0 | 14/14 | 0 |
+| elie-6.2-ansi-cp1252.ged | Windows-1252 (ANSI) | 224 | 171 | 18 | 35 | 0 | 0 | 0 | 14/14 | 0 |
 | heredis-utf8-bom.ged | UTF-8 avec marque BOM | 68 | 53 | 12 | 3 | 0 | 0 | 0 | 1/1 | 0 |
 | notes-longues.ged | UTF-8 | 31 | 23 | 8 | 0 | 0 | 0 | 0 | 0/0 | 0 |
 | sources-medias-sans-char.ged | Windows-1252 (ANSI) | 44 | 31 | 12 | 1 | 0 | 0 | 0 | 0/0 | 0 |
 | torture/TGC551.ged | ANSEL | 2161 | 1536 | 240 | 385 | 0 | 0 | 0 | 0/0 | 0 |
 | unions-adoptions.ged | ASCII (sans accents) | 69 | 63 | 6 | 0 | 0 | 0 | 0 | 0/0 | 0 |
-| **TOTAL** | | 2751 | 1982 | 323 | 446 | 0 | 0 | 0 | 37/37 | 0 |
+| **TOTAL** | | 2759 | 1990 | 323 | 446 | 0 | 0 | 0 | 37/37 | 0 |
 
 Volume : `make_corpus.py --volume 5000` (60 018 lignes, 5 000 personnes) :
 0 perte, 10 000/10 000 balises `_xxx` réexportées, ≈ 22 s import + export
