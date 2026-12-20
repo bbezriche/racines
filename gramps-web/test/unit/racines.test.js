@@ -141,16 +141,16 @@ describe('Racines formatting', () => {
 
   it('says when, in plain French', () => {
     expect(formatWhenFr(new Date(2026, 11, 20, 9, 12).toISOString(), now)).toBe(
-      "aujourd'hui à 9 h 12"
+      "aujourd'hui à 9\u00a0h\u00a012"
     )
     expect(formatWhenFr(new Date(2026, 11, 19, 18, 5).toISOString(), now)).toBe(
-      'hier à 18 h 05'
+      'hier à 18\u00a0h\u00a005'
     )
     expect(formatWhenFr(new Date(2026, 11, 3, 9, 0).toISOString(), now)).toBe(
-      'le 3 décembre à 9 h 00'
+      'le 3 décembre à 9\u00a0h\u00a000'
     )
     expect(formatWhenFr(new Date(2025, 0, 3, 9, 0).toISOString(), now)).toBe(
-      'le 3 janvier 2025 à 9 h 00'
+      'le 3 janvier 2025 à 9\u00a0h\u00a000'
     )
     expect(formatWhenFr('', now)).toBe('')
     expect(formatWhenFr('pas une date', now)).toBe('')
@@ -211,7 +211,7 @@ describe('Racines formatting', () => {
     )
     expect(recent).toEqual({
       level: 'ok',
-      text: "Dernière sauvegarde : aujourd'hui à 9 h 12",
+      text: "Dernière sauvegarde : aujourd'hui à 9\u00a0h\u00a012",
     })
     expect(backupStatus(new Date(2026, 10, 1).toISOString(), now).level).toBe(
       'warning'

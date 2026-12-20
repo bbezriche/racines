@@ -75,10 +75,10 @@ function sameDay(a, b) {
   )
 }
 
-// « 9 h 12 »
+// « 9 h 12 », with no-break spaces so that it never wraps
 export function formatTimeFr(date) {
   const m = String(date.getMinutes()).padStart(2, '0')
-  return `${date.getHours()} h ${m}`
+  return `${date.getHours()}\u00a0h\u00a0${m}`
 }
 
 // « aujourd'hui à 9 h 12 », « hier à 18 h 05 », « le 3 décembre à 9 h 12 »

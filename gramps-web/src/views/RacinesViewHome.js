@@ -267,9 +267,11 @@ export class RacinesViewHome extends GrampsjsStaleDataMixin(GrampsjsView) {
         </section>
         ${this._renderTiles()}
         <div class="grid">
-          <div class="column">${this._renderRecent()}</div>
           <div class="column">
-            ${this._renderStats()} ${this._renderBackup()} ${this._renderBorn()}
+            ${this._renderRecent()} ${this._renderBorn()}
+          </div>
+          <div class="column">
+            ${this._renderBackup()} ${this._renderStats()}
           </div>
         </div>
       </div>
