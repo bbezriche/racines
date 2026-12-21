@@ -36,6 +36,10 @@ log() { printf '\n=== %s ===\n' "$*"; }
 REQUIRED=(
   python python-pip python-setuptools python-wheel
   python-gobject python-cairo gtk3 gdk-pixbuf2 librsvg
+)
+# Modules Python compilés : pris dans MSYS2 s'ils y sont (plus rapide),
+# sinon pip les compile avec la chaîne d'outils (gcc, rust) installée plus bas.
+PREFERRED=(
   python-pillow python-orjson python-cryptography python-cffi
   python-psycopg2 python-rpds-py python-markupsafe python-sqlalchemy
   python-greenlet python-yaml python-charset-normalizer python-brotli
@@ -54,7 +58,7 @@ TOOLCHAIN=(gcc pkgconf rust)
 
 log "Paquets MSYS2"
 pacman -S --needed --noconfirm "${REQUIRED[@]/#/$PKG-}"
-for p in "${OPTIONAL[@]}"; do
+for p in "${PREFERRED[@]}" "${OPTIONAL[@]}"; do
   pacman -S --needed --noconfirm "$PKG-$p" || echo "AVERTISSEMENT : $PKG-$p indisponible"
 done
 pacman -S --needed --noconfirm "${TOOLCHAIN[@]/#/$PKG-}"
@@ -70,6 +74,11 @@ export AIOHTTP_NO_EXTENSIONS=1 MULTIDICT_NO_EXTENSIONS=1 YARL_NO_EXTENSIONS=1 \
   FROZENLIST_NO_EXTENSIONS=1 PROPCACHE_NO_EXTENSIONS=1 \
   WRAPT_INSTALL_EXTENSIONS=false DISABLE_SQLALCHEMY_CEXT=1
 PIP=("$PY" -m pip --disable-pip-version-check --no-input)
+# Modules compilés absents de MSYS2 : pip les construit (gcc/rust/libpq).
+if ! "$PY" -c "import psycopg2" 2>/dev/null; then
+  pacman -S --needed --noconfirm "$PKG-postgresql" || true
+  "${PIP[@]}" install --break-system-packages psycopg2
+fi
 "${PIP[@]}" install --break-system-packages --prefer-binary \
   -r "$REPO_ROOT/desktop/windows/requirements-windows.txt"
 "${PIP[@]}" install --break-system-packages --no-deps \
