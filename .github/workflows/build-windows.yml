@@ -180,9 +180,12 @@ jobs:
 
       - name: Test de l'installateur (installation silencieuse, démarrage, désinstallation)
         shell: pwsh
+        timeout-minutes: 30
         run: |
           $exe = "dist\Racines-Setup-${{ steps.version.outputs.version }}.exe"
-          $p = Start-Process $exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$env:RUNNER_TEMP\install.log" -Wait -PassThru
+          # pas de -Wait : il attendrait aussi Racines, que l'installation silencieuse relance
+          $p = Start-Process $exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$env:RUNNER_TEMP\install.log" -PassThru
+          if (-not $p.WaitForExit(600000)) { throw "Installation bloquée (plus de 10 min)" }
           if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log"; exit 1 }
           # l'installation silencieuse relance Racines (comme après une mise à jour) : on l'arrête
           Start-Sleep -Seconds 20
@@ -201,7 +204,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Racines\config" | Out-Null
           "temoin" | Out-File "$env:LOCALAPPDATA\Racines\config\temoin.txt"
-          $u = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          $u = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru
+          if (-not $u.WaitForExit(300000)) { throw "Désinstallation bloquée" }
           if ($u.ExitCode -ne 0) { exit 1 }
           # le désinstallateur se relance depuis %TEMP% : on attend qu'il ait fini
           $deadline = (Get-Date).AddSeconds(120)
