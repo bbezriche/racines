@@ -24,6 +24,8 @@ personnes qui n'ont en commun que leur nom n'atteignent donc pas 0,7.
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 from typing import Iterable
 
@@ -161,6 +163,27 @@ def date_info(date: Date | None) -> DateInfo | None:
     )
 
 
+# Particules qui ouvrent un titre territorial dans les prénoms (« Philip
+# of_Yugoslavia », « Louis de France ») : ce qui suit n'est pas un prénom.
+PARTICLES = frozenset(
+    {"OF", "DE", "DU", "DES", "D", "VON", "VAN", "ZU", "DI", "DA", "DEL", "THE", "LA", "LE"}
+)
+# Numéro d'ordre : chiffres (« Son_2 ») ou chiffres romains d'au moins deux
+# lettres (« Louis XIV » ; « I » ou « V » seuls peuvent être des initiales).
+ORDINAL_RE = re.compile(r"^(?:\d+|[IVXLC]{2,})$")
+
+
+def given_tokens(first_norm: str) -> tuple[str, ...]:
+    """Prénoms comparables : on s'arrête à la première particule (sauf en
+    tête, « De » peut être un prénom ailleurs qu'en France)."""
+    tokens = []
+    for index, token in enumerate(first_norm.split()):
+        if index and token in PARTICLES:
+            break
+        tokens.append(token)
+    return tuple(tokens)
+
+
 def name_info(name) -> NameInfo:
     """Prepare a Gramps ``Name`` for comparison."""
     surname = " ".join(
@@ -174,7 +197,7 @@ def name_info(name) -> NameInfo:
         surname_key=phonetic_fr(surname),
         first=first,
         first_norm=first_norm,
-        first_tokens=tuple(first_norm.split()),
+        first_tokens=given_tokens(first_norm),
         suffix=normalize(name.get_suffix() or ""),
     )
 
@@ -244,6 +267,16 @@ def first_names_value(tokens1: tuple[str, ...], tokens2: tuple[str, ...]) -> flo
     """
     if not tokens1 or not tokens2:
         return 0.0
+    # un numéro d'ordre distingue deux personnes : Louis XIV et Louis XV,
+    # « Son » et « Son_2 », les jumeaux « Twin-Boy_1 » et « Twin-Boy_2 »
+    ordinals1 = {t for t in tokens1 if ORDINAL_RE.match(t)}
+    ordinals2 = {t for t in tokens2 if ORDINAL_RE.match(t)}
+    if ordinals1 != ordinals2:
+        return -1.0
+    tokens1 = tuple(t for t in tokens1 if t not in ordinals1)
+    tokens2 = tuple(t for t in tokens2 if t not in ordinals2)
+    if not tokens1 or not tokens2:
+        return 1.0 if tokens1 == tokens2 else 0.0
     if tokens1 == tokens2:
         return 1.0
     value = 0.0
@@ -255,7 +288,8 @@ def first_names_value(tokens1: tuple[str, ...], tokens2: tuple[str, ...]) -> flo
                 value += 0.25
             elif t1[0] == t2[0] and phonetic_fr(t1) == phonetic_fr(t2):
                 value += 0.25
-    return min(value, 1.0) if value else -1.0
+    # des prénoms seulement en partie communs ne valent jamais « même prénom »
+    return min(value, 0.9) if value else -1.0
 
 
 def name_value(n1: NameInfo, n2: NameInfo) -> tuple[float, list[str]]:
@@ -393,6 +427,19 @@ class Comparator:
         if p2.handle in p1.spouses:
             raise Veto
         value, reasons = name_value(p1.name, p2.name)
+        if (
+            p1.father
+            and p1.father == p2.father
+            and p1.mother
+            and p1.mother == p2.mother
+        ):
+            # frères et sœurs : mêmes parents mais prénoms différents, ce sont
+            # deux enfants (« Anna Petrovna » et « Elizabeth Petrovna »). Un
+            # enfant saisi deux fois garde un prénom contenu dans l'autre
+            # (« Jean » et « Jean Baptiste »).
+            t1, t2 = set(p1.name.first_tokens), set(p2.name.first_tokens)
+            if not (t1 <= t2 or t2 <= t1):
+                raise Veto
         evidence = WEIGHT_NAME * value
         weight = WEIGHT_NAME
         for event in ("birth", "death"):

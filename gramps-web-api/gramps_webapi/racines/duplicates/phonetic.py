@@ -107,9 +107,13 @@ def phonetic_fr(name: str) -> str:
 
 
 def normalize(name: str) -> str:
-    """Return the name for exact comparison: no accents, case or punctuation."""
+    """Return the name for exact comparison: no accents, case or punctuation.
+
+    Digits are kept: « Son_2 » and « Twin-Boy_1 » (numbered children of old
+    PAF files) must not become « SON » and « TWIN BOY ».
+    """
     return " ".join(
-        re.sub(r"[^A-Z ]", " ", strip_accents(name or "").replace("-", " ")).split()
+        re.sub(r"[^A-Z0-9 ]", " ", strip_accents(name or "").replace("-", " ")).split()
     )
 
 

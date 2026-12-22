@@ -374,3 +374,64 @@ def test_comparator_gender_veto(tree):
     comparator = Comparator(records, PlaceNames(tree.db))
     with pytest.raises(Veto):
         comparator.compare(records[a], records[b])
+
+
+# --------------------------------------------------------------------------
+# Cas trouvés sur royal92.ged (PAF, 3 010 personnes)
+# --------------------------------------------------------------------------
+
+
+def test_ordinals_distinguish_people():
+    assert first_names_value(("LOUIS", "XIV"), ("LOUIS", "XV")) == -1.0
+    assert first_names_value(("SON",), ("SON", "2")) == -1.0
+    assert first_names_value(("TWIN", "BOY", "1"), ("TWIN", "BOY", "2")) == -1.0
+    assert first_names_value(("LOUIS", "XIV"), ("LOUIS", "XIV")) == 1.0
+    # « I » seul peut être une initiale : pas un numéro d'ordre
+    assert first_names_value(("JEAN", "I"), ("JEAN", "IGNACE")) > 0
+
+
+def test_partial_names_are_never_same_first_name():
+    assert first_names_value(("JEAN", "PIERRE"), ("JEAN", "PIERRE", "MARIE")) < 1.0
+
+
+def test_territorial_designation_is_not_a_first_name():
+    from gramps_webapi.racines.duplicates.engine import given_tokens
+
+    assert given_tokens("PHILIP OF YUGOSLAVIA") == ("PHILIP",)
+    assert given_tokens("ALEXANDRA OF DENMARK ALIX") == ("ALEXANDRA",)
+    assert given_tokens("LOUIS DE FRANCE") == ("LOUIS",)
+    assert given_tokens("DE WITT") == ("DE", "WITT")
+
+
+def test_royal_names_with_designation_not_paired(tree):
+    father = tree.person("Peter", "Karadjordjevic")
+    mother = tree.person("Alexandra", "Glucksburg", gender=Person.FEMALE)
+    a = tree.person("Philip of_Yugoslavia", "", birth=(1982, 1, 15), birth_place="London")
+    b = tree.person("Alexander of_Yugoslavia", "", birth=(1982, 1, 15), birth_place="London")
+    tree.family(father, mother, [a, b])
+    assert _pair(tree.find(threshold=0.3), a, b) is None
+
+
+def test_siblings_with_different_names_not_paired(tree):
+    father = tree.person("Peter", "Romanov", birth=(1672, 6, 9))
+    mother = tree.person("Catherine", "Skavronskaya", gender=Person.FEMALE)
+    anna = tree.person("Anna Petrovna", "Romanov", gender=Person.FEMALE, birth=(1708, 1, 27))
+    eliz = tree.person("Elizabeth Petrovna", "Romanov", gender=Person.FEMALE, birth=(1709, 12, 29))
+    twin1 = tree.person("Twin-Boy_1", "Romanov", birth=(1710, 3, 1))
+    twin2 = tree.person("Twin-Boy_2", "Romanov", birth=(1710, 3, 1))
+    tree.family(father, mother, [anna, eliz, twin1, twin2])
+    pairs = tree.find(threshold=0.3)
+    assert _pair(pairs, anna, eliz) is None
+    assert _pair(pairs, twin1, twin2) is None
+
+
+def test_child_entered_twice_still_found(tree):
+    """Un enfant saisi deux fois sous les mêmes parents reste un doublon."""
+    father = tree.person("Pierre", "Dupont", birth=(1720, 1, 1))
+    mother = tree.person("Anne", "Martin", gender=Person.FEMALE)
+    a = tree.person("Jean", "Dupont", birth=(1750, 3, 2))
+    b = tree.person("Jean Baptiste", "Dupont", birth=(1750, 3, 2))
+    tree.family(father, mother, [a, b])
+    pair = _pair(tree.find(threshold=0.5), a, b)
+    assert pair is not None
+    assert "même père" in pair["reasons_fr"]
