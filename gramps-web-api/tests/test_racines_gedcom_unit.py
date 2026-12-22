@@ -5,13 +5,18 @@ from pathlib import Path
 import pytest
 from gramps.gen.db.utils import make_database
 from gramps.gen.lib import Date
+from gramps.gen.proxy import LivingProxyDb
+from gramps.gen.user import User
+from gramps.plugins.export.exportgedcom import export_data
 
 from gramps_webapi.racines.gedcom import compare, encoding, rawstore, tokenizer
 from gramps_webapi.racines.gedcom.exporter import (
     collect_raw_entries,
     export_gedcom,
     export_gedcom_text,
+    postprocess_file,
     postprocess_text,
+    protected_ids,
 )
 from gramps_webapi.racines.gedcom.importer import (
     RacinesGedcomParser,
@@ -164,6 +169,27 @@ def test_normalizers():
     assert compare.normalize_path("C:\\Photos\\A.JPG") == "/photos/a.jpg"
     assert compare.is_pointer("@I1@")
     assert not compare.is_pointer("@#DFRENCH R@ 1 VEND 2")
+
+
+@pytest.mark.parametrize(
+    "original, exported",
+    [
+        ("Albert Augustus Charles//", "Albert Augustus Charles"),
+        ("Albert Augustus Charles//", "Albert Augustus Charles //"),
+        ("Henry William Frederick/Windsor/", "Henry William Frederick /Windsor/"),
+        ('Alexandra of_Denmark "Alix"//', 'Alexandra of_Denmark "Alix"'),
+        ("/LEFÈVRE/ Pierre", "/LEFÈVRE/ Pierre"),
+        ("Jean /DUPONT/  Jr", "Jean /DUPONT/ Jr"),
+    ],
+)
+def test_normalize_name_equivalent_forms(original, exported):
+    """Formes équivalentes d'un même nom (fichiers PAF comme royal92.ged)."""
+    assert compare.normalize_name(original) == compare.normalize_name(exported)
+
+
+def test_normalize_name_keeps_real_differences():
+    assert compare.normalize_name("Jean /DUPONT/") != compare.normalize_name("Jean /DURAND/")
+    assert compare.normalize_name("Jean /DUPONT/") != compare.normalize_name("Jean DUPONT")
 
 
 def test_note_text_roundtrip():
@@ -344,7 +370,13 @@ def test_postprocess_leaves_unparsable_export_untouched():
     text = "0 HEAD\n1 NOTE x\nligne sans niveau\n0 TRLR\n"
     assert postprocess_text(db, text) == (
         text,
-        {"renamed_events": 0, "blocks_exact": 0, "blocks_approx": 0, "blocks_stale": 0},
+        {
+            "renamed_events": 0,
+            "blocks_exact": 0,
+            "blocks_approx": 0,
+            "blocks_stale": 0,
+            "living_families": 0,
+        },
     )
 
 
@@ -421,3 +453,73 @@ def test_suggested_home_person():
     result = import_gedcom(db, (CORPUS / "unions-adoptions.ged").read_bytes())
     first = next(r for r in result.original.records if r.tag == "INDI")
     assert suggest_home_person(result) == result.xref_map[first.xref].strip("@")
+
+
+# --------------------------------------------------------------------------
+# Personnes vivantes : les lignes d'origine ne doivent rien faire ressortir
+# --------------------------------------------------------------------------
+
+VIVANTS = (
+    "0 @I1@ INDI\r\n1 NAME Charles /VIVANT/\r\n1 SEX M\r\n1 BIRT\r\n2 DATE 14 NOV 1948\r\n"
+    "1 _SURN_SECRET secret-de-vivant\r\n1 FAMS @F1@\r\n"
+    "0 @I2@ INDI\r\n1 NAME Diana /VIVANTE/\r\n1 SEX F\r\n1 BIRT\r\n2 DATE 1 JUL 1951\r\n"
+    "1 FAMS @F1@\r\n"
+    "0 @I3@ INDI\r\n1 NAME Albert /ANCIEN/\r\n1 SEX M\r\n1 BIRT\r\n2 DATE 26 AUG 1819\r\n"
+    "1 DEAT\r\n2 DATE 14 DEC 1861\r\n1 _SURN_SECRET souvenir-ancien\r\n1 FAMS @F2@\r\n"
+    "0 @I4@ INDI\r\n1 NAME Victoria /ANCIENNE/\r\n1 SEX F\r\n1 BIRT\r\n2 DATE 24 MAY 1819\r\n"
+    "1 DEAT\r\n2 DATE 22 JAN 1901\r\n1 FAMS @F2@\r\n"
+    "0 @F1@ FAM\r\n1 HUSB @I1@\r\n1 WIFE @I2@\r\n1 DIV Y\r\n1 _UID famille-vivante\r\n"
+    "0 @F2@ FAM\r\n1 HUSB @I3@\r\n1 WIFE @I4@\r\n1 DIV N\r\n1 _UID famille-ancienne\r\n"
+)
+
+
+def _export_with(db, tmp_path, living_mode):
+    from gramps_webapi.api.export import ExportOptions
+
+    options = ExportOptions()
+    options.living = living_mode
+    options.current_year = 2026
+    path = tmp_path / f"export-{living_mode}.ged"
+    assert export_data(db, str(path), User(), options)
+    postprocess_file(db, str(path), options)
+    return path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [
+        LivingProxyDb.MODE_REPLACE_COMPLETE_NAME,
+        LivingProxyDb.MODE_INCLUDE_LAST_NAME_ONLY,
+        LivingProxyDb.MODE_EXCLUDE_ALL,
+    ],
+)
+def test_protected_export_does_not_leak_original_lines(tmp_path, mode):
+    """Un export « vivants protégés » ne réécrit pas les lignes d'origine des
+    vivants (ni le divorce d'un couple vivant), mais garde celles des morts."""
+    db = _db()
+    import_gedcom(db, _ged("UTF-8", VIVANTS).encode("utf-8"))
+    text = _export_with(db, tmp_path, mode)
+    assert "secret-de-vivant" not in text
+    assert "famille-vivante" not in text
+    assert "1 DIV Y" not in text
+    assert "1948" not in text and "1951" not in text
+    assert "Charles" not in text and "Diana" not in text
+    # les ancêtres décédés sortent intacts, lignes d'origine comprises
+    assert "souvenir-ancien" in text
+    assert "famille-ancienne" in text
+    assert "1 DIV N" in text
+    assert "Albert" in text and "14 DEC 1861" in text
+
+
+def test_full_export_keeps_everything(tmp_path):
+    db = _db()
+    import_gedcom(db, _ged("UTF-8", VIVANTS).encode("utf-8"))
+    text = _export_with(db, tmp_path, LivingProxyDb.MODE_INCLUDE_ALL)
+    for expected in ("secret-de-vivant", "famille-vivante", "1 DIV Y", "Charles", "14 NOV 1948"):
+        assert expected in text
+
+
+def test_protected_ids_without_filter_is_empty():
+    db = _db()
+    import_gedcom(db, _ged("UTF-8", VIVANTS).encode("utf-8"))
+    assert protected_ids(db, None) == (set(), set())

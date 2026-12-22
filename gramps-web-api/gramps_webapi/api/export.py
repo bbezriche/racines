@@ -329,7 +329,7 @@ def run_export(
                     if result and extension == "ged":
                         from ..racines.gedcom.exporter import postprocess_file
 
-                        postprocess_file(snapshot_db, file_path)
+                        postprocess_file(snapshot_db, file_path, options)
             except HandleError:
                 # skipping the reference would silently write an incomplete file
                 abort_with_message(
