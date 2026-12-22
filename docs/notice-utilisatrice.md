@@ -31,6 +31,9 @@ Pour sauvegarder tout de suite : sur l'accueil, cliquez sur **Sauvegarder mainte
 
 Le mieux : branchez de temps en temps votre disque externe. Racines y fait une copie sans rien demander.
 
+## Envoyer votre arbre à quelqu'un
+Cliquez sur **Plus d'outils**, puis **Exporter mon arbre**. Laissez **Les masquer** coché sous **Personnes vivantes** : les personnes encore en vie apparaissent sous le nom « Vivant », sans dates ni lieux. Cliquez sur **Générer**, puis sur le bouton de téléchargement. Vous obtenez le fichier **mon-arbre.ged**, que vous pouvez envoyer à un cousin ou mettre sur Geneanet.
+
 ## Si vous avez fait une erreur
 Cliquez sur **Sauvegarde** à gauche. Dans la liste, chaque sauvegarde porte sa date. Cliquez sur **Restaurer** à côté de la bonne, puis sur **Oui, restaurer**. Votre arbre revient comme il était ce jour-là.
 

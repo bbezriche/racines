@@ -3,6 +3,7 @@ import '@material/web/select/filled-select'
 import '@material/web/select/select-option'
 import '@material/web/button/filled-button'
 import '@material/web/button/outlined-button'
+import '@material/web/radio/radio'
 import {mdiAlertOutline, mdiDownload} from '@mdi/js'
 
 import {GrampsjsView} from './GrampsjsView.js'
@@ -12,6 +13,28 @@ import '../components/GrampsjsImportExportReport.js'
 import {downloadExportFile} from '../api.js'
 import {formatRateLimit} from '../util.js'
 import {awaitTaskResponse} from '../taskResponse.js'
+
+// RACINES: protection des personnes vivantes à l'export. Par défaut, leurs
+// noms, dates et lieux ne sortent pas : un fichier GEDCOM se partage
+// (cousins, Geneanet) bien plus souvent qu'il ne sert à changer de logiciel.
+export const LIVING_CHOICES = [
+  {
+    value: 'ReplaceCompleteName',
+    label: 'Les masquer (conseillé pour partager)',
+    help: 'Leur nom devient « Vivant », sans dates ni lieux. Les liens de famille sont gardés.',
+  },
+  {
+    value: 'ExcludeAll',
+    label: 'Les retirer du fichier',
+    help: 'Le fichier ne contient que les personnes décédées.',
+  },
+  {
+    value: 'IncludeAll',
+    label: 'Tout garder (pour vous, ou pour changer de logiciel)',
+    help: 'Le fichier contient tout, y compris les personnes vivantes. Ne le partagez pas.',
+  },
+]
+export const DEFAULT_LIVING = 'ReplaceCompleteName'
 
 export class GrampsjsViewExport extends GrampsjsView {
   static get styles() {
@@ -24,6 +47,24 @@ export class GrampsjsViewExport extends GrampsjsView {
 
         p {
           line-height: 1.6em;
+        }
+
+        .living label {
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+          margin: 0.6em 0;
+          cursor: pointer;
+        }
+
+        .living md-radio {
+          flex-shrink: 0;
+        }
+
+        .living .help {
+          display: block;
+          font-size: 0.9em;
+          color: var(--grampsjs-body-font-color-60);
         }
       `,
     ]
@@ -42,7 +83,11 @@ export class GrampsjsViewExport extends GrampsjsView {
   constructor() {
     super()
     this.data = []
-    this._formData = {exporter: 'gramps', options: {}}
+    // RACINES: GEDCOM d'abord, le format que lisent tous les logiciels
+    this._formData = {
+      exporter: 'ged',
+      options: {living: DEFAULT_LIVING, locale: 'fr'},
+    }
     this._downloadUrl = ''
     this._mediaDownloadUrl = ''
     this._messages = []
@@ -85,7 +130,7 @@ export class GrampsjsViewExport extends GrampsjsView {
               )}
             </md-filled-select>
           `}
-      ${this._getDescription()} ${this._renderWarning()}
+      ${this._getDescription()} ${this._renderWarning()} ${this._renderLiving()}
       <p class="button-row">
         <md-filled-button
           @click="${this._generateExport}"
@@ -135,6 +180,40 @@ export class GrampsjsViewExport extends GrampsjsView {
         download
       ></a>
     `
+  }
+
+  // RACINES: choix du traitement des personnes vivantes
+  _renderLiving() {
+    const current = this._formData.options?.living || DEFAULT_LIVING
+    return html`
+      <div class="living" role="radiogroup" aria-labelledby="living-title">
+        <p id="living-title"><strong>Personnes vivantes</strong></p>
+        ${LIVING_CHOICES.map(
+          choice => html`
+            <label>
+              <md-radio
+                name="living"
+                value="${choice.value}"
+                .checked="${choice.value === current}"
+                @change="${this._handleLiving}"
+              ></md-radio>
+              <span
+                >${choice.label}<span class="help">${choice.help}</span></span
+              >
+            </label>
+          `
+        )}
+      </div>
+    `
+  }
+
+  _handleLiving(e) {
+    this._formData = {
+      ...this._formData,
+      options: {...this._formData.options, living: e.target.value},
+    }
+    this._downloadUrl = ''
+    this._exportOp = null
   }
 
   _renderDownloadButton(url, fileName) {
@@ -189,7 +268,8 @@ export class GrampsjsViewExport extends GrampsjsView {
       // this shouldn't happen
       return 'file'
     }
-    return `grampsweb-export.${id}`
+    // RACINES: nom de fichier parlant pour elle
+    return `mon-arbre.${id}`
   }
 
   _getDescription() {
