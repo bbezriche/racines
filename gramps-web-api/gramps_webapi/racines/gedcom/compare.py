@@ -12,7 +12,8 @@ sort :
 - ``header`` : en-tête du fichier (``HEAD``), propre au logiciel d'origine.
 
 La normalisation reste volontairement simple et explicable : espaces,
-zéros non significatifs dans les dates, pointeurs ``@X@`` traduits vers les
+espaces autour du nom de famille (``Anne//``, ``Henri/Windsor/``), zéros
+non significatifs dans les dates, pointeurs ``@X@`` traduits vers les
 identifiants de l'export, notes partagées remplacées par leur texte.
 """
 
@@ -50,6 +51,22 @@ def normalize_date(value: str) -> str:
     text = normalize_text(value).upper()
     text = text.replace("(", "").replace(")", "")
     return _LEADING_ZEROS.sub(r"\1", text).strip()
+
+
+_NAME_RE = re.compile(r"^(.*?)/([^/]*)/(.*)$")
+
+
+def normalize_name(value: str) -> str:
+    """Nom GEDCOM comparable : ``Anne//``, ``Anne //`` et ``Anne`` sont le
+    même nom, de même que ``Henri/Windsor/`` et ``Henri /Windsor/`` (PAF et
+    d'autres logiciels anciens collent le nom aux prénoms)."""
+    text = normalize_text(value)
+    match = _NAME_RE.match(text)
+    if match is None:
+        return text
+    given, surname, suffix = (part.strip() for part in match.groups())
+    parts = [given, f"/{surname}/" if surname else "", suffix]
+    return " ".join(part for part in parts if part)
 
 
 def normalize_path(value: str) -> str:
@@ -92,6 +109,8 @@ class Resolver:
             return self.pointer(raw)
         if node.tag in ("DATE", "_DATE"):
             return normalize_date(raw)
+        if node.tag == "NAME":
+            return normalize_name(raw)
         if node.tag in ("SEX", "QUAY", "RESN"):
             return normalize_text(raw).upper()
         return normalize_text(raw)
