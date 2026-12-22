@@ -291,7 +291,16 @@ async function main() {
         await go(page, '/doublons')
         await waitForText(page, /paires? à examiner/, 60000)
         await waitForText(page, /AUDLEY Margaret · AUDLEY Margaret/, 15000)
-        const body = await pageText(page)
+        // les fiches de chaque paire arrivent l'une après l'autre
+        const deadline = Date.now() + 15000
+        let body = await pageText(page)
+        while (
+          body.includes('Chargement des fiches') &&
+          Date.now() < deadline
+        ) {
+          await page.waitForTimeout(250)
+          body = await pageText(page)
+        }
         check(!body.includes('Chargement des fiches'), 'fiches chargées')
         check(
           !/Twin-Boy|Son_2|of_Yugoslavia/.test(body),
