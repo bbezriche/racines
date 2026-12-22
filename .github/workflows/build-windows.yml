@@ -76,6 +76,20 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           node desktop/e2e/scenario_v01.mjs --python python
+      - name: Gros arbre réel royal92.ged (API puis interface)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          python tools/gedcom-bench/gros_fichier.py --python python --rapport docs/captures/gros-arbre/mesures.json
+          node desktop/e2e/gros_arbre.mjs --python python
+      - name: Captures du gros arbre
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-gros-arbre
+          path: docs/captures/gros-arbre
+          if-no-files-found: ignore
       - name: Captures du scénario
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,0 +1,65 @@
+{
+  "results": [
+    {
+      "name": "accueil",
+      "ok": true,
+      "file": "01-accueil.png",
+      "s": 2.823
+    },
+    {
+      "name": "import-analyse",
+      "ok": true,
+      "file": "02-import-analyse.png",
+      "s": 12.232
+    },
+    {
+      "name": "import-rapport",
+      "ok": true,
+      "file": "03-import-rapport.png",
+      "s": 13.695
+    },
+    {
+      "name": "arbre",
+      "ok": true,
+      "file": "04-arbre.png",
+      "s": 3.161
+    },
+    {
+      "name": "liste-des-personnes",
+      "ok": true,
+      "file": "05-liste-des-personnes.png",
+      "s": 0.366
+    },
+    {
+      "name": "recherche",
+      "ok": true,
+      "file": "06-recherche.png",
+      "s": 1.387
+    },
+    {
+      "name": "fiche-personne-vivante",
+      "ok": true,
+      "file": "07-fiche-personne-vivante.png",
+      "s": 0.38
+    },
+    {
+      "name": "doublons",
+      "ok": true,
+      "file": "08-doublons.png",
+      "s": 2.467
+    },
+    {
+      "name": "export-vivants-masques",
+      "ok": true,
+      "file": "09-export-vivants-masques.png",
+      "s": 0.845
+    },
+    {
+      "name": "export-fichier-verifie",
+      "ok": true,
+      "file": "10-export-fichier-verifie.png",
+      "s": 19.101
+    }
+  ],
+  "errors": []
+}

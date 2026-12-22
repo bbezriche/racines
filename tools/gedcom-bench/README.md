@@ -48,6 +48,22 @@ valoir 0).
 | `sources-medias-sans-char.ged` | Pas de CHAR (Windows-1252 deviné), sources avec PAGE/DATA/TEXT/QUAY, source en ligne, dépôt avec cote, médias en ligne et en enregistrement, chemins `C:\` et `D:\` |
 | `torture/TGC551.ged` | Fichier de torture GEDCOM 5.5 public (voir `torture/LISEZMOI.md`) |
 
+## Fichier réel en volume (`reel/`)
+
+`reel/royal92.ged` (PAF 2.2, ANSEL, 3 010 personnes réelles, voir
+`reel/LISEZMOI.md`) :
+
+| Fichier | Encodage détecté | Lignes | Repris | Convertis | Bruts | Perdus | Absents export | Silencieux | _xxx réexportées | 2e tour perdus |
+|---|---|---|---|---|---|---|---|---|---|---|
+| royal92.ged | ASCII (sans accents) | 30682 | 30557 | 6 | 119 | 0 | 0 | 0 | 0/0 | 0 |
+
+Épreuve complète avec le vrai lanceur (import, doublons, cohérence, export
+aller-retour, protection des vivants) :
+
+```sh
+python tools/gedcom-bench/gros_fichier.py [--gedcom autre.ged] [--rapport mesures.json]
+```
+
 ## Résultats (20/12/2026, Gramps 6.0.8)
 
 | Fichier | Encodage détecté | Lignes | Repris | Convertis | Bruts | Perdus | Absents export | Silencieux | _xxx réexportées | 2e tour perdus |
