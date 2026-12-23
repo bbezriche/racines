@@ -1,7 +1,7 @@
 import {html, css, LitElement} from 'lit'
 import * as maplibregl from 'maplibre-gl'
 // RACINES: commandes de la carte en français
-import {RACINES_MAP_LOCALE} from '../RacinesMapLocale.js'
+import {RACINES_MAP_LOCALE, frenchAttribution} from '../RacinesMapLocale.js'
 import * as Diplomat from '@americana/diplomat'
 
 import '@material/web/iconbutton/icon-button.js'
@@ -343,6 +343,8 @@ class GrampsjsMap extends GrampsjsAppStateMixin(LitElement) {
 
   _removeMap() {
     if (!this._map) return
+    // RACINES: plus de mention à traduire
+    this._racinesAttribObserver?.disconnect()
     this._map.remove()
     this._map = undefined
     this._mapInitialLoadFired = false
@@ -375,6 +377,17 @@ class GrampsjsMap extends GrampsjsAppStateMixin(LitElement) {
         }
         return {url}
       },
+    })
+    // RACINES: mention des fonds de carte en français (« Données »…), à
+    // chaque fois que la carte la réécrit
+    const attribContainer = this._map.getContainer()
+    this._racinesAttribObserver = new MutationObserver(() =>
+      frenchAttribution(attribContainer)
+    )
+    this._racinesAttribObserver.observe(attribContainer, {
+      subtree: true,
+      childList: true,
+      characterData: true,
     })
     this._map.on('click', e => {
       const mapContainer = this._map.getContainer()

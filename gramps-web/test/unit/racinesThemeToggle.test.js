@@ -144,3 +144,24 @@ describe('informations système en français', async () => {
     expect(yesNo(false)).toBe('non')
   })
 })
+
+describe('mention des fonds de carte en français', async () => {
+  const {frenchAttribution, frenchAttributionText} = await import(
+    '../../src/RacinesMapLocale.js'
+  )
+  it('traduit les mots anglais et garde les noms', () => {
+    expect(
+      frenchAttributionText(
+        '© OpenMapTiles Data from OpenStreetMap contributors'
+      )
+    ).toBe('© OpenMapTiles Données OpenStreetMap contributeurs')
+  })
+  it('garde les liens dans la mention', () => {
+    const box = document.createElement('div')
+    box.innerHTML =
+      '<div class="maplibregl-ctrl-attrib-inner"><a href="https://openmaptiles.org">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org">OpenStreetMap</a></div>'
+    frenchAttribution(box)
+    expect(box.textContent).toBe('© OpenMapTiles Données OpenStreetMap')
+    expect(box.querySelectorAll('a')).toHaveLength(2)
+  })
+})

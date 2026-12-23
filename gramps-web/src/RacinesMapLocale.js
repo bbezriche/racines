@@ -35,3 +35,31 @@ export const RACINES_MAP_LOCALE = {
   'TerrainControl.Disable': 'Masquer le relief',
   'TerrainControl.Enable': 'Afficher le relief',
 }
+
+// Mentions des fournisseurs de fonds de carte (texte venu de leur serveur,
+// « © OpenMapTiles Data from OpenStreetMap ») : les mots anglais sont mis en
+// français, les liens et les noms restent tels quels.
+export const RACINES_ATTRIBUTION_WORDS = [
+  [/\bData from\b/g, 'Données'],
+  [/\bData by\b/g, 'Données'],
+  [/\bcontributors\b/g, 'contributeurs'],
+  [/\bImprove this map\b/g, 'Améliorer cette carte'],
+]
+
+export function frenchAttributionText(text) {
+  return RACINES_ATTRIBUTION_WORDS.reduce(
+    (out, [pattern, french]) => out.replace(pattern, french),
+    text
+  )
+}
+
+// Traduit les textes de la mention dans le conteneur de la carte
+export function frenchAttribution(container) {
+  const inner = container?.querySelector?.('.maplibregl-ctrl-attrib-inner')
+  if (!inner) return
+  const walker = document.createTreeWalker(inner, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const french = frenchAttributionText(node.nodeValue)
+    if (french !== node.nodeValue) node.nodeValue = french
+  }
+}
