@@ -1,0 +1,504 @@
+#!/usr/bin/env node
+/*
+Racines doit être 100 % en français. Ce parcours ouvre chaque écran de
+l'application (avec un navigateur en anglais, pour vérifier que la langue
+ne dépend pas du système), en thème clair puis sombre, et relève tout texte
+visible, infobulle, étiquette ou texte d'aide qui contient de l'anglais.
+
+  node desktop/e2e/francais.mjs [--python python3] [--keep] [--rapport f.json]
+                                [--captures dossier]
+
+Vérifie aussi que la bascule clair / sombre est là, dans le bon état, sur
+chaque écran (elle sert à passer en sombre pour le second tour).
+
+Sortie : la liste des textes anglais par écran ; code 1 s'il en reste ou si
+la bascule manque. Captures 1366×768 (clair et sombre, ~200) dans le dossier
+--captures (par défaut un dossier temporaire) ; une sélection est gardée dans
+docs/captures/francais/.
+*/
+
+import {spawn, execSync} from 'node:child_process'
+import {createRequire} from 'node:module'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const ROOT = path.resolve(HERE, '..', '..')
+const GEDCOM = path.join(
+  ROOT,
+  'tools',
+  'gedcom-bench',
+  'corpus',
+  'elie-6.2-ansi-cp1252.ged'
+)
+
+function arg(name, fallback) {
+  const i = process.argv.indexOf(name)
+  return i > -1 ? process.argv[i + 1] : fallback
+}
+const python = arg('--python', process.env.RACINES_PYTHON || 'python3')
+const rapport = arg('--rapport', null)
+const keep = process.argv.includes('--keep')
+// ~200 captures (53 écrans, clair et sombre) : hors du dépôt par défaut
+const SHOTS = path.resolve(
+  arg('--captures', path.join(os.tmpdir(), 'racines-captures-francais'))
+)
+
+// Mots anglais courants qui n'existent pas (ou pas sous cette forme) en
+// français. Un texte qui en contient un est signalé.
+const ENGLISH = new Set(
+  `the and of to with your you this that these those from for into is are
+  was were be been has have had not no yes add edit delete remove new show
+  hide select search settings people person family families events event
+  places place sources repositories repository citations media notes note
+  name names first last given surname birth death date dates marriage
+  children child parents parent father mother husband wife spouse home
+  back next previous save cancel close open create update change changes
+  all none any some more less other others view list tree chart charts
+  filter filters sort order by on off in at as or if when then there here
+  user users password login logout sign account settings language theme
+  dark light system default custom help about version error warning
+  loading please wait try again done task tasks blog post posts map maps
+  report reports export import download upload file files type types
+  title description value values private public living unknown male female
+  ancestors descendants generations generation relationship relationships
+  timeline summary details detail options option apply reset clear copy
+  link links unlink share bookmark bookmarks recent history revision
+  revisions merge split find found results result page pages item items
+  attribute attributes address addresses association associations tag
+  tags role roles object objects reference references count total of
+  which what who where how why can could should would will may must
+  please only also still yet just about after before between since until
+  without within over under up down left right top bottom first last
+  small medium large color colour colors show hide enable disable enabled
+  disabled allow allowed permission permissions owner editor member guest
+  welcome hello thanks thank sorry plugin plugins board done feature
+  features media upload uploads browse dashboard`.split(/\s+/)
+)
+// mots identiques en français (ou noms propres), à ne pas signaler
+const SAME = new Set(
+  `date dates note notes type types total options option description
+  version page pages photo photos format code message source sources
+  citation citations global navigation zoom film album archive audio
+  collection confirmation divorce immigration magazine normal ordination
+  parent province religion village internet latitude longitude image
+  images documentation forum action actions menu ok gedcom pdf csv ftp
+  wikidata openstreetmap gramps racines elie geneanet descendants parents
+  public import associations file`.split(/\s+/)
+)
+
+function englishWords(text) {
+  // un chemin de fichier (« C:\\Users\\… », « /Users/… ») est une donnée
+  if (/^([A-Za-z]:\\|\/)\S+$/.test(text.trim())) return []
+  const words = text
+    .toLowerCase()
+    .replace(/[’']/g, ' ')
+    .split(/[^a-zàâäçéèêëîïôöùûüÿœæ]+/)
+    .filter(Boolean)
+  return words.filter(w => ENGLISH.has(w) && !SAME.has(w))
+}
+
+function loadPlaywright() {
+  const require = createRequire(import.meta.url)
+  try {
+    return require('playwright')
+  } catch {
+    const globalRoot = execSync('npm root -g').toString().trim()
+    return require(path.join(globalRoot, 'playwright'))
+  }
+}
+
+async function startLauncher(dataDir) {
+  const proc = spawn(
+    python,
+    [
+      path.join(ROOT, 'desktop', 'racines_launcher.py'),
+      '--headless',
+      '--no-update-check',
+      '--data-dir',
+      dataDir,
+      '--frontend-dir',
+      path.join(ROOT, 'gramps-web', 'dist'),
+      '--port',
+      '0',
+    ],
+    {stdio: ['ignore', 'pipe', 'pipe']}
+  )
+  let log = ''
+  proc.stdout.on('data', d => (log += d))
+  proc.stderr.on('data', d => (log += d))
+  const serverFile = path.join(dataDir, 'cache', 'run', 'serveur.json')
+  const deadline = Date.now() + 180000
+  while (!fs.existsSync(serverFile)) {
+    if (proc.exitCode !== null) throw new Error(`lanceur arrêté :\n${log}`)
+    if (Date.now() > deadline) throw new Error('le lanceur ne démarre pas')
+    await new Promise(r => setTimeout(r, 300))
+  }
+  return {proc, info: JSON.parse(fs.readFileSync(serverFile, 'utf-8'))}
+}
+
+async function stopLauncher(launcher, dataDir) {
+  const stop = path.join(dataDir, 'cache', 'run', 'arreter')
+  fs.mkdirSync(path.dirname(stop), {recursive: true})
+  fs.writeFileSync(stop, '1')
+  await new Promise(resolve => {
+    if (launcher.proc.exitCode !== null) resolve()
+    launcher.proc.on('exit', resolve)
+    setTimeout(() => {
+      launcher.proc.kill()
+      resolve()
+    }, 60000)
+  })
+}
+
+// Textes visibles et attributs lisibles (infobulles, étiquettes, aide),
+// à travers les shadow roots. Les vues inactives, cachées, sont ignorées.
+async function visibleTexts(page) {
+  return page.evaluate(() => {
+    const out = new Set()
+    const ATTRS = [
+      'title',
+      'aria-label',
+      'placeholder',
+      'label',
+      'supporting-text',
+      'headline',
+    ]
+    const seen = el => {
+      try {
+        return el.checkVisibility()
+      } catch {
+        return false
+      }
+    }
+    const walk = root => {
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      while (tw.nextNode()) {
+        const parent = tw.currentNode.parentElement
+        const text = tw.currentNode.textContent.replace(/\s+/g, ' ').trim()
+        if (!text || !parent || !seen(parent)) continue
+        if (['SCRIPT', 'STYLE'].includes(parent.tagName)) continue
+        // les icônes Material sont des ligatures (« arrow_back »)
+        if (
+          parent.closest(
+            'md-icon, .material-icons, .material-symbols-outlined, mwc-icon'
+          )
+        )
+          continue
+        out.add(text)
+      }
+      for (const el of root.querySelectorAll('*')) {
+        if (seen(el)) {
+          for (const a of ATTRS) {
+            const v = el.getAttribute(a)
+            if (v && v.trim()) out.add(v.trim())
+          }
+        }
+        if (el.shadowRoot) walk(el.shadowRoot)
+      }
+    }
+    walk(document.body)
+    return [...out]
+  })
+}
+
+async function go(page, route) {
+  await page.evaluate(r => {
+    window.history.pushState({}, '', r)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, route)
+  await page.waitForTimeout(1500)
+}
+
+// Clique tour à tour sur chaque onglet visible de l'écran (à travers les
+// shadow roots) et relève chaque onglet.
+async function visitTabs(page, record, name, theme) {
+  const count = await page.evaluate(() => {
+    const tabs = []
+    const walk = root => {
+      for (const el of root.querySelectorAll('*')) {
+        try {
+          if (
+            /^MD-(PRIMARY|SECONDARY)-TAB$/.test(el.tagName) &&
+            el.checkVisibility()
+          )
+            tabs.push(el)
+        } catch {}
+        if (el.shadowRoot) walk(el.shadowRoot)
+      }
+    }
+    walk(document.body)
+    window.__racinesTabs = tabs
+    return tabs.length
+  })
+  for (let i = 0; i < Math.min(count, 20); i++) {
+    await page.evaluate(j => window.__racinesTabs[j]?.click(), i)
+    await page.waitForTimeout(700)
+    await record(`${name}-onglet${i + 1}`, `${theme}-${name}-onglet${i + 1}`)
+  }
+}
+
+// Clique sur un élément visible trouvé à travers les shadow roots
+async function clickDeep(page, selector) {
+  return page.evaluate(sel => {
+    let found = null
+    const walk = root => {
+      for (const el of root.querySelectorAll('*')) {
+        try {
+          if (!found && el.matches(sel) && el.checkVisibility()) found = el
+        } catch {}
+        if (el.shadowRoot) walk(el.shadowRoot)
+      }
+    }
+    walk(document.body)
+    if (found) found.click()
+    return !!found
+  }, selector)
+}
+
+async function api(page, endpoint) {
+  return page.evaluate(async e => {
+    const token = localStorage.getItem('access_token')
+    const resp = await fetch(e, {headers: {Authorization: `Bearer ${token}`}})
+    return resp.json()
+  }, endpoint)
+}
+
+async function main() {
+  fs.mkdirSync(SHOTS, {recursive: true})
+  for (const f of fs.readdirSync(SHOTS)) {
+    if (f.endsWith('.png')) fs.rmSync(path.join(SHOTS, f))
+  }
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'racines-fr-'))
+  const launcher = await startLauncher(dataDir)
+  const base = launcher.info.url.replace(/\/$/, '')
+  const {chromium} = loadPlaywright()
+  const browser = await chromium.launch()
+  const context = await browser.newContext({
+    viewport: {width: 1366, height: 768},
+    locale: 'en-US',
+    reducedMotion: 'reduce',
+  })
+  const page = await context.newPage()
+  const findings = {}
+  const allTexts = {}
+  const errors = []
+  const toggleProblems = []
+  page.on('pageerror', e => errors.push(e.message))
+  try {
+    await page.goto(`${base}/`)
+    await page.waitForTimeout(3000)
+    // l'accueil avec la visite guidée, avant de la passer
+    const record = async (name, shotName = name) => {
+      const texts = await visibleTexts(page)
+      for (const t of texts) {
+        allTexts[t] = allTexts[t] || name
+        const words = englishWords(t)
+        if (words.length) {
+          findings[t] = findings[t] || {mots: [...new Set(words)], ecrans: []}
+          if (!findings[t].ecrans.includes(name)) findings[t].ecrans.push(name)
+        }
+      }
+      await page.screenshot({path: path.join(SHOTS, `${shotName}.png`)})
+    }
+    await record('accueil-visite')
+    await page
+      .getByText('Passer la visite')
+      .click()
+      .catch(() => {})
+    await page.waitForTimeout(500)
+    // un arbre avec sources, notes, médias : l'imitation ELIE
+    const ged = fs.readFileSync(GEDCOM)
+    await page.evaluate(
+      async ([b64, name]) => {
+        const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0))
+        const form = new FormData()
+        form.append('file', new Blob([bytes]), name)
+        const token = localStorage.getItem('access_token')
+        await fetch('/api/racines/gedcom/import', {
+          method: 'POST',
+          headers: {Authorization: `Bearer ${token}`},
+          body: form,
+        })
+      },
+      [ged.toString('base64'), 'elie.ged']
+    )
+    await page.reload()
+    await page.waitForTimeout(3000)
+
+    const first = async (endpoint, fallback) => {
+      const data = await api(page, endpoint)
+      return (Array.isArray(data) && data[0]?.gramps_id) || fallback
+    }
+    const ids = {
+      person: await first('/api/people/?keys=gramps_id&pagesize=1', 'I0001'),
+      family: await first('/api/families/?keys=gramps_id&pagesize=1', 'F0001'),
+      event: await first('/api/events/?keys=gramps_id&pagesize=1', 'E0001'),
+      place: await first('/api/places/?keys=gramps_id&pagesize=1', 'P0001'),
+      source: await first('/api/sources/?keys=gramps_id&pagesize=1', 'S0001'),
+      citation: await first(
+        '/api/citations/?keys=gramps_id&pagesize=1',
+        'C0001'
+      ),
+      repository: await first(
+        '/api/repositories/?keys=gramps_id&pagesize=1',
+        'R0001'
+      ),
+      note: await first('/api/notes/?keys=gramps_id&pagesize=1', 'N0001'),
+      media: await first('/api/media/?keys=gramps_id&pagesize=1', 'O0001'),
+    }
+    const routes = [
+      ['accueil', '/'],
+      ['arbre', '/tree'],
+      ['personnes', '/people'],
+      ['familles', '/families'],
+      ['evenements', '/events'],
+      ['lieux', '/places'],
+      ['sources', '/sources'],
+      ['citations', '/citations'],
+      ['depots', '/repositories'],
+      ['notes', '/notes'],
+      ['photos', '/medialist'],
+      ['recherche', '/search'],
+      ['carte', '/map'],
+      ['frise', '/timeline'],
+      ['rapports', '/reports'],
+      ['signets', '/bookmarks'],
+      ['recents', '/recent'],
+      ['historique', '/revisions'],
+      ['taches', '/tasks'],
+      ['blog', '/blog'],
+      ['notifications', '/notifications'],
+      ['tableau-de-bord', '/dashboard'],
+      ['plus-outils', '/plus-outils'],
+      ['sauvegardes', '/sauvegardes'],
+      ['doublons', '/doublons'],
+      ['import', '/import'],
+      ['export', '/export'],
+      ['aide', '/help'],
+      ['reglages', '/settings'],
+      ['reglages-administration', '/settings/administration'],
+      ['reglages-utilisateurs', '/settings/users'],
+      ['reglages-extensions', '/settings/plugins'],
+      ['reglages-infos', '/settings/info'],
+      ['fiche-personne', `/person/${ids.person}`],
+      ['fiche-famille', `/family/${ids.family}`],
+      ['fiche-evenement', `/event/${ids.event}`],
+      ['fiche-lieu', `/place/${ids.place}`],
+      ['fiche-source', `/source/${ids.source}`],
+      ['fiche-citation', `/citation/${ids.citation}`],
+      ['fiche-depot', `/repository/${ids.repository}`],
+      ['fiche-note', `/note/${ids.note}`],
+      ['fiche-photo', `/media/${ids.media}`],
+      ['nouvelle-personne', '/new_person'],
+      ['nouvelle-famille', '/new_family'],
+      ['nouvel-evenement', '/new_event'],
+      ['nouveau-lieu', '/new_place'],
+      ['nouvelle-source', '/new_source'],
+      ['nouvelle-citation', '/new_citation'],
+      ['nouveau-depot', '/new_repository'],
+      ['nouvelle-note', '/new_note'],
+      ['nouvelle-photo', '/new_media'],
+      ['nouvelle-tache', '/new_task'],
+    ]
+    for (const theme of ['clair', 'sombre']) {
+      if (theme === 'sombre') {
+        // la vraie bascule de la barre du haut, comme l'utilisatrice
+        await page.locator('racines-theme-toggle button').first().click()
+        await page.waitForTimeout(500)
+      }
+      const wanted = theme === 'sombre' ? 'dark' : 'light'
+      for (const [name, route] of routes) {
+        await go(page, route)
+        await record(name, `${theme}-${name}`)
+        // la bascule est là sur chaque écran, dans le bon état
+        const toggle = page
+          .locator('racines-theme-toggle button')
+          .filter({visible: true})
+        const state = (await toggle.count())
+          ? await toggle.first().getAttribute('data-theme')
+          : null
+        if (state !== wanted)
+          toggleProblems.push(
+            `${theme}-${name} : bascule ${state ?? 'absente'}`
+          )
+        if (theme === 'clair') {
+          await visitTabs(page, record, name, theme)
+          // fiches : le mode modification et ses onglets
+          if (name.startsWith('fiche-')) {
+            if (await clickDeep(page, 'md-fab')) {
+              await page.waitForTimeout(1000)
+              await record(`${name}-modifier`, `${theme}-${name}-modifier`)
+              await visitTabs(page, record, `${name}-modifier`, theme)
+            }
+            await page.keyboard.press('Escape')
+          }
+        }
+      }
+      // menus de la barre du haut
+      await go(page, '/')
+      if (
+        await clickDeep(
+          page,
+          'md-filled-button.add-button, #add-button, [aria-label="Ajouter"]'
+        )
+      ) {
+        await page.waitForTimeout(600)
+        await record('menu-ajouter', `${theme}-menu-ajouter`)
+        await page.keyboard.press('Escape')
+      }
+      // les onglets de l'arbre
+      await go(page, '/tree')
+      for (const tab of [
+        'Arbre des descendants',
+        'Sablier',
+        'Graphique relationnel',
+        'Roue',
+        'Durées de vie',
+      ]) {
+        const el = page.getByText(tab).filter({visible: true}).first()
+        if (await el.count()) {
+          await el.click()
+          await page.waitForTimeout(1500)
+          await record(
+            `arbre-${tab}`,
+            `${theme}-arbre-${tab.replace(/\s+/g, '-')}`
+          )
+        }
+      }
+    }
+  } finally {
+    await browser.close()
+    await stopLauncher(launcher, dataDir)
+    if (!keep) fs.rmSync(dataDir, {recursive: true, force: true})
+  }
+  const list = Object.entries(findings).sort(
+    (a, b) => b[1].ecrans.length - a[1].ecrans.length
+  )
+  for (const [text, info] of list) {
+    console.log(
+      `  EN  « ${text.slice(0, 120)} » (${info.mots.join(', ')}) — ${info.ecrans
+        .slice(0, 4)
+        .join(', ')}${info.ecrans.length > 4 ? '…' : ''}`
+    )
+  }
+  console.log(`\n${list.length} texte(s) en anglais.`)
+  if (errors.length) console.log('Erreurs JS :', errors.slice(0, 10))
+  if (rapport) {
+    fs.writeFileSync(rapport, JSON.stringify(Object.fromEntries(list), null, 1))
+    fs.writeFileSync(
+      rapport.replace(/\.json$/, '-tous.json'),
+      JSON.stringify(allTexts, null, 1)
+    )
+  }
+  if (toggleProblems.length)
+    console.log('Bascule clair/sombre :', toggleProblems)
+  if (list.length || toggleProblems.length) process.exitCode = 1
+}
+
+main().catch(error => {
+  console.error(error)
+  process.exitCode = 1
+})
