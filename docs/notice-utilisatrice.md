@@ -5,6 +5,9 @@ Double-cliquez sur l'icône **Racines** du bureau. Attendez quelques secondes : 
 
 Pour revenir à l'accueil à tout moment : cliquez sur **Accueil**, en haut à gauche.
 
+## Écran clair ou écran sombre
+En haut à droite, à côté de **Aide**, un petit bouton montre un soleil et une lune. Cliquez dessus pour passer en écran sombre (plus doux le soir) ; cliquez encore pour revenir à l'écran clair. Racines se souvient de votre choix.
+
 ## Chercher une personne
 1. Sur l'accueil, cliquez dans le cadre **Chercher une personne…**
 2. Tapez le début du nom ou du prénom, par exemple « Lefèvre ».
