@@ -83,6 +83,19 @@ jobs:
         run: |
           python tools/gedcom-bench/gros_fichier.py --python python --rapport docs/captures/gros-arbre/mesures.json
           node desktop/e2e/gros_arbre.mjs --python python
+      - name: 100 % français, thèmes clair et sombre (53 écrans)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          node desktop/e2e/francais.mjs --python python --captures "$RUNNER_TEMP/captures-francais" --rapport "$RUNNER_TEMP/captures-francais/anglais.json"
+      - name: Captures du parcours en français
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-francais
+          path: ${{ runner.temp }}/captures-francais
+          if-no-files-found: ignore
       - name: Captures du gros arbre
         if: always()
         uses: actions/upload-artifact@v4
