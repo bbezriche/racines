@@ -455,6 +455,11 @@ def get_locale_for_language(
                 break
     if locale is None and default:
         locale = GRAMPS_LOCALE
+    # RACINES: French names for ELIE's custom tags (« _SIGN » → « Sait signer »)
+    if locale is not None:
+        from ..racines.i18n import install_custom_names
+
+        install_custom_names(locale)
     if locale is not None and date_format is not None:
         if date_format < 0 or date_format >= len(locale.date_displayer.formats):
             abort_with_message(422, f"Invalid date_format for locale: {date_format}")
