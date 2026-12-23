@@ -92,6 +92,9 @@ const SAME = new Set(
 function englishWords(text) {
   // un chemin de fichier (« C:\\Users\\… », « /Users/… ») est une donnée
   if (/^([A-Za-z]:\\|\/)\S+$/.test(text.trim())) return []
+  // un identifiant (« be865b74-4a7c-… ») aussi
+  if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text.trim()))
+    return []
   const words = text
     .toLowerCase()
     .replace(/[’']/g, ' ')
