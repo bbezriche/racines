@@ -35,6 +35,8 @@ import {sharedStyles, appBarIconButtonStyles} from '../SharedStyles.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 // RACINES: help button
 import '../RacinesHelp.js'
+// RACINES: light / dark switch next to the help button
+import '../RacinesThemeToggle.js'
 
 class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -459,6 +461,8 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
 
   _renderEditActions() {
     return html`
+      <!-- RACINES: the light / dark switch stays while editing -->
+      <racines-theme-toggle .appState="${this.appState}"></racines-theme-toggle>
       ${this.hideDeleteButton
         ? ''
         : html`<md-icon-button
@@ -493,6 +497,8 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
             ?labelled="${!this._small}"
           ></grampsjs-add-menu>`
         : ''}
+      <!-- RACINES: light / dark switch, always next to the help button -->
+      <racines-theme-toggle .appState="${this.appState}"></racines-theme-toggle>
       <!-- RACINES: help on the current screen and the guided tour -->
       <racines-help-button .appState="${this.appState}"></racines-help-button>
       <grampsjs-notification-menu
