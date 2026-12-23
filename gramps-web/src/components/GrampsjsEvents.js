@@ -2,6 +2,8 @@ import {html, css} from 'lit'
 import {classMap} from 'lit/directives/class-map.js'
 
 import {GrampsjsEditableList} from './GrampsjsEditableList.js'
+// RACINES: oui / non des balises d'ELIE
+import {racinesYesNo} from '../RacinesStrings.js'
 import {
   fireEvent,
   objectDetail,
@@ -141,7 +143,9 @@ export class GrampsjsEvents extends GrampsjsEditableList {
   _getSecondaryText(obj) {
     const detail = objectDetail('event', obj, this.appState.i18n.strings) || ''
     const context = obj.profile?.context || ''
-    const titleLine = [obj.description, context].filter(Boolean).join(' • ')
+    // RACINES: « YES » / « NO » des balises d'ELIE (« _SIGN YES ») en français
+    const description = racinesYesNo(obj.description)
+    const titleLine = [description, context].filter(Boolean).join(' • ')
     return html`
       ${titleLine ? html`<span class="one-line">${titleLine}</span>` : ''}
       ${detail}

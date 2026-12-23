@@ -1,4 +1,6 @@
 import {html, css} from 'lit'
+// RACINES: oui / non des balises d'ELIE
+import {racinesYesNo} from '../RacinesStrings.js'
 
 import '@material/web/button/filled-tonal-button.js'
 import '@material/web/iconbutton/icon-button.js'
@@ -60,7 +62,7 @@ export class GrampsjsEvent extends GrampsjsObject {
         ? html` <dl>
             <div>
               <dt>${this._('Description')}</dt>
-              <dd>${this.data.description}</dd>
+              <dd>${racinesYesNo(this.data.description)}</dd>
             </div>
           </dl>`
         : ''}

@@ -104,9 +104,10 @@ export class GrampsjsObjectRevisions extends GrampsjsAppStateMixin(LitElement) {
     if (!this.lastChange) {
       return html``
     }
+    // RACINES: espace insécable avant les deux-points, à la française
     return html`
       <p class="last-change">
-        ${this._('Last changed')}:
+        ${this._('Last changed')}&nbsp;:
         <grampsjs-timedelta
           timestamp="${this.lastChange}"
           locale="${this.appState.i18n.lang}"

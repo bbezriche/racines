@@ -2,6 +2,9 @@
 Events list view
 */
 
+// RACINES: oui / non des balises d'ELIE
+import {racinesYesNo} from '../RacinesStrings.js'
+
 import {
   GrampsjsViewObjectsBase,
   privacyColumn,
@@ -98,7 +101,8 @@ export class GrampsjsViewEvents extends GrampsjsViewObjectsBase {
       date: row?.profile?.date,
       place: row?.profile?.place_name || row?.profile?.place,
       participants: [...people, ...families].join(', '),
-      description: row?.description,
+      // RACINES: oui / non des balises d'ELIE
+      description: racinesYesNo(row?.description),
       change: prettyTimeDiffTimestamp(row.change, this.appState.i18n.lang),
       tags: row?.extended?.tags ?? [],
     }

@@ -9,6 +9,23 @@ import '@material/web/iconbutton/icon-button.js'
 
 import {mdiContentCopy} from '@mdi/js'
 
+// RACINES: oui / non plutôt que true / false
+// RACINES: la langue de l'interface, en toutes lettres (« français ») ; celle
+// du serveur reste l'anglais, l'API traduisant à chaque demande
+export function languageName(code) {
+  try {
+    return new Intl.DisplayNames(['fr'], {type: 'language'}).of(code) ?? code
+  } catch {
+    return code
+  }
+}
+
+export function yesNo(value) {
+  if (value === true) return 'oui'
+  if (value === false) return 'non'
+  return value ?? '?'
+}
+
 export class GrampsjsSysinfo extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
     return [
@@ -49,15 +66,16 @@ export class GrampsjsSysinfo extends GrampsjsAppStateMixin(LitElement) {
           >${this._('Copy to clipboard')}</grampsjs-tooltip
         >
         <span id="copy">
+          <!-- RACINES: informations système en français -->
           Gramps ${data?.gramps?.version || '?'}<br />
           Gramps Web API ${data?.gramps_webapi?.version || '?'}<br />
-          Gramps Web Frontend ${APP_VERSION}<br />
-          locale: ${data?.locale?.language}<br />
-          multi-tree: ${data?.server?.multi_tree}<br />
-          task queue: ${data?.server?.task_queue}<br />
-          OCR: ${data?.server?.ocr}<br />
-          chat: ${data?.server?.chat}<br />
-          chat vision: ${data?.server?.chat_vision}<br />
+          Gramps Web (interface) ${APP_VERSION}<br />
+          langue : ${languageName(this.appState?.i18n?.lang || 'fr')}<br />
+          plusieurs arbres : ${yesNo(data?.server?.multi_tree)}<br />
+          file de tâches : ${yesNo(data?.server?.task_queue)}<br />
+          lecture de texte (OCR) : ${yesNo(data?.server?.ocr)}<br />
+          assistant : ${yesNo(data?.server?.chat)}<br />
+          assistant avec images : ${yesNo(data?.server?.chat_vision)}<br />
         </span>
       </div>
     `

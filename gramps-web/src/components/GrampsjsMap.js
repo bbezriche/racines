@@ -1,5 +1,7 @@
 import {html, css, LitElement} from 'lit'
 import * as maplibregl from 'maplibre-gl'
+// RACINES: commandes de la carte en français
+import {RACINES_MAP_LOCALE} from '../RacinesMapLocale.js'
 import * as Diplomat from '@americana/diplomat'
 
 import '@material/web/iconbutton/icon-button.js'
@@ -357,6 +359,8 @@ class GrampsjsMap extends GrampsjsAppStateMixin(LitElement) {
       center: [this.longitude, this.latitude],
       zoom: this.zoom,
       attributionControl: true,
+      // RACINES: infobulles des commandes en français
+      locale: RACINES_MAP_LOCALE,
       transformRequest: (url, resourceType) => {
         const u = new URL(url, location.origin)
         if (

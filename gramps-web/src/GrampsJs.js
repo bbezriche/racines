@@ -1137,10 +1137,12 @@ export class GrampsJs extends LitElement {
   }
 
   _handleError(e) {
-    const {message, silent = false, source = 'api', detail = {}} = e.detail
+    const {silent = false, source = 'api', detail = {}} = e.detail
+    // RACINES: les messages d'erreur connus du serveur, en français
+    const message = this._(e.detail.message)
     this.appState.addNotification({type: 'error', message, source, detail})
     if (!silent) {
-      this._showMessage(`${this._('Error')}: ${message}`, {
+      this._showMessage(`${this._('Error')}\u00a0: ${message}`, {
         action: {
           label: this._('Details'),
           handler: () => fireEvent(this, 'nav', {path: 'notifications'}),
@@ -1287,7 +1289,8 @@ export class GrampsJs extends LitElement {
   }
 
   _showError(msg) {
-    this._showMessage(`${this._('Error')}: ${msg}`)
+    // RACINES: message traduit s'il est connu
+    this._showMessage(`${this._('Error')}\u00a0: ${this._(msg)}`)
   }
 
   _showMessage(message, options = {}) {
