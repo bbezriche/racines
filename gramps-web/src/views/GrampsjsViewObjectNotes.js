@@ -13,6 +13,8 @@ import '../components/GrampsjsFormEditNote.js'
 import '../components/GrampsjsIcon.js'
 import '../components/GrampsjsTooltip.js'
 import {fireEvent, makeHandle, toWritableObject} from '../util.js'
+// RACINES: notes techniques de l'ancien logiciel masquées
+import {isRawNote} from '../RacinesRawNotes.js'
 
 export class GrampsjsViewObjectNotes extends GrampsjsViewObjectsDetail {
   static get styles() {
@@ -70,7 +72,11 @@ export class GrampsjsViewObjectNotes extends GrampsjsViewObjectsDetail {
   }
 
   renderElements() {
-    return html`${this._data.map((obj, i) => this.renderNote(obj, i))} `
+    // RACINES: les notes « GEDCOM d'origine » restent attachées mais ne
+    // s'affichent pas (l'index i reste celui de la liste complète)
+    return html`${this._data.map((obj, i) =>
+      isRawNote(obj) ? '' : this.renderNote(obj, i)
+    )} `
   }
 
   // eslint-disable-next-line class-methods-use-this

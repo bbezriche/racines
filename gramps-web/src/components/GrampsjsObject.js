@@ -1,6 +1,8 @@
 /* eslint-disable class-methods-use-this */
 /* eslint-disable no-unused-vars */
 import {LitElement, css, html} from 'lit'
+// RACINES: notes techniques de l'ancien logiciel masquées
+import {isRawNote} from '../RacinesRawNotes.js'
 
 import {mdiTableOfContents, mdiPencil} from '@mdi/js'
 
@@ -114,7 +116,13 @@ const _allTabs = {
   },
   notes: {
     title: 'Notes',
-    condition: data => data?.note_list?.length > 0,
+    // RACINES: pas d'onglet pour les seules notes techniques d'origine
+    condition: data =>
+      data?.note_list?.length > 0 &&
+      !(
+        data?.extended?.notes?.length === data.note_list.length &&
+        data.extended.notes.every(isRawNote)
+      ),
     conditionEdit: data => 'note_list' in data,
   },
   sourceCitations: {

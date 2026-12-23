@@ -15,6 +15,9 @@ import {
   typeFilter,
 } from '../filterDefinitions.js'
 
+// RACINES: notes techniques de l'ancien logiciel masquées
+import {HIDE_RAW_NOTES_RULE} from '../RacinesRawNotes.js'
+
 export class GrampsjsViewNotes extends GrampsjsViewObjectsBase {
   constructor() {
     super()
@@ -27,6 +30,13 @@ export class GrampsjsViewNotes extends GrampsjsViewObjectsBase {
       privacyColumn,
       {name: 'Last changed', key: 'change', sortKey: 'change'},
     ]
+  }
+
+  // RACINES: la liste ne montre pas les notes « GEDCOM d'origine »
+  get _filterQuery() {
+    const filters = this._filters?.filters ?? []
+    const rules = [...filters, HIDE_RAW_NOTES_RULE]
+    return `&rules=${encodeURIComponent(JSON.stringify({rules}))}`
   }
 
   // eslint-disable-next-line class-methods-use-this
