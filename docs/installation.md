@@ -56,12 +56,20 @@ Après l'import d'un arbre, la personne de départ de l'arbre est choisie d'offi
 ### Ce que voit l'utilisatrice
 À l'ouverture, si une nouvelle version est publiée : « Une mise à jour de Racines est disponible (version X). L'installer maintenant ? ». Si elle répond **Oui** : téléchargement et vérification de la signature, sauvegarde (si elle échoue, par exemple disque plein, la mise à jour est reportée avec un message), installation silencieuse, et Racines se rouvre tout seul au bout d'une minute environ. Si elle répond **Non**, la question reviendra à la prochaine ouverture. Sans Internet, rien ne se passe.
 
-### Clé de signature (une seule fois, avant le 27/12/2026)
+### Clé de signature (une seule fois)
 Le lanceur n'installe que des mises à jour signées par la clé de Brice (ADR 0008). Sans le fichier `desktop/cle-mise-a-jour.pub` dans l'installateur, aucune mise à jour automatique n'est proposée.
-1. Sur le PC de Brice (Python avec `cryptography`) : `python desktop/windows/signer_mise_a_jour.py generer --sortie D:\cles-racines` (phrase de passe d'au moins 12 caractères).
-2. Garder `cle-mise-a-jour.secret.json` **hors ligne, en deux exemplaires** (clé USB + coffre). La perdre empêche toute mise à jour automatique.
-3. Commiter `desktop/cle-mise-a-jour.pub`, puis construire l'installateur qui sera installé chez l'utilisatrice.
-4. Facultatif (plus commode, moins sûr) : secrets GitHub `RACINES_SIGNING_KEY` (contenu du `.secret.json`) et `RACINES_SIGNING_PASSWORD`, et environnement `publication` avec relecture obligatoire par Brice.
+
+Le plus simple, sur le PC Windows de Brice, Racines installé (rien d'autre à installer) :
+1. Double-cliquer `%LOCALAPPDATA%\Programs\Racines\outils\Créer la clé de mise à jour.cmd`, choisir une phrase de passe (12 caractères au moins, tapée deux fois).
+2. L'assistant crée `Documents\Clé de mise à jour Racines\` avec `cle-mise-a-jour.secret.json` (clé secrète chiffrée), `cle-mise-a-jour.pub` et `LISEZ-MOI.txt`, puis ouvre ce dossier et la page GitHub de dépôt de fichiers. Il refuse de remplacer une clé existante.
+3. Garder `cle-mise-a-jour.secret.json` **hors ligne, en deux exemplaires** (clé USB + coffre), et la phrase de passe dans un gestionnaire de mots de passe. La perdre empêche toute mise à jour automatique.
+4. Déposer `cle-mise-a-jour.pub` sur `https://github.com/bbezriche/racines/upload/main/desktop` (nom exact), « Commit changes ».
+5. Facultatif mais le plus commode : secrets GitHub `RACINES_SIGNING_KEY` (contenu du `.secret.json`) et `RACINES_SIGNING_PASSWORD` (`Settings > Secrets and variables > Actions`) : chaque version publiée est alors signée toute seule. Moins sûr : quiconque prend le contrôle du compte GitHub peut signer.
+6. Construire et installer **à la main une dernière fois** la version suivante (elle contient la clé publique). Les suivantes sont proposées au démarrage.
+
+Sans Racines installé : `python desktop/windows/creer_cle_mise_a_jour.py` (Python avec `cryptography`), ou la commande d'origine `python desktop/windows/signer_mise_a_jour.py generer --sortie D:\cles-racines`.
+
+Vérification de bout en bout (en CI, Linux et Windows) : `desktop/e2e/mise_a_jour.py` démarre le vrai lanceur face à un faux GitHub local qui publie une version 9.9.9 signée par une clé d'essai, et vérifie dix cas : dépôt public, dépôt privé avec et sans jeton, signature d'une autre clé, installateur modifié après vérification, réponse « Non », même version, version plus ancienne, pas de clé publique, pas d'Internet.
 
 ### Publier une mise à jour (Brice)
 1. Changer la version dans `gramps-web-api/gramps_webapi/racines/version.py` (ex. `0.1.1`), commiter.

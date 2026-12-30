@@ -969,6 +969,9 @@ SIGNATURE_NAME = "SHA256SUMS.minisig"
 # clé publique de signature des mises à jour, livrée à côté du lanceur ; sans
 # elle, aucune mise à jour automatique n'est proposée
 PUBLIC_KEY_FILE = LAUNCHER_DIR / "cle-mise-a-jour.pub"
+# adresse de l'API GitHub (le test de bout en bout la remplace par un faux
+# GitHub local : desktop/e2e/mise_a_jour.py)
+GITHUB_API = "https://api.github.com"
 
 
 class UpdateRejected(IOError):
@@ -1020,7 +1023,7 @@ def check_for_update(
     repo: str, current: str, token: str | None = None, timeout: float = 3.0
 ) -> UpdateInfo | None:
     """Dernière release GitHub si elle est plus récente et a un installateur."""
-    url = f"https://api.github.com/repos/{repo}/releases/latest"
+    url = f"{GITHUB_API}/repos/{repo}/releases/latest"
     req = _github_request(url, token, "application/vnd.github+json")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
