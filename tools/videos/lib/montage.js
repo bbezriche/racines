@@ -143,16 +143,20 @@ async function sceneApp(s, t, echelle = 1) {
     const [a, b] = versFenetre(cam, x, y)
     const m = (1 - e.cadreA) * 26
     ctx.globalAlpha = e.cadreA
-    ctx.lineWidth = 7; ctx.strokeStyle = C.rouille
+    // liseré blanc : le cadre reste visible sur la barre rouille de l'application
+    rr(a - m, b - m, cw * cam.z * K + 2 * m, ch * cam.z * K + 2 * m, 16)
     ctx.shadowColor = '#c4551f66'; ctx.shadowBlur = 18
-    rr(a - m, b - m, cw * cam.z * K + 2 * m, ch * cam.z * K + 2 * m, 16); ctx.stroke()
+    ctx.lineWidth = 15; ctx.strokeStyle = C.blanc; ctx.stroke()
+    ctx.shadowColor = 'transparent'
+    ctx.lineWidth = 7; ctx.strokeStyle = C.rouille; ctx.stroke()
     ctx.globalAlpha = 1; ctx.shadowColor = 'transparent'
   }
   const [px, py] = versFenetre(cam, ...e.curseur)
   if (e.onde > 0 && e.onde < 1) {
     ctx.globalAlpha = 1 - e.onde
-    ctx.lineWidth = 8; ctx.strokeStyle = C.rouille
-    ctx.beginPath(); ctx.arc(px, py, 14 + 62 * sortie(e.onde), 0, 7); ctx.stroke()
+    ctx.beginPath(); ctx.arc(px, py, 14 + 62 * sortie(e.onde), 0, 7)
+    ctx.lineWidth = 14; ctx.strokeStyle = C.blanc; ctx.stroke()
+    ctx.lineWidth = 8; ctx.strokeStyle = C.rouille; ctx.stroke()
     ctx.globalAlpha = 1
   }
   curseur(px, py, e.appui)
