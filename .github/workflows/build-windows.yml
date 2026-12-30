@@ -97,7 +97,20 @@ jobs:
           name: captures-impression
           path: docs/captures/impression
           if-no-files-found: ignore
-      - name: 100 % français, thèmes clair et sombre (55 écrans)
+      - name: Menu « Fichier » (ouvrir, fermer, exporter, réunir deux arbres)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          node desktop/e2e/fichier.mjs --python python
+      - name: Captures du menu « Fichier »
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-fichier
+          path: docs/captures/fichier
+          if-no-files-found: ignore
+      - name: 100 % français, thèmes clair et sombre (58 écrans)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
