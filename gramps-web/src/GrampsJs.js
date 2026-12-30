@@ -87,7 +87,7 @@ import {
 } from './plugins/loader.js'
 import {CONSENT_STORAGE_KEY, getConsent} from './plugins/install.js'
 // RACINES: wording, guided tour and contextual help of Racines
-import {withRacinesStrings} from './RacinesStrings.js'
+import {withRacinesStrings, racinesErrorText} from './RacinesStrings.js'
 import './RacinesTour.js'
 
 // RACINES: noms « DUPONT Jean » dans toute l'application
@@ -724,9 +724,16 @@ export class GrampsJs extends LitElement {
       this._loadDbInfo()
     }
 
-    // RACINES: français par défaut, quelle que soit la langue du navigateur
+    // RACINES: français toujours, quelle que soit la langue du navigateur
+    // ou celle qu'une ancienne version a pu retenir (« en »)
     const browserLang = RACINES_DEFAULT_LANG || getBrowserLanguage()
-    if (browserLang && !this.appState.settings.lang) {
+    if (
+      RACINES_DEFAULT_LANG &&
+      this.appState.settings.lang !== RACINES_DEFAULT_LANG
+    ) {
+      this.appState.updateSettings({lang: RACINES_DEFAULT_LANG})
+      this._loadFrontendStrings(RACINES_DEFAULT_LANG)
+    } else if (browserLang && !this.appState.settings.lang) {
       this.appState.updateSettings({lang: browserLang})
       this._loadFrontendStrings(browserLang)
     } else if (this.appState.settings.lang) {
@@ -920,7 +927,10 @@ export class GrampsJs extends LitElement {
     this._homePersonMissing = false
     this.appState
       .apiGet(
-        `/api/people/?gramps_id=${grampsId}&profile=self&extend=media_list`
+        // RACINES: dates et calendriers dans la langue de l'interface
+        `/api/people/?gramps_id=${grampsId}&profile=self&extend=media_list&locale=${
+          this.appState.i18n?.lang || 'fr'
+        }`
       )
       .then(data => {
         if (grampsId !== this._homePersonFetchingId) {
@@ -1138,9 +1148,16 @@ export class GrampsJs extends LitElement {
 
   _handleError(e) {
     const {silent = false, source = 'api', detail = {}} = e.detail
-    // RACINES: les messages d'erreur connus du serveur, en français
-    const message = this._(e.detail.message)
-    this.appState.addNotification({type: 'error', message, source, detail})
+    // RACINES: les messages d'erreur connus du serveur, en français ; un
+    // message anglais inconnu devient un message simple (l'original reste
+    // dans le détail de la notification, pour l'aidant)
+    const message = racinesErrorText(e.detail.message, this._(e.detail.message))
+    this.appState.addNotification({
+      type: 'error',
+      message,
+      source,
+      detail: {original: e.detail.message, ...detail},
+    })
     if (!silent) {
       this._showMessage(`${this._('Error')}\u00a0: ${message}`, {
         action: {
@@ -1290,7 +1307,9 @@ export class GrampsJs extends LitElement {
 
   _showError(msg) {
     // RACINES: message traduit s'il est connu
-    this._showMessage(`${this._('Error')}\u00a0: ${this._(msg)}`)
+    this._showMessage(
+      `${this._('Error')}\u00a0: ${racinesErrorText(msg, this._(msg))}`
+    )
   }
 
   _showMessage(message, options = {}) {

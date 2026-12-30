@@ -165,3 +165,47 @@ describe('mention des fonds de carte en français', async () => {
     expect(box.querySelectorAll('a')).toHaveLength(2)
   })
 })
+
+describe('textes de Gramps en français même si le serveur répond en anglais', async () => {
+  const {withRacinesStrings, racinesErrorText} = await import(
+    '../../src/RacinesStrings.js'
+  )
+  it('reprend la traduction figée quand le serveur renvoie l’anglais', () => {
+    const fromServer = {Relationships: 'Relationships', Siblings: 'Siblings'}
+    const strings = withRacinesStrings(fromServer, 'fr')
+    expect(strings.Relationships).toBe('Relations')
+    expect(strings.Siblings).toBe('Frères et sœurs')
+    expect(strings.Partner).toBe('Conjoint')
+  })
+  it('garde la traduction du serveur quand il en a une', () => {
+    const strings = withRacinesStrings({Siblings: 'Fratrie'}, 'fr')
+    expect(strings.Siblings).toBe('Fratrie')
+  })
+  it('ne touche pas aux autres langues', () => {
+    expect(withRacinesStrings({Siblings: 'Siblings'}, 'en').Siblings).toBe(
+      'Siblings'
+    )
+  })
+  it('remplace un message d’erreur anglais inconnu par une phrase simple', () => {
+    expect(
+      racinesErrorText('Something is not allowed', 'Something is not allowed')
+    ).toBe('Une erreur est survenue. Si elle revient, appelez Brice.')
+    expect(racinesErrorText('Not Found', 'Introuvable')).toBe('Introuvable')
+    expect(
+      racinesErrorText('Rapport introuvable.', 'Rapport introuvable.')
+    ).toBe('Rapport introuvable.')
+  })
+})
+
+describe('langue des fiches demandées à l’API', async () => {
+  const {racinesWithLocale} = await import('../../src/api.js')
+  it('ajoute la langue aux fiches qui n’en ont pas', () => {
+    expect(racinesWithLocale('/api/people/?gramps_id=I1&profile=self')).toBe(
+      '/api/people/?gramps_id=I1&profile=self&locale=fr'
+    )
+    expect(racinesWithLocale('/api/people/?profile=self&locale=fr')).toBe(
+      '/api/people/?profile=self&locale=fr'
+    )
+    expect(racinesWithLocale('/api/metadata/')).toBe('/api/metadata/')
+  })
+})

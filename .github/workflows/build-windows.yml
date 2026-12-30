@@ -102,7 +102,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
         run: |
-          node desktop/e2e/francais.mjs --python python --captures "$RUNNER_TEMP/captures-francais" --rapport "$RUNNER_TEMP/captures-francais/anglais.json"
+          node desktop/e2e/francais.mjs --python python --serveur-anglais --captures "$RUNNER_TEMP/captures-francais" --rapport "$RUNNER_TEMP/captures-francais/anglais.json"
       - name: Captures du parcours en français
         if: always()
         uses: actions/upload-artifact@v4
@@ -194,6 +194,27 @@ jobs:
         with:
           name: journaux-test-de-fumee
           path: ${{ runner.temp }}/racines-fumee/journaux
+          if-no-files-found: ignore
+
+      - name: 100 % français sur Windows (Python embarqué, vrai catalogue de Gramps)
+        shell: pwsh
+        timeout-minutes: 40
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP\pw" playwright@1.63.0
+          & "$env:RUNNER_TEMP\pw\node_modules\.bin\playwright.cmd" install chromium
+          $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"
+          node desktop/e2e/francais.mjs `
+            --python "${{ github.workspace }}\build\Racines\runtime\bin\python.exe" `
+            --captures "$env:RUNNER_TEMP\captures-francais-windows" `
+            --rapport "$env:RUNNER_TEMP\captures-francais-windows\anglais.json"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Captures du parcours en français (Windows)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-francais-windows
+          path: ${{ runner.temp }}/captures-francais-windows
           if-no-files-found: ignore
 
       - name: Installer Inno Setup

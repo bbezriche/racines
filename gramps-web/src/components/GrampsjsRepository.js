@@ -67,6 +67,7 @@ export class GrampsjsRepository extends GrampsjsObject {
   }
 
   _handleRepositoryType() {
+    // RACINES: titre de la fenêtre traduit
     this.dialogContent = html`
       <div>
         <grampsjs-form-edit-repository-type
@@ -74,7 +75,7 @@ export class GrampsjsRepository extends GrampsjsObject {
           @object:cancel=${this._handleCancelDialog}
           .appState="${this.appState}"
           .data=${{type: this.data?.type}}
-          .dialogTitle=${'Edit Repository Type'}
+          .dialogTitle=${this._('Edit Repository Type')}
         >
         </grampsjs-form-edit-repository-type>
       </div>

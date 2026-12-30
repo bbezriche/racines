@@ -134,6 +134,21 @@ def main() -> int:
         auth = {"token": token}
         status, state = call("GET", base + "/api/racines/status", **auth)
         check(status == 200 and state["local_mode"] is True, f"status : {state}")
+        # textes de Gramps en français : sans le catalogue de Gramps, le
+        # serveur répond en anglais et toute l'interface bascule en anglais
+        status, meta = call("GET", base + "/api/metadata/", **auth)
+        print(f"  ..  langue du serveur : {meta.get('locale') if status == 200 else status}")
+        wanted = {
+            "Relationships": "Relations",
+            "Siblings": "Frères et sœurs",
+            "Partner": "Conjoint",
+            "Birth": "Naissance",
+        }
+        status, translated = call(
+            "POST", base + "/api/translations/fr", body={"strings": list(wanted)}, **auth
+        )
+        got = {t["original"]: t["translation"] for t in translated} if status == 200 else {}
+        check(got == wanted, f"textes de Gramps traduits en français : {got or translated}")
         # la sauvegarde de démarrage tourne en tâche de fond : on attend sa fin
         deadline = time.monotonic() + 300
         while True:

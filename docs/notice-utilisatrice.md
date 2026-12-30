@@ -56,3 +56,4 @@ Cliquez sur **Sauvegarde** à gauche. Dans la liste, chaque sauvegarde porte sa 
 - La fenêtre ne s'ouvre pas : attendez une minute, puis double-cliquez de nouveau sur l'icône.
 - Un message vous inquiète ou vous ne savez pas quoi faire : **ne touchez à rien et appelez Brice**. Votre arbre est sauvegardé ; rien n'est perdu.
 - Si Brice vous demande de l'aide à distance : menu Démarrer, tapez « Assistance rapide », ouvrez-la et saisissez le code qu'il vous dicte.
+- Brice vous demande quelle version vous avez : cliquez sur **Aide**, en haut à droite. Le numéro est écrit en bas de la fenêtre (par exemple « Racines 0.2.0 »).

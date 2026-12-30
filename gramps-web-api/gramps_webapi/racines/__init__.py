@@ -31,6 +31,10 @@ __all__ = ["racines_bp", "init_racines", "__version__"]
 
 def init_racines(app: Flask, api: Any) -> None:
     """Applique la configuration Racines et enregistre le blueprint."""
+    from .rules import register_rules
+
+    # règles de filtre des modules complémentaires absents (Graphique relationnel)
+    register_rules()
     local.init_app(app)
     formats.init_app(app)
     gedcom_routes.init_app(app)
