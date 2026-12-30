@@ -109,7 +109,10 @@ function englishWords(text) {
   // un identifiant (« be865b74-4a7c-… ») aussi
   if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text.trim()))
     return []
+  // le nom d'un disque (« D:\\ Temporary Storage », « E:\\ SanDisk ») est
+  // choisi par Windows ou le fabricant : une donnée, pas un texte de Racines
   const words = text
+    .replace(/\b[A-Za-z]:\\.*$/, '')
     .toLowerCase()
     .replace(/[’']/g, ' ')
     .split(/[^a-zàâäçéèêëîïôöùûüÿœæ]+/)
