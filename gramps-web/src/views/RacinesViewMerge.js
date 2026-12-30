@@ -767,7 +767,7 @@ export class RacinesViewMerge extends GrampsjsView {
           </p>
           <p class="r-muted">
             ${this._(
-              'Vos deux arbres de départ sont toujours là, dans « Vos arbres ».'
+              'Continuez votre travail dans ce nouvel arbre. Les deux premiers restent dans « Vos arbres », tels quels.'
             )}
           </p>
         </div>
