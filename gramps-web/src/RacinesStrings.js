@@ -7,6 +7,9 @@ beginner sees, these words are replaced with everyday French. The overlay
 wins over both the frontend and the backend translations.
 */
 
+// Traductions françaises de Gramps, figées (tools/traductions/catalogue_gramps_fr.py)
+import RACINES_GRAMPS_FR from './RacinesGrampsFr.js'
+
 export const RACINES_FR = {
   Home: 'Accueil',
   // the column of the lists: « Identifiant Gramps » means nothing to her
@@ -214,6 +217,82 @@ export const RACINES_FR = {
   'ID:': 'identifiant :',
   false: 'non',
   true: 'oui',
+  // textes demandés sans traduction (relevés par desktop/e2e/francais.mjs)
+  _Open: 'Ouvrir',
+  'No notifications': 'Aucune notification',
+  'User settings': 'Paramètres utilisateur',
+  'System Information': 'Informations système',
+  'Log out': 'Se déconnecter',
+  Family: 'Famille',
+  Event: 'Évènement',
+  Place: 'Lieu',
+  Repository: 'Dépôt',
+  'Father Age': 'Âge du père',
+  'Mother Age': 'Âge de la mère',
+  'Edit Repository Type': 'Modifier le type de dépôt',
+  // messages d'erreur du serveur
+  'Not Found': 'Introuvable',
+  'Bad Request': 'Demande incorrecte',
+  Forbidden: 'Accès refusé',
+  Unauthorized: 'Accès refusé',
+  'Unprocessable Entity': 'Données incorrectes',
+  'Internal Server Error': 'Erreur interne de Racines',
+  'Service Unavailable': 'Racines est momentanément indisponible',
+  'Request Entity Too Large': 'Le fichier est trop gros',
+  'Too Many Requests': 'Trop de demandes à la fois, réessayez dans un instant',
+  'Unexpected error.': 'Erreur inattendue.',
+  'Error while adding object': 'L’ajout n’a pas pu être enregistré',
+  'Error while updating object': 'La modification n’a pas pu être enregistrée',
+  'Object does not exist': 'Cette fiche n’existe plus',
+  'Empty object': 'La fiche est vide',
+  'Empty payload': 'Aucune donnée reçue',
+  'Error decoding JSON': 'Données illisibles',
+  'Wrong object type': 'Type de fiche incorrect',
+  'ETag mismatch. Resource has been modified.':
+    'La fiche a été modifiée entre-temps : rechargez la page',
+  'Resource does not match provided ETag':
+    'La fiche a été modifiée entre-temps : rechargez la page',
+  'Person not found': 'Personne introuvable',
+  'Person with this Gramps ID not found': 'Personne introuvable',
+  'Person with this handle not found': 'Personne introuvable',
+  'Media object not found': 'Photo ou document introuvable',
+  'File not found': 'Fichier introuvable',
+  'File access not allowed': 'Accès au fichier refusé',
+  'File is not a valid image file': 'Ce fichier n’est pas une image',
+  'File is not a valid PDF file': 'Ce fichier n’est pas un PDF',
+  'Image file is corrupt or truncated': 'L’image est abîmée ou incomplète',
+  'Image has too many pixels': 'L’image est trop grande',
+  'File too large for thumbnailing': 'Fichier trop gros pour un aperçu',
+  'Invalid filename': 'Nom de fichier incorrect',
+  'Imported file is empty': 'Le fichier importé est vide',
+  'Uploaded file is empty': 'Le fichier envoyé est vide',
+  'Uploaded archive is too large': 'L’archive envoyée est trop grosse',
+  'The uploaded file is not a valid ZIP file.':
+    'Le fichier envoyé n’est pas une archive ZIP',
+  'Exporter not found': 'Format d’export introuvable',
+  'Export function failed': 'L’export a échoué',
+  'Not enough free space on disk': 'Pas assez de place sur le disque',
+  'No backup directory is configured':
+    'Aucun dossier de sauvegarde n’est réglé',
+  'Nothing selected to restore': 'Rien n’a été choisi pour la restauration',
+  'Filter nesting depth exceeded': 'Filtre trop compliqué',
+  'Report cannot be run on this tree':
+    'Ce document ne peut pas être créé pour cet arbre',
+  'Locale not found': 'Langue introuvable',
+  'Bookmark does not exist': 'Ce favori n’existe plus',
+  'Tree does not exist': 'L’arbre n’existe pas',
+  'Invalid access token': 'Connexion expirée : relancez Racines',
+  'Access token not found': 'Connexion expirée : relancez Racines',
+  'Token has been revoked': 'Connexion expirée : relancez Racines',
+  'Network error': 'Problème de connexion',
+  'Failed to fetch': 'Racines ne répond pas : relancez-le',
+  'Poppler is not installed': 'Aperçu des PDF indisponible',
+  'Tesseract is not installed': 'Lecture de texte indisponible',
+  'pytesseract is not installed': 'Lecture de texte indisponible',
+  'OpenCV is not installed': 'Reconnaissance des visages indisponible',
+  'The ffmpeg binary is not installed': 'Lecture des vidéos indisponible',
+  'ffmpeg-python is not installed': 'Lecture des vidéos indisponible',
+  'pdf2image is not installed': 'Aperçu des PDF indisponible',
 }
 
 // The strings with the Racines wording on top, for French
@@ -221,7 +300,13 @@ export function withRacinesStrings(strings, lang) {
   if (!lang || !lang.startsWith('fr')) {
     return strings
   }
-  return {...strings, ...RACINES_FR}
+  // Textes de Gramps que le serveur n'a pas traduits (catalogue français de
+  // Gramps introuvable sur le PC) : la traduction figée de Gramps
+  const gramps = {}
+  for (const [key, french] of Object.entries(RACINES_GRAMPS_FR)) {
+    if (!(key in strings) || strings[key] === key) gramps[key] = french
+  }
+  return {...strings, ...gramps, ...RACINES_FR}
 }
 
 // Valeur écrite telle quelle par une balise d'ELIE, affichée en français
@@ -252,4 +337,18 @@ export function racinesYesNo(value) {
     return `${day}${GEDCOM_MONTHS[date[2]]} ${date[3]}`
   }
   return value
+}
+
+// Message d'erreur affiché : sa traduction, ou, pour un message anglais du
+// serveur qui n'en a pas, une phrase simple (l'original reste dans le
+// détail de la notification)
+const ENGLISH_ERROR =
+  /\b(the|not|is|are|no|invalid|error|while|found|file|object|does|cannot|allowed|failed|missing|empty|unexpected|too|must|has|have|user|tree|token|unable|could|wrong)\b/i
+export function racinesErrorText(original, translated) {
+  if (typeof original !== 'string') return translated
+  if (translated !== original) return translated
+  if (/[àâçéèêëîïôûùœ’«]/i.test(original) || !ENGLISH_ERROR.test(original)) {
+    return translated
+  }
+  return 'Une erreur est survenue. Si elle revient, appelez Brice.'
 }

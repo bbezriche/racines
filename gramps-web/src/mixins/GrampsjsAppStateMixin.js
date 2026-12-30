@@ -46,6 +46,10 @@ export const GrampsjsAppStateMixin = superClass =>
       let t = s
       if (s in strings) {
         t = strings[s]
+      } else {
+        // RACINES: relevé des textes sans traduction (parcours « 100 %
+        // français », desktop/e2e/francais.mjs) ; inactif sinon
+        if (Object.keys(strings).length > 100) window.__racinesMissing?.add(s)
       }
       t = t.replace('_', '')
       for (let i = 0; i <= args.length; i += 1) {
