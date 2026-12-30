@@ -164,7 +164,14 @@ async function pageText(page) {
 async function waitForText(page, text, timeout = 30000) {
   const deadline = Date.now() + timeout
   for (;;) {
-    const body = await pageText(page)
+    // la page peut se recharger (connexion locale au démarrage) : on relit
+    // le texte au tour suivant au lieu de faire échouer l'étape
+    const body = await pageText(page).catch(error => {
+      if (/Execution context was destroyed|navigat/i.test(error.message)) {
+        return ''
+      }
+      throw error
+    })
     if (typeof text === 'string' ? body.includes(text) : text.test(body)) {
       return body
     }
