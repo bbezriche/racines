@@ -1,4 +1,6 @@
 import {css, html, LitElement} from 'lit'
+// RACINES: version de Racines en tête
+import {racinesVersion} from '../RacinesHelp.js'
 
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 import {sharedStyles} from '../SharedStyles.js'
@@ -67,6 +69,7 @@ export class GrampsjsSysinfo extends GrampsjsAppStateMixin(LitElement) {
         >
         <span id="copy">
           <!-- RACINES: informations système en français -->
+          ${racinesVersion() ? `Racines ${racinesVersion()}` : ''}<br />
           Gramps ${data?.gramps?.version || '?'}<br />
           Gramps Web API ${data?.gramps_webapi?.version || '?'}<br />
           Gramps Web (interface) ${APP_VERSION}<br />

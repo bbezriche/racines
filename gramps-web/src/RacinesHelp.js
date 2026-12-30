@@ -71,6 +71,12 @@ const FALLBACK = [
   'Cet écran fait partie des outils avancés. Pour revenir à l’essentiel, cliquez sur « Accueil » dans le menu de gauche.',
 ]
 
+// Version de Racines, injectée dans la page par le lanceur ; à donner à
+// Brice en cas de souci
+export function racinesVersion() {
+  return window.__RACINES__?.version ?? ''
+}
+
 export function helpFor(page) {
   return HELP_TEXTS[page] ?? FALLBACK
 }
@@ -98,6 +104,12 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
           font-size: 17px;
           line-height: 1.55;
           margin: 0;
+        }
+
+        .version {
+          margin: 16px 0 0;
+          font-size: 14px;
+          color: var(--md-sys-color-on-surface-variant);
         }
       `,
     ]
@@ -140,6 +152,9 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
         <div slot="headline">${this._(title)}</div>
         <div slot="content">
           <p class="help-text">${this._(text)}</p>
+          ${racinesVersion()
+            ? html`<p class="version">Racines ${racinesVersion()}</p>`
+            : ''}
         </div>
         <div slot="actions">
           <md-outlined-button @click="${this._tour}">
