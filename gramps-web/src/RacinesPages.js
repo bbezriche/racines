@@ -9,6 +9,7 @@ import './views/RacinesViewImport.js'
 import './views/RacinesViewDuplicates.js'
 import './views/RacinesViewBackups.js'
 import './views/RacinesViewMoreTools.js'
+import './views/RacinesViewFullTree.js'
 
 export function renderRacinesPages(pages) {
   const {appState} = pages
@@ -41,5 +42,11 @@ export function renderRacinesPages(pages) {
       ?active=${page === 'plus-outils'}
       .appState="${appState}"
     ></racines-view-more-tools>
+    <racines-view-full-tree
+      class="page"
+      ?active=${page === 'arbre-complet'}
+      .appState="${appState}"
+      homePersonGrampsId="${pages.settings?.homePerson ?? ''}"
+    ></racines-view-full-tree>
   `
 }

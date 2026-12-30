@@ -6,6 +6,7 @@ screens can show a calm empty state instead of an error.
 */
 
 export const RACINES_PAGES = {
+  'arbre-complet': 'Tout l’arbre',
   importer: 'Importer mon ancien arbre',
   doublons: 'Doublons possibles',
   sauvegardes: 'Sauvegardes',

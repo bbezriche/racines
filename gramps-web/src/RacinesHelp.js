@@ -22,7 +22,11 @@ export const HELP_TEXTS = {
   ],
   tree: [
     'Arbre',
-    'Cliquez sur une personne pour centrer l’arbre sur elle, et faites glisser pour vous déplacer. Le bouton « Personnaliser » change les couleurs, les photos et le nombre de générations.',
+    'Cliquez sur une personne pour centrer l’arbre sur elle, et faites glisser pour vous déplacer. « Afficher tout » montre toutes les personnes sur une seule page ; « Personnaliser » change les couleurs, les photos et le nombre de générations.',
+  ],
+  'arbre-complet': [
+    'Tout l’arbre',
+    'Toutes les personnes de votre arbre sont sur cette page. Pour agrandir, tournez la molette de la souris ou cliquez sur « + » ; pour vous déplacer, faites glisser la page. Cliquez sur une personne pour voir ses ancêtres et ses descendants en couleur. « Tout voir » remet l’arbre entier à l’écran.',
   ],
   people: [
     'Personnes',

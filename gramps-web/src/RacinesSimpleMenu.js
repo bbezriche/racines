@@ -75,7 +75,7 @@ export const SIMPLE_MENU = [
   {
     id: 'tree',
     href: '/tree',
-    pages: ['tree'],
+    pages: ['tree', 'arbre-complet'],
     label: 'Arbre',
     icons: [mdiFamilyTree],
     tour: 'nav-tree',
