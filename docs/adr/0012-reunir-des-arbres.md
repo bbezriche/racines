@@ -19,9 +19,11 @@ Brice demande de réunir plusieurs arbres : l'utilisatrice en a un pour chacun d
 5. **Tout ou rien.** L'écriture tient dans une seule transaction. Au moindre problème, le nouvel arbre est effacé.
 6. **Refus des impossibilités.** Une personne ne peut pas être réunie à deux autres, ni devenir son propre ancêtre.
 7. **Deux arbres à la fois.** Pour trois, on réunit le résultat avec le troisième.
+8. **Les habitudes de saisie ne sont pas des différences.** « MOREL OK », « GALYS OU GALIS », une commune à une lettre près ou sans son département, une date républicaine et sa date grégorienne : même personne, même lieu, même jour. Une autre écriture du lieu est signalée une seule fois.
+9. **« ? ? » n'est personne.** Une fiche sans nom et sans rien d'autre cède la place au parent que l'autre arbre nomme, famille par famille. La même fiche « ? ? » sert souvent à plusieurs couples : la réunir à une seule femme ferait d'elle la mère de tous.
 
 ## Vérification
-royal92.ged ouvert deux fois (3 010 personnes chacun) : 2 915 personnes retrouvées, 2 747 sûres, aucune fausse réunion. Recherche : 17 s environ ; réunion : 6 s environ. Le parcours à l'écran est dans `desktop/e2e/fichier.mjs`, avec deux arbres inventés (`desktop/e2e/arbres/`) où deux femmes portent le même nom.
+royal92.ged ouvert deux fois (3 010 personnes chacun) : 2 915 personnes retrouvées, 2 747 sûres, aucune fausse réunion. Recherche : 10 à 17 s ; réunion : 6 s environ. Le parcours à l'écran est dans `desktop/e2e/fichier.mjs`, avec deux arbres inventés (`desktop/e2e/arbres/`) où deux femmes portent le même nom.
 
 ## Conséquences
 - Une modification faite ensuite dans un des arbres de départ n'arrive pas dans l'arbre réuni. Le bilan et la notice disent de continuer dans le nouvel arbre.
