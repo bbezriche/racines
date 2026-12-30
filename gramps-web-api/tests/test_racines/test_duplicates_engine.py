@@ -144,6 +144,16 @@ def tree():
     builder.db.close()
 
 
+def test_date_reasons_read_well():
+    from gramps_webapi.racines.duplicates.engine import date_reason
+
+    assert date_reason("même année", "décès") == "même année de décès"
+    assert (
+        date_reason("dates proches (1 an d'écart)", "naissance")
+        == "dates de naissance proches (1 an d'écart)"
+    )
+
+
 def test_same_person_found_with_reasons(tree):
     a = tree.person("Jean", "Dupont", birth=(1750, 3, 2), birth_place="Lyon")
     b = tree.person("Jean", "Dupond", birth=(1750, 3, 2), birth_place="Lyon")

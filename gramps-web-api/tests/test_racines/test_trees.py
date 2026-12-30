@@ -6,6 +6,7 @@ import os
 import tarfile
 
 import pytest
+from werkzeug.http import parse_options_header
 
 from gramps_webapi.racines.trees import store
 
@@ -553,3 +554,37 @@ def test_damaged_backup_makes_no_tree(racines):
     )
     assert rv.status_code == 422, rv.json
     assert list(racines.trees()) == ["Durand"]
+
+
+# --- fichiers téléchargés ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "tree_name, file_name",
+    [
+        ("Côté mère", "Côté mère"),
+        ("Durand / Martin : 1900 ?", "Durand Martin 1900"),
+        ("???", "mon-arbre"),
+    ],
+)
+def test_exported_files_have_the_name_of_the_tree(racines, tree_name, file_name):
+    racines.open_file(DURAND, "Durand.ged", name=tree_name)
+    with racines.app.app_context():
+        name = store.tree_name(racines.current)
+        assert store.download_name(racines.current, ".ged") == f"{file_name}.ged"
+        assert (
+            store.download_name(racines.current, ".zip", "photos")
+            == f"{file_name} - photos.zip"
+        )
+        assert store.download_name(None, ".ged") is None
+        racines.app.config["RACINES_LOCAL_MODE"] = False
+        assert store.download_name(racines.current, ".ged") is None
+        racines.app.config["RACINES_LOCAL_MODE"] = True
+    assert name == tree_name
+    rv = racines.call("POST", "/api/exporters/ged/file")
+    assert rv.status_code == 201, rv.json
+    rv = racines.call("GET", rv.json["url"])
+    assert rv.status_code == 200
+    # tel que le navigateur le lit (RFC 6266)
+    _, options = parse_options_header(rv.headers["Content-Disposition"])
+    assert options["filename"] == f"{file_name}.ged"

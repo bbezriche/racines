@@ -363,6 +363,13 @@ class PlaceNames:
         return self._cache[handle]
 
 
+def date_reason(kind: str, label: str) -> str:
+    """« même année de naissance », « dates de naissance proches (1 an d'écart) »."""
+    if kind.startswith("dates "):
+        return kind.replace("dates ", f"dates de {label} ", 1)
+    return f"{kind} de {label}"
+
+
 def place_value(places: PlaceNames, h1: str, h2: str) -> tuple[float, str]:
     """Compare two places: 1 same, 0.5 close, -0.5 different."""
     if h1 == h2:
@@ -449,7 +456,7 @@ class Comparator:
                 value, kind = date_value(d1, d2)
                 evidence += WEIGHT_DATE * value
                 weight += WEIGHT_DATE
-                reasons.append(f"{kind} de {label}")
+                reasons.append(date_reason(kind, label))
             pl1, pl2 = getattr(p1, f"{event}_place"), getattr(p2, f"{event}_place")
             if pl1 and pl2:
                 value, kind = place_value(self.places, pl1, pl2)

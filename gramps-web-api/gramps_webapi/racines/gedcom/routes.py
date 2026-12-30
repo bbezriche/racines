@@ -184,8 +184,9 @@ def already_imported_message(previous: dict) -> str:
 
 def tree_not_empty_message(name: str, people: int) -> str:
     """Question posée avant d'ajouter un fichier à un arbre qui a du monde."""
+    count = "1 personne" if people == 1 else f"{people} personnes"
     return (
-        f"Votre arbre « {name} » contient déjà {people} personne(s). Voulez-vous "
+        f"Votre arbre « {name} » contient déjà {count}. Voulez-vous "
         "ouvrir ce fichier comme un nouvel arbre, séparé, ou ajouter ses "
         f"personnes à « {name} » ? Si vous hésitez, choisissez le nouvel arbre : "
         "vous pourrez toujours réunir les deux ensuite."

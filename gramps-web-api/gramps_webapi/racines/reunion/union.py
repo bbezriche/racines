@@ -748,7 +748,8 @@ class Union:
         """La personne d'où l'on voit les deux arbres à la fois.
 
         Parmi les personnes communes, celle qui a le plus d'ancêtres ; à
-        égalité, la plus jeune génération.
+        égalité (un frère et une sœur), la personne de départ du premier
+        arbre, sinon la première inscrite.
         """
         parents = self._parents()
 
@@ -764,7 +765,13 @@ class Union:
 
         if not self.pairs:
             return self.db.get_default_handle()
-        return max((first for first, _s in self.pairs), key=lambda h: (ancestors(h), h))
+        start = self.db.get_default_handle()
+
+        def rank(handle: str) -> tuple[int, bool, str]:
+            person = self.db.get_person_from_handle(handle)
+            return -ancestors(handle), handle != start, person.gramps_id
+
+        return min((first for first, _s in self.pairs), key=rank)
 
     def _parents(self) -> dict[str, list[str]]:
         found: dict[str, list[str]] = {}

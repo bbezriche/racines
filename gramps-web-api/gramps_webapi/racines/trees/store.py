@@ -168,6 +168,18 @@ def tree_name(tree: str) -> str:
     return WebDbManager(dirname=tree, create_if_missing=False).name
 
 
+def download_name(tree: str | None, extension: str, what: str = "") -> str | None:
+    """Nom du fichier téléchargé : « Durand.ged », « Durand - photos.zip ».
+
+    ``None`` hors du mode local : Gramps Web garde alors ses propres noms.
+    """
+    if not tree or not current_app.config.get("RACINES_LOCAL_MODE"):
+        return None
+    name = " ".join(re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", tree_name(tree)).split())
+    name = name.rstrip(". ") or "mon-arbre"
+    return f"{name} - {what}{extension}" if what else f"{name}{extension}"
+
+
 def _connect(tree: str) -> sqlite3.Connection:
     uri = (tree_path(tree) / DB_FILE).resolve().as_uri() + "?mode=ro"
     return sqlite3.connect(uri, uri=True, timeout=10)
