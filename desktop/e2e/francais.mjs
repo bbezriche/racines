@@ -355,6 +355,7 @@ async function main() {
     const routes = [
       ['accueil', '/'],
       ['arbre', '/tree'],
+      ['arbre-complet', '/arbre-complet'],
       ['personnes', '/people'],
       ['familles', '/families'],
       ['evenements', '/events'],

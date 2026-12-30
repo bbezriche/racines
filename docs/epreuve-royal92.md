@@ -36,6 +36,7 @@ chaque envoi.
 | Export « vivants masqués » | 499 vivants deviennent « [Vivant] », sans dates, lieux ni titres ; leurs familles ne gardent que les liens ; ancêtres décédés intacts ; ≈ 15 s |
 | Export « vivants retirés » | 499 personnes retirées |
 | Interface | accueil, import, arbre, liste, recherche, fiche, doublons, export : 10/10 étapes, chaque écran en moins de 4 s |
+| « Afficher tout » (30/12/2026) | les 3 010 personnes et tous leurs liens sur une page, ouverte en moins d'1 s ; une image redessinée en moins de 2 ms ; 4 étapes ajoutées au parcours (14/14) |
 
 ## Défauts trouvés et corrigés
 

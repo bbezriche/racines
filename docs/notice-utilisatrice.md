@@ -15,6 +15,14 @@ En haut à droite, à côté de **Aide**, un petit bouton montre un soleil et un
 
 Les noms s'écrivent « LEFÈVRE Pierre » : le nom de famille en capitales, puis le prénom.
 
+## Voir tout l'arbre sur une page
+1. Cliquez sur **Arbre** à gauche, puis sur le bouton vert **Afficher tout**. Toutes les personnes apparaissent, même celles qui n'ont aucun lien avec les autres (elles sont en bas).
+2. Pour agrandir, tournez la molette de la souris au-dessus de l'endroit qui vous intéresse, ou cliquez sur **+** en bas à droite. Pour réduire, cliquez sur **−**.
+3. Pour vous déplacer, gardez le bouton de la souris appuyé et faites glisser la page.
+4. Cliquez sur une personne : ses ancêtres et ses descendants restent en couleur, les autres pâlissent. À droite s'affichent ses parents, son conjoint et ses enfants ; cliquez sur un nom pour aller à cette personne.
+
+Vous êtes perdue ? Cliquez sur **Tout voir** : l'arbre entier revient à l'écran.
+
 ## Ajouter une personne
 1. À gauche, cliquez sur **Ajouter une personne**.
 2. Remplissez **Prénom** et **Nom**. Le reste est facultatif.
