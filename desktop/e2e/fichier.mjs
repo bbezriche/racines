@@ -356,6 +356,13 @@ async function main() {
       )
     })
 
+    await step(page, 'reunir-differences', async () => {
+      const table = page.locator('racines-view-merge table')
+      const body = await table.innerText()
+      check(body.includes('Michel'), 'la date de Michel diffère')
+      await table.scrollIntoViewIfNeeded()
+    })
+
     await step(page, 'arbre-reuni', async () => {
       await page.getByRole('link', {name: 'Voir mon arbre'}).or(button(page, 'Voir mon arbre')).first().click()
       const body = await waitForText(page, /Joseph/)

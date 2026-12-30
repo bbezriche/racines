@@ -810,7 +810,7 @@ export class RacinesViewMerge extends GrampsjsView {
           <thead>
             <tr>
               <th>${this._('Personne')}</th>
-              <th></th>
+              <th>${this._('Sujet')}</th>
               <th>${r.first.name}</th>
               <th>${r.second.name}</th>
               <th>${this._('Dans le nouvel arbre')}</th>
