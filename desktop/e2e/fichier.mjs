@@ -230,7 +230,9 @@ async function main() {
       await waitForText(page, 'Aucun arbre n’est ouvert')
       check(launcher.proc.exitCode === null, 'Racines tourne toujours')
       await page.reload()
-      const body = await waitForText(page, 'Aucun arbre n’est ouvert')
+      await waitForText(page, 'Aucun arbre n’est ouvert')
+      // la liste arrive juste après le titre
+      const body = await waitForText(page, 'Un arbre vide, à part')
       check(body.includes('Côté mère') && body.includes('Côté père'), 'les deux')
       await openMenu(page)
       const items = await pageText(page)
