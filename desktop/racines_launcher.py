@@ -51,6 +51,7 @@ HOST = "127.0.0.1"
 DEFAULT_UPDATE_REPO = "bbezriche/racines"
 LOCAL_USER = "racines"
 DEFAULT_TREE_NAME = "Mon arbre"
+DELETED_TREE_FILE = "supprime"  # voir gramps_webapi/racines/trees/store.py
 INSTALLER_PREFIX = "Racines-Setup-"
 
 LAUNCHER_DIR = Path(__file__).resolve().parent
@@ -555,6 +556,8 @@ def existing_trees(paths: Paths) -> list[tuple[str, str, float]]:
         db_file = folder / "sqlite.db"
         if not folder.is_dir() or not db_file.is_file():
             continue
+        if (folder / DELETED_TREE_FILE).exists():
+            continue  # arbre supprimé dont Windows n'a pas pu tout effacer
         try:
             name = (folder / "name.txt").read_text(encoding="utf-8").strip()
         except OSError:
@@ -562,6 +565,12 @@ def existing_trees(paths: Paths) -> list[tuple[str, str, float]]:
         found.append((folder.name, name or DEFAULT_TREE_NAME, db_file.stat().st_mtime))
     found.sort(key=lambda item: item[2], reverse=True)
     return found
+
+
+def tree_on_disk(paths: Paths, tree_id: str) -> bool:
+    """Vrai si l'arbre est présent, et pas en cours de suppression."""
+    folder = paths.trees / tree_id
+    return (folder / "sqlite.db").is_file() and not (folder / DELETED_TREE_FILE).exists()
 
 
 def resolve_tree(paths: Paths, settings: Settings) -> None:
@@ -573,7 +582,7 @@ def resolve_tree(paths: Paths, settings: Settings) -> None:
     S'il n'y en a aucun alors que les réglages en nommaient un, on s'arrête
     avec un message clair plutôt que d'en créer un vide.
     """
-    if settings.tree_id and (paths.trees / settings.tree_id / "sqlite.db").is_file():
+    if settings.tree_id and tree_on_disk(paths, settings.tree_id):
         return
     trees = existing_trees(paths)
     if trees:
@@ -663,6 +672,52 @@ def ensure_owner(app: Any, settings: Settings) -> bool:
         return True
 
 
+def remember_tree(app: Any, paths: Paths, settings: Settings) -> Callable[[str, str], None]:
+    """Ce que l'API appelle quand un autre arbre est ouvert (menu « Fichier »).
+
+    Le choix est noté tout de suite : après une coupure de courant, Racines
+    rouvre bien le dernier arbre ouvert.
+    """
+
+    def on_change(tree_id: str, name: str) -> None:
+        if tree_id != settings.tree_id:
+            # la date notée était celle de l'autre arbre ; l'API connaît la bonne
+            settings.last_backup = None
+            app.config["RACINES_LAST_BACKUP"] = None
+        settings.tree_id = tree_id
+        settings.tree_name = name
+        settings.save(paths.settings_file)
+        LOG.info("Arbre ouvert : « %s » (%s)", name, tree_id)
+
+    return on_change
+
+
+def sync_open_tree(app: Any, paths: Paths, settings: Settings) -> None:
+    """Accorde l'arbre du compte et celui des réglages.
+
+    Le compte est écrit en premier quand un arbre est ouvert : s'il désigne un
+    arbre présent, il gagne (``racines.json`` a pu être perdu ou repris de sa
+    copie). Sinon, le compte prend l'arbre des réglages.
+    """
+    from gramps_webapi.auth import User, modify_user, user_db
+    from gramps_webapi.dbmanager import WebDbManager
+
+    with app.app_context():
+        user = user_db.session.query(User).filter_by(name=settings.user).scalar()
+        if user is None:
+            return
+        if user.tree and tree_on_disk(paths, user.tree):
+            if user.tree != settings.tree_id:
+                LOG.warning(
+                    "Réglages en retard : arbre %s au lieu de %s", settings.tree_id, user.tree
+                )
+                remember_tree(app, paths, settings)(user.tree, settings.tree_name)
+        elif user.tree != settings.tree_id:
+            modify_user(settings.user, tree=settings.tree_id)
+        # le nom a pu changer depuis l'écran de Gramps Web
+        settings.tree_name = WebDbManager(dirname=settings.tree_id, create_if_missing=False).name
+
+
 def create_wsgi_app(
     paths: Paths, settings: Settings, secret: str, static_dir: Path, port: int
 ):
@@ -679,6 +734,8 @@ def create_wsgi_app(
         os.environ["GRAMPSWEB_CONFIG_FILE"] = str(override)
     app = create_app(config=config, config_from_env=False)
     ensure_owner(app, settings)
+    app.config["RACINES_ON_TREE_CHANGE"] = remember_tree(app, paths, settings)
+    sync_open_tree(app, paths, settings)
     return app
 
 
@@ -810,7 +867,8 @@ def run_backup(
     Renvoie True si une sauvegarde a été faite (ou lancée en tâche de fond
     avec ``background``).
     """
-    body: dict[str, Any] = {}
+    # tous les arbres de l'ordinateur, pas seulement celui qui est ouvert
+    body: dict[str, Any] = {"all_trees": True}
     if only_if_due:
         body["only_if_due"] = True
     if background:
@@ -1265,7 +1323,7 @@ def backup_before_update(client: ApiClient) -> tuple[bool, str | None]:
         status, payload = client.request(
             "POST",
             "/api/racines/backup/run",
-            body={"reason": "avant-mise-a-jour"},
+            body={"reason": "avant-mise-a-jour", "all_trees": True},
             timeout=1800,
         )
     except (urllib.error.URLError, OSError) as exc:
@@ -1303,7 +1361,7 @@ def handle_update(
     app.config["RACINES_UPDATE_AVAILABLE"] = info.version
     question = (
         f"Une mise à jour de Racines est disponible (version {info.version}).\n\n"
-        "L'installer maintenant ? Votre arbre est sauvegardé avant, "
+        "L'installer maintenant ? Vos arbres sont sauvegardés avant, "
         "et Racines se rouvrira tout seul."
     )
     if not ask_yes_no(APP_NAME, question):

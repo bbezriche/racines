@@ -26,6 +26,8 @@ import './GrampsjsNotificationMenu.js'
 import './GrampsjsSettingsMenu.js'
 import './GrampsjsTooltip.js'
 import './GrampsjsSearchBox.js'
+// RACINES: the « Fichier » menu
+import '../RacinesFileMenu.js'
 
 import {fireEvent} from '../util.js'
 import {getTreeName} from '../api.js'
@@ -296,6 +298,15 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
     return html`
       <header class="${classes}">
         ${this.editMode ? this._renderCloseButton() : this._renderMenuButton()}
+        ${
+          /* RACINES: the classic « Fichier » menu */
+          this.editMode
+            ? ''
+            : html`<racines-file-menu
+                .appState="${this.appState}"
+                ?labelled="${!this._small}"
+              ></racines-file-menu>`
+        }
         <div id="app-title" class="title">
           ${this.editMode && this.editTitle
             ? html`<span class="current">${this.editTitle}</span>`

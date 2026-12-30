@@ -54,3 +54,23 @@ Réutiliser l'existant (`/api/trees/<id>/verify` ou équivalent amont) ; le fron
 
 ## Arbre complet (« Afficher tout »)
 - `GET /api/racines/full-tree?locale=fr` → `{"people":[{"handle","gramps_id","sex","name_given","name_surname","name_suffix"?,"birth"?:{"date","year"?},"death"?:{...},"media"?:{"ref","rect"?}}],"families":[{"handle","father","mother","children":[{"handle","birth"?:false}]}]}`. Toutes les personnes et tous les liens en une requête (royal92.ged : 0,8 Mo, 0,4 s). `birth: false` : l'enfant n'est l'enfant par la naissance d'aucun des deux parents (adoption…). Les fiches privées et leurs liens sont absents pour un compte qui n'a pas le droit de les voir. Module `racines/arbre_complet.py`, écran `/arbre-complet` ; choix techniques : ADR 0009.
+
+## Plusieurs arbres (menu « Fichier »)
+Voir `docs/adr/0011-plusieurs-arbres.md`. Code : `gramps_webapi/racines/trees/`. Mode local seulement (403 `local_mode_off` sinon), rôle propriétaire. Un arbre : `{"id","name","people","current","opened_at","changed_at","source_file","merged_from"}`. Une réponse avec `tokens` (`access_token`, `refresh_token`) veut dire que l'arbre ouvert a changé : la page garde ces jetons et se recharge.
+- `GET /api/racines/trees` → les arbres, l'arbre ouvert en premier.
+- `POST /api/racines/trees` `{"name"}` → 201 `{"tree","tokens"}` : arbre vide, ouvert.
+- `POST /api/racines/trees/<id>/open` → `{"tree","tokens"}`.
+- `PUT /api/racines/trees/<id>` `{"name"}` → l'arbre renommé.
+- `DELETE /api/racines/trees/<id>` → `{"deleted","backup"}`, plus `tree` et `tokens` si c'était l'arbre ouvert. Sauvegarde `avant-suppression` d'abord (507/500 si elle échoue : rien n'est supprimé) ; 409 `last_tree` pour le dernier.
+- `POST /api/racines/trees/open-file` (multipart `file`, `name` facultatif) → 201 `{"tree","tokens","report_id","summary","people_imported","media"}`. `summary` est `null` hors GEDCOM. 409 `already_open` (`tree`, `choices: ["copy"]`) si ce fichier a déjà son arbre ; `if_already_open=copy` en fait un second.
+- Erreurs : 404 arbre inconnu, 422 `tree_refused` (nom vide, trop long ou déjà pris).
+- `POST /api/racines/gedcom/import` dans un arbre qui a déjà du monde : 409 `tree_not_empty` (`tree_name`), sauf avec `if_not_empty=add`. Formats acceptés : `.ged`, `.gramps`, `.gpkg`, `.gw`.
+- `POST /api/racines/backup/restore` avec la sauvegarde d'un autre arbre : 409 `other_tree` si l'arbre ouvert n'est pas vide ; `"as_new_tree": true` la rouvre à part et renvoie `tree` et `tokens`.
+- Le fichier d'un export (`/api/exporters/…/file/processed/…`) porte le nom de l'arbre.
+
+## Réunir deux arbres
+Voir `docs/adr/0012-reunir-des-arbres.md`. Code : `gramps_webapi/racines/reunion/`.
+- `POST /api/racines/trees/merge/preview` `{"first","second"}` → `{"first","second","suggested_name","pairs":[{"first","second","score","sure","reasons_fr":[…]}]}`. Une personne : `{"handle","gramps_id","name","sex","birth","death","parents","partners"}`. Rien n'est écrit.
+- `GET /api/racines/trees/<id>/people?q=` → les personnes de ce nom dans un arbre, ouvert ou non.
+- `POST /api/racines/trees/merge` `{"first","second","name","pairs":[[handle1, handle2],…]}` → 201 `{"tree","tokens","report"}`. 422 `merge_refused` (réunion impossible, message en français) ou `tree_refused` (nom) ; 500 `merge_failed` : rien n'a changé.
+- `GET /api/racines/trees/merge/report` → le bilan de l'arbre ouvert, s'il vient d'une réunion : `{"name","created_at","first","second","people","people_merged","people_added","families_merged","photos_missing","home_person","differences":[{"person","gramps_id","name","what","first","second","kept"}]}`. `kept: null` : les deux valeurs sont gardées.

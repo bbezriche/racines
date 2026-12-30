@@ -50,6 +50,7 @@ from ..util import (
 from . import ProtectedResource
 from .emit import GrampsJSONEncoder
 from .schemas import ExporterSchema, ExportResultSchema
+from gramps_webapi.racines.trees.store import download_name as tree_download_name
 from gramps_webapi.types import ResponseReturnValue
 
 
@@ -281,5 +282,9 @@ class ExporterFileResultResource(ProtectedResource, GrampsJSONEncoder):
         if file_type != ".pl" and file_type in mimetypes.types_map:
             mime_type = mimetypes.types_map[file_type]
         date_str = time.strftime("%Y%m%d%H%M%S", date_lastmod)
-        download_name = f"gramps-web-export-{date_str}{file_type}"
+        # RACINES: le fichier porte le nom de l'arbre
+        download_name = (
+            tree_download_name(get_tree_from_jwt(), file_type)
+            or f"gramps-web-export-{date_str}{file_type}"
+        )
         return send_file(buffer, mimetype=mime_type, download_name=download_name)

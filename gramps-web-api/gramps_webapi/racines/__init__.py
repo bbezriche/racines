@@ -25,6 +25,8 @@ racines_bp = Blueprint(
 from . import arbre_complet, formats, local  # noqa: E402
 from .gedcom import routes as gedcom_routes  # noqa: E402
 from . import backup, coherence, duplicates, printing  # noqa: E402
+from .trees import routes as trees_routes  # noqa: E402
+from .reunion import routes as reunion_routes  # noqa: E402
 
 __all__ = ["racines_bp", "init_racines", "__version__"]
 

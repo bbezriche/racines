@@ -10,7 +10,9 @@ import {GrampsjsView} from './GrampsjsView.js'
 import '../components/GrampsjsIcon.js'
 import '../components/GrampsjsHelpButton.js'
 import '../components/GrampsjsImportExportReport.js'
-import {downloadExportFile} from '../api.js'
+import {downloadExportFile, getTreeName} from '../api.js'
+// RACINES: nom du fichier exporté
+import {exportFileName} from '../RacinesTrees.js'
 import {formatRateLimit} from '../util.js'
 import {awaitTaskResponse} from '../taskResponse.js'
 
@@ -124,7 +126,10 @@ export class GrampsjsViewExport extends GrampsjsView {
                     value="${obj.extension}"
                     ?selected="${obj.extension === this._formData.exporter}"
                   >
-                    <div slot="headline">${this._(obj.name)}</div>
+                    <!-- RACINES: l'extension du fichier, comme sous Windows -->
+                    <div slot="headline">
+                      ${this._(obj.name)} (.${obj.extension})
+                    </div>
                   </md-select-option>
                 `
               )}
@@ -268,8 +273,8 @@ export class GrampsjsViewExport extends GrampsjsView {
       // this shouldn't happen
       return 'file'
     }
-    // RACINES: nom de fichier parlant pour elle
-    return `mon-arbre.${id}`
+    // RACINES: le nom de l'arbre, parlant pour elle
+    return exportFileName(getTreeName(this.appState), id)
   }
 
   _getDescription() {

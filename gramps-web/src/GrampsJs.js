@@ -91,6 +91,9 @@ import {withRacinesStrings, racinesErrorText} from './RacinesStrings.js'
 // RACINES: raccourcis clavier en mode avancé seulement
 import {racinesShortcutsEnabled} from './RacinesApi.js'
 import './RacinesTour.js'
+// RACINES: plusieurs arbres, fermer un arbre sans quitter
+import {hasSeveralTrees, isTreeClosed} from './RacinesTrees.js'
+import './RacinesClosedShell.js'
 
 // RACINES: noms « DUPONT Jean » dans toute l'application
 applyRacinesFormats()
@@ -309,7 +312,7 @@ export class GrampsJs extends LitElement {
       ></grampsjs-object-preview>
       ${
         /* RACINES: guided tour on first launch */
-        this.loadingState === LOADING_STATE_READY
+        this.loadingState === LOADING_STATE_READY && !isTreeClosed()
           ? html`<racines-tour .appState="${this.appState}"></racines-tour>`
           : ''
       }
@@ -585,6 +588,12 @@ export class GrampsJs extends LitElement {
       this._updateAppState({
         path: {page: 'settings', pageId: 'user', pageId2: '', pageId3: ''},
       })
+    }
+    // RACINES: arbre fermé sans quitter : le choix de l'arbre à ouvrir
+    if (isTreeClosed()) {
+      return html`<racines-closed-shell
+        .appState="${this.appState}"
+      ></racines-closed-shell>`
     }
     const drawerMode = this._drawerMode
     return html`
@@ -1070,6 +1079,12 @@ export class GrampsJs extends LitElement {
       })
     } else {
       this._updateAppState({path: parsePath(path.slice(1))})
+    }
+    // RACINES: sur le PC, tout import passe par l'assistant de Racines
+    // (sauvegarde avant, rapport après)
+    if (hasSeveralTrees() && this.appState.path.page === 'import') {
+      window.history.replaceState({}, '', '/importer')
+      this._updateAppState({path: parsePath('importer')})
     }
 
     this._closeDrawer()

@@ -13,7 +13,7 @@ Ce guide est pour l'aidant. L'utilisatrice, elle, n'a qu'une chose à savoir : *
 
 Résultat : une icône **Racines** sur le bureau et dans le menu Démarrer. Racines s'ouvre dans sa propre fenêtre (Microsoft Edge en mode application, sans barre d'adresse), **sans écran de connexion**.
 
-Au premier lancement, Racines crée un arbre vide nommé « Mon arbre » et le compte propriétaire `racines`. L'import de l'arbre ELIE (GEDCOM) se fait ensuite depuis l'application.
+Au premier lancement, Racines crée un arbre vide nommé « Mon arbre » et le compte propriétaire `racines`. L'arbre ELIE (GEDCOM) s'ouvre ensuite depuis l'application : **Fichier > Ouvrir un fichier…**. S'il y en a plusieurs (un par parent), ouvrir chaque fichier : chacun devient un arbre à part, et **Fichier > Réunir deux arbres…** en fait un troisième.
 
 Configuration requise : Windows 10 (1809) ou 11, 64 bits, Microsoft Edge (présent d'origine). Environ 300 Mo d'espace disque pour le programme, plus l'arbre et les photos.
 
@@ -23,8 +23,8 @@ Configuration requise : Windows 10 (1809) ou 11, 64 bits, Microsoft Edge (prése
 |---|---|
 | Programme | `%LOCALAPPDATA%\Programs\Racines` (remplacé à chaque mise à jour) |
 | **Données** | `%LOCALAPPDATA%\Racines` (jamais touchées par une mise à jour ou une désinstallation) |
-| — arbre (base SQLite de Gramps) | `…\Racines\arbre\<identifiant>\sqlite.db` |
-| — photos et documents | `…\Racines\medias` |
+| — arbres (une base SQLite de Gramps par arbre) | `…\Racines\arbre\<identifiant>\sqlite.db` (nom affiché : `name.txt`, à côté) |
+| — photos et documents | `…\Racines\medias` (premier arbre), `…\Racines\medias\<identifiant>` (les autres) |
 | — réglages | `…\Racines\config\racines.json` |
 | — comptes | `…\Racines\config\utilisateurs.sqlite` |
 | — sauvegardes | `…\Racines\sauvegardes` |
@@ -38,9 +38,11 @@ Ne pas déplacer ni renommer les fichiers de `arbre` pendant que Racines est ouv
 ## 3. Sauvegardes
 
 - **Automatique** : à chaque ouverture, le lanceur demande à Racines la sauvegarde quotidienne ; elle est faite si la dernière (de n'importe quel type) a plus de 24 h. C'est un ZIP (l'arbre au format Gramps et un GEDCOM 7) rangé dans `…\Racines\sauvegardes` ; les photos et documents sont rangés une seule fois, à côté, dans `…\Racines\sauvegardes\racines-medias` (voir `docs/adr/0006-sauvegardes.md`). Une copie est faite dans `<disque>\Racines-sauvegardes` si un disque externe est branché et choisi (écran « Sauvegardes » → « Copier mes sauvegardes sur ce disque »). Pour copier des sauvegardes à la main, copier tout le dossier, `racines-medias` compris.
-- **Avant chaque import, chaque réunion de deux fiches (doublons), chaque restauration et chaque mise à jour**, une sauvegarde est faite d'office, dans le même dossier. L'écran « Sauvegarde » de l'application dit pour chacune pourquoi elle a été faite et permet d'y revenir en un clic.
+- **Avant chaque import, chaque réunion de deux fiches (doublons), chaque restauration, chaque suppression d'un arbre et chaque mise à jour**, une sauvegarde est faite d'office, dans le même dossier. L'écran « Sauvegarde » de l'application dit pour chacune pourquoi elle a été faite et permet d'y revenir en un clic.
 - **À la main** : bouton « Sauvegarder maintenant » (accueil ou écran « Sauvegarde »), ou par un export GEDCOM.
 - **Le mieux** : brancher de temps en temps le disque externe. Une sauvegarde qui reste sur le même PC ne protège pas d'une panne du disque.
+
+Chaque arbre a ses sauvegardes, dans le même dossier. L'écran « Sauvegarde » montre aussi celles des autres arbres, même supprimés : **Restaurer** les rouvre à part, sans toucher à l'arbre ouvert.
 
 Conservation : les 30 dernières sauvegardes quotidiennes (réglable) ; pour chaque autre raison (avant import, avant fusion, avant restauration, avant mise à jour, à la main), les 10 dernières et toutes celles de moins de 30 jours ; jamais la plus récente de chaque sorte. Les fichiers qui ne sont pas des sauvegardes de cet arbre ne sont jamais supprimés. Une seule sauvegarde « avant fusion » est faite par séance de 15 minutes. La date de la dernière sauvegarde est tenue par l'application (`…\Racines\trees\<identifiant>\sauvegarde-etat.json`) et renvoyée par `GET /api/racines/status` ; le lanceur en garde une copie dans `config\racines.json` (`last_backup`).
 
@@ -126,6 +128,8 @@ RACINES_PYTHON=python node desktop/e2e/scenario_v01.mjs
 ```
 
 Toutes les étapes doivent être « OK » ; le détail est dans `docs/captures/v0.1-e2e/resultats.json`.
+
+Le menu « Fichier » (ouvrir, fermer, exporter, réunir deux arbres) a son propre scénario : `node desktop/e2e/fichier.mjs --python python`, captures dans `docs/captures/fichier/`.
 
 ### Pour aller plus loin (Brice)
 - Lancer à la main avec journal dans la console : `"%LOCALAPPDATA%\Programs\Racines\runtime\bin\python.exe" "%LOCALAPPDATA%\Programs\Racines\app\racines_launcher.py" --verbose`.

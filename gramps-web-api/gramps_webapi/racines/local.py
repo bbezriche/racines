@@ -19,6 +19,7 @@ import hmac
 import importlib
 import ipaddress
 import logging
+import re
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -46,6 +47,9 @@ DEFAULTS: dict[str, Any] = {
     # renseignés par le lanceur (même processus) ; None si inconnu
     "RACINES_LAST_BACKUP": None,
     "RACINES_UPDATE_AVAILABLE": None,
+    # appelé avec (identifiant, nom) quand un autre arbre est ouvert ou que
+    # l'arbre ouvert est renommé : le lanceur le note dans ses réglages
+    "RACINES_ON_TREE_CHANGE": None,
 }
 
 _LOOPBACK_HOSTNAMES = {"localhost", "127.0.0.1", "::1"}
@@ -62,23 +66,24 @@ def init_app(app: Flask) -> None:
         app.config["DISABLE_TELEMETRY"] = True
     # opérations en cours : le lanceur les attend avant de s'arrêter
     operations.init_app(app)
-    app.before_request(_refuse_upstream_gedcom_import)
+    app.before_request(_refuse_upstream_import)
 
 
-# l'import GEDCOM de Gramps Web, sans sauvegarde avant ni conservation des
-# balises inconnues (revue v0.1, M12)
-_UPSTREAM_GEDCOM_IMPORT = "/api/importers/ged/file"
+# les imports de Gramps Web, sans sauvegarde avant ni conservation des balises
+# inconnues (revue v0.1, M12), et qui mélangent le fichier à l'arbre ouvert
+# sans prévenir (ADR 0011)
+_UPSTREAM_IMPORT = re.compile(r"/api/importers/[^/]+/file/?")
 MSG_USE_RACINES_IMPORT = (
-    "Pour importer un fichier GEDCOM, passez par « Importer un arbre » : "
-    "Racines sauvegarde votre arbre avant et garde toutes vos données."
+    "Pour importer un fichier, passez par le menu « Fichier » : Racines "
+    "sauvegarde votre arbre avant et garde toutes vos données."
 )
 
 
-def _refuse_upstream_gedcom_import():
-    """En mode local, l'import GEDCOM passe par la route Racines seulement."""
+def _refuse_upstream_import():
+    """En mode local, les imports passent par les routes Racines seulement."""
     if (
         request.method == "POST"
-        and request.path.rstrip("/") == _UPSTREAM_GEDCOM_IMPORT
+        and _UPSTREAM_IMPORT.fullmatch(request.path)
         and current_app.config.get("RACINES_LOCAL_MODE")
     ):
         abort_with_message(409, MSG_USE_RACINES_IMPORT, error_type="use_racines_import")
@@ -240,6 +245,7 @@ def status():
             {
                 "version": __version__,
                 "local_mode": bool(current_app.config.get("RACINES_LOCAL_MODE")),
+                "tree_id": tree_id,
                 "tree_name": tree_name,
                 "people_count": people_count,
                 "last_backup": _last_backup(tree_id),

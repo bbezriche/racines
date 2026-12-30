@@ -39,6 +39,7 @@ from gramps.gen.db import DbTxn
 from gramps.gen.lib import Attribute, AttributeType
 from gramps.gen.utils.file import create_checksum
 
+from ..trees.store import media_prefix
 from .importer import MEDIA_ORIGINAL_PATH
 
 _LOG = logging.getLogger(__name__)
@@ -185,6 +186,8 @@ class MediaImportJob:
         self.base_dir = Path(base_dir) if base_dir else None
         self.ged_name = ged_name
         self.source_dirs = source_dirs
+        # photos livrées avec l'arbre (.gpkg) : elles passent avant tout le reste
+        self.package_dir: Path | None = None
         self.enabled = enabled and self.base_dir is not None
         self.created: list[Path] = []
         self.before = set(db.get_media_handles()) if self.enabled else set()
@@ -194,6 +197,10 @@ class MediaImportJob:
     def locate(self, path: str) -> tuple[str, Path | None]:
         """(``in_place``|``found``|``missing``, fichier trouvé)."""
         assert self.base_dir is not None
+        if self.package_dir is not None and path_parts(path):
+            packed = self.package_dir.joinpath(*path_parts(path))
+            if packed.is_file() and _inside(self.package_dir, packed):
+                return "found", packed
         if path and not is_absolute(path):
             local = (
                 self.base_dir / Path(*path_parts(path)) if path_parts(path) else None
@@ -311,14 +318,16 @@ class MediaImportJob:
 def media_import_job(
     db: Any, tree: str | None, ged_name: str, ged_size: int
 ) -> MediaImportJob:
-    """Prépare la copie des médias d'un import (route ``/gedcom/import``)."""
+    """Prépare la copie des médias d'un import dans l'arbre ``tree``."""
     config = current_app.config
     enabled = bool(config.get("RACINES_LOCAL_MODE"))
     base_dir = config.get("MEDIA_BASE_DIR") or None
     if base_dir and base_dir.startswith("s3://"):
         enabled = False
-    if base_dir and config.get("MEDIA_PREFIX_TREE") and tree:
-        base_dir = os.path.join(base_dir, tree)
+    if base_dir and tree:
+        prefix = tree if config.get("MEDIA_PREFIX_TREE") else media_prefix(tree)
+        if prefix:
+            base_dir = os.path.join(base_dir, prefix)
     source_dirs: list[Path] = []
     if enabled:
         explicit = request.form.get("source_dir")
