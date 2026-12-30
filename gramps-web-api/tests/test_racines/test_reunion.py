@@ -213,6 +213,235 @@ class ReunionCase(unittest.TestCase):
             return hashlib.sha256("\n".join(con.iterdump()).encode()).hexdigest()
 
 
+def person(number: int, name: str, sex: str = "M", *lines: str) -> str:
+    return "\n".join([f"0 @I{number}@ INDI", f"1 NAME {name}", f"1 SEX {sex}", *lines])
+
+
+def born(date: str = "", place: str = "") -> str:
+    lines = ["1 BIRT", f"2 DATE {date}" if date else "", f"2 PLAC {place}" if place else ""]
+    return "\n".join(line for line in lines if line)
+
+
+def family(number: int, husband: int | None, wife: int | None, *children: int) -> str:
+    lines = [f"0 @F{number}@ FAM"]
+    lines += [f"1 HUSB @I{husband}@"] if husband else []
+    lines += [f"1 WIFE @I{wife}@"] if wife else []
+    return "\n".join(lines + [f"1 CHIL @I{child}@" for child in children])
+
+
+class TestElieHabits(ReunionCase):
+    """Ce qu'on trouve dans de vrais fichiers ELIE (personnes inventées)."""
+
+    def pairs(self, first: str, second: str) -> dict:
+        return {
+            (p["first"]["name"], p["second"]["name"]): p
+            for p in self.preview(first, second)["pairs"]
+        }
+
+    def test_ok_after_a_checked_name(self):
+        """« MOREL OK » : elle a vérifié la fiche, le nom est MOREL."""
+
+        def tree(father: str, child: str) -> bytes:
+            return gedcom(
+                person(1, f"Pierre /{father}/", "M", "1 FAMS @F1@"),
+                person(2, f"Rose /{child}/", "F", born("7 JAN 1801", "Blois"), "1 FAMC @F1@"),
+                family(1, 1, None, 2),
+            )
+
+        first, second = self.two(tree("Morel OK", "Morel"), tree("Morel", "Morel OK"))
+        found = self.pairs(first, second)
+        self.assertEqual(len(found), 2)
+        self.assertTrue(all(p["sure"] for p in found.values()), found)
+        rv = self.merge(first, second)
+        self.assertEqual(rv.json["report"]["differences"], [])
+        # la marque reste, sur les deux fiches
+        people = self.people(rv.json["tree"]["id"])
+        self.assertEqual(set(people), {"Pierre MOREL OK", "Rose MOREL OK"})
+        self.assertEqual(people["Rose MOREL OK"][0].get_alternate_names(), [])
+
+    def test_two_spellings_in_one_name(self):
+        def tree(name: str) -> bytes:
+            return gedcom(
+                person(1, f"Jeanne /{name}/", "F", born("7 JAN 1701", "Blois"),
+                       "1 DEAT", "2 DATE 4 MAR 1760")
+            )
+
+        first, second = self.two(tree("Galis ou Valis"), tree("Valis"))
+        [pair] = self.pairs(first, second).values()
+        self.assertTrue(pair["sure"], pair)
+
+    def test_republican_date_is_the_same_day(self):
+        def tree(date: str) -> bytes:
+            return gedcom(person(1, "Rose /Morel/", "F", born(date, "Blois"),
+                                 "1 DEAT", "2 DATE 4 MAR 1860"))
+
+        first, second = self.two(tree("@#DFRENCH R@ 15 FLOR 8"), tree("5 MAY 1800"))
+        [pair] = self.pairs(first, second).values()
+        self.assertTrue(pair["sure"], pair)
+        self.assertIn("même date de naissance", pair["reasons_fr"])
+        self.assertEqual(self.merge(first, second).json["report"]["differences"], [])
+
+    def test_a_namesake_born_another_day_is_no_doubt(self):
+        def one(number: int, date: str) -> str:
+            return person(number, "Jean, Baptiste /Morel/", "M", born(date, "Blois"),
+                          "1 DEAT", "2 DATE 17 MAY 1813", "2 PLAC Blois")
+
+        both = gedcom(one(1, "1 MAR 1745"), one(2, "3 OCT 1745"))
+        first, second = self.two(both, gedcom(*reversed([one(3, "1 MAR 1745"), one(4, "3 OCT 1745")])))
+        found = self.preview(first, second)["pairs"]
+        self.assertEqual(len(found), 2)
+        for pair in found:
+            self.assertTrue(pair["sure"], pair)
+            self.assertEqual(pair["first"]["birth"], pair["second"]["birth"])
+
+    def test_town_written_with_another_letter(self):
+        """Un seul baptême, et l'autre écriture du lieu dite une seule fois."""
+
+        def tree(town: str) -> bytes:
+            return gedcom(
+                *(
+                    person(n, f"{name} /Morel/", "M", born(f"{n} JAN 1701", f"{town}, , , ,"))
+                    for n, name in enumerate(("Jean", "Luc", "Marc"), 1)
+                )
+            )
+
+        first, second = self.two(tree("Villebrumier"), tree("Villebrumiez"))
+        rv = self.merge(first, second)
+        [difference] = rv.json["report"]["differences"]
+        self.assertEqual(
+            (difference["what"], difference["first"], difference["second"], difference["kept"]),
+            ("lieu", "Villebrumier", "Villebrumiez", "Villebrumier"),
+        )
+        jean = self.people(rv.json["tree"]["id"])["Jean MOREL"][0]
+        self.assertEqual(len(jean.get_event_ref_list()), 1)
+
+    def test_unknown_mother_gets_her_name(self):
+        """« ? ? » dans un arbre, Rose dans l'autre : c'est Rose, dans les deux sens."""
+
+        def tree(mother: str) -> bytes:
+            return gedcom(
+                person(1, "Paul /Morel/", "M", born("7 JAN 1801", "Blois"), "1 FAMC @F1@"),
+                person(2, "Luc /Morel/", "M", "1 FAMS @F1@"),
+                person(3, mother, "F", "1 FAMS @F1@"),
+                family(1, 2, 3, 1),
+            )
+
+        named, unknown = self.two(tree("Rose /Petit/"), tree("? /?/"))
+        for first, second in ((named, unknown), (unknown, named)):
+            rv = self.merge(first, second)
+            self.assertEqual(rv.json["report"]["differences"], [])
+            people = self.people(rv.json["tree"]["id"])
+            self.assertEqual(set(people), {"Paul MOREL", "Luc MOREL", "Rose PETIT"})
+            self.assertEqual(people["Rose PETIT"][0].get_alternate_names(), [])
+            self.check_links(rv.json["tree"]["id"])
+
+    def shared_unknown(self, named: bool) -> bytes:
+        """Trois couples ; une seule fiche « ? ? » pour toutes les mères, ou leurs noms."""
+        records = []
+        for n, name in enumerate(("Morel", "Petit", "Roche")):
+            records += [
+                person(10 + n, f"Paul /{name}/", "M", born(f"{n + 1} JAN 1801", "Blois"),
+                       f"1 FAMC @F{n + 1}@"),
+                person(20 + n, f"Luc /{name}/", "M", f"1 FAMS @F{n + 1}@"),
+                family(n + 1, 20 + n, 30 + n if named else 30, 10 + n),
+            ]
+        if named:
+            records += [
+                person(30 + n, f"{first} /Blanc/", "F", f"1 FAMS @F{n + 1}@")
+                for n, first in enumerate(("Anne", "Rose", "Zoé"))
+            ]
+        else:
+            records.append(person(30, "? /?/", "F", *(f"1 FAMS @F{n}@" for n in (1, 2, 3))))
+        return gedcom(*records)
+
+    def test_one_unknown_card_for_several_couples(self):
+        """La fiche « ? ? » partagée ne devient pas la mère nommée de tous."""
+        named, unknown = self.two(self.shared_unknown(True), self.shared_unknown(False))
+        for first, second in ((named, unknown), (unknown, named)):
+            preview = self.preview(first, second)["pairs"]
+            names = " ".join(p[side]["name"] for p in preview for side in ("first", "second"))
+            self.assertNotIn("BLANC", names)
+            rv = self.merge(first, second)
+            tree = rv.json["tree"]["id"]
+            self.assertEqual(rv.json["report"]["differences"], [])
+            self.check_links(tree)
+            people = self.people(tree)
+            with self.db(tree) as db:
+                for child, mother in (("Paul MOREL", "Anne"), ("Paul PETIT", "Rose"), ("Paul ROCHE", "Zoé")):
+                    [handle] = people[child][0].get_parent_family_handle_list()
+                    found = db.get_family_from_handle(handle).get_mother_handle()
+                    name = db.get_person_from_handle(found).get_primary_name()
+                    self.assertEqual(name.get_first_name(), mother)
+
+    def test_unknown_card_is_kept_where_nobody_is_named(self):
+        """Un seul parent d'un côté, « ? ? » de l'autre : rien ne se perd."""
+        base = (
+            person(1, "Paul /Morel/", "M", born("7 JAN 1801", "Blois"), "1 FAMC @F1@"),
+            person(2, "Luc /Morel/", "M", "1 FAMS @F1@"),
+        )
+        first, second = self.two(
+            gedcom(*base, family(1, 2, None, 1)),
+            gedcom(*base, person(3, "? /?/", "F", "1 FAMS @F1@"), family(1, 2, 3, 1)),
+        )
+        rv = self.merge(first, second)
+        self.assertEqual(rv.json["report"]["people"], 3)
+        self.check_links(rv.json["tree"]["id"])
+
+    def test_unknown_relatives_are_not_shown(self):
+        """« en couple avec ; , » n'aide personne à reconnaître Luc."""
+        people = [
+            person(1, "Paul /Morel/", "M", born("7 JAN 1801", "Blois"), "1 FAMC @F1@"),
+            person(2, "Luc /Morel/", "M", born("1770", "Blois"), "1 FAMS @F1@"),
+            person(3, ", /;/", "F", "1 FAMS @F1@"),
+            family(1, 2, 3, 1),
+        ]
+        first, second = self.two(gedcom(*people), gedcom(*reversed(people)))
+        pairs = {p["first"]["name"]: p for p in self.preview(first, second)["pairs"]}
+        self.assertEqual(pairs["Luc MOREL"]["first"]["partners"], [])
+        self.assertEqual(pairs["Paul MOREL"]["first"]["parents"], ["Luc MOREL"])
+
+    def test_unknown_card_that_says_something_stays(self):
+        """« ? ? » née en 1770 à Blois : une vraie personne, on n'y touche pas."""
+
+        def tree(mother: str, *lines: str) -> bytes:
+            return gedcom(
+                person(1, "Paul /Morel/", "M", born("7 JAN 1801", "Blois"), "1 FAMC @F1@"),
+                person(3, mother, "F", *lines, "1 FAMS @F1@"),
+                family(1, None, 3, 1),
+            )
+
+        first, second = self.two(
+            tree("? /?/", born("1770", "Blois")), tree("Rose /Petit/", born("1779", "Tours"))
+        )
+        rv = self.merge(first, second)
+        people = self.people(rv.json["tree"]["id"])
+        self.assertEqual(rv.json["report"]["people"], 3, people)
+        [difference] = rv.json["report"]["differences"]
+        self.assertEqual(difference["what"], "parents")
+
+    def test_two_couples_of_parents_on_one_card(self):
+        """Le second arbre suit l'autre couple déjà saisi dans le premier."""
+        first = gedcom(
+            person(1, "Paul /Morel/", "M", born("7 JAN 1801", "Blois"), "1 FAMC @F1@", "1 FAMC @F2@"),
+            person(2, "Luc /Morel/", "M", "1 FAMS @F1@"),
+            person(3, "Rose /Petit/", "F", "1 FAMS @F1@"),
+            person(4, "Luc /Morel/", "M", "1 FAMS @F2@"),
+            person(5, "Anne /Roche/", "F", "1 FAMS @F2@"),
+            family(1, 2, 3, 1),
+            family(2, 4, 5, 1),
+        )
+        second = gedcom(
+            person(1, "Paul /Morel/", "M", born("7 JAN 1801", "Blois"), "1 FAMC @F1@"),
+            person(4, "Luc /Morel/", "M", "1 FAMS @F1@"),
+            person(5, "Anne /Roche/", "F", "1 FAMS @F1@"),
+            family(1, 4, 5, 1),
+        )
+        rv = self.merge(*self.two(first, second))
+        # les deux couples étaient déjà là : ce n'est pas la réunion
+        self.assertEqual(rv.json["report"]["differences"], [])
+        self.assertEqual(rv.json["report"]["people"], 5)
+
+
 class TestPreview(ReunionCase):
     def test_finds_the_common_people(self):
         first, second = self.two()

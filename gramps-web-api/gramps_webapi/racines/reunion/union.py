@@ -31,11 +31,12 @@ from gramps.gen.lib import (
     Person,
     PlaceType,
     StyledText,
+    Surname,
 )
 from gramps.gen.lib.json_utils import data_to_object, object_to_dict
 from gramps.gen.utils.id import create_id
 
-from ..duplicates.engine import Veto, date_info, date_value
+from ..duplicates.engine import Veto, almost_same, bare_surname, date_info, date_value
 from ..duplicates.phonetic import normalize
 from ..gedcom import rawstore
 from ..gedcom.exporter import raw_note_type_matches
@@ -94,6 +95,9 @@ class UnionRefused(ValueError):
     """Choix impossible ; le message est en français simple."""
 
 
+NAMELESS = "Personne sans nom"
+
+
 @dataclass
 class Difference:
     """Ce que les deux arbres disent différemment d'une même personne."""
@@ -124,7 +128,30 @@ def display_name(person: Person) -> str:
     """« Marie DURAND », ou « Personne sans nom »."""
     name = person.get_primary_name()
     parts = [name.get_first_name(), name.get_surname().upper()]
-    return " ".join(p for p in parts if p) or "Personne sans nom"
+    return " ".join(p for p in parts if p) or NAMELESS
+
+
+def _name_parts(name: Name) -> tuple[str, str, str]:
+    """Prénoms, nom et suffixe comparables, sans la marque « OK »."""
+    return (
+        normalize(name.get_first_name()),
+        bare_surname(" ".join(s.get_surname() for s in name.get_surname_list())),
+        normalize(name.get_suffix() or ""),
+    )
+
+
+def _same_name(first: Name, second: Name) -> bool:
+    """Même nom, ou l'un complète l'autre (« ? MOREL » et « Luc MOREL »)."""
+    pairs = list(zip(_name_parts(first), _name_parts(second)))
+    return pairs[2][0] == pairs[2][1] and all(
+        a == b or not a or not b for a, b in pairs[:2]
+    )
+
+
+def _checked(name: Name) -> bool:
+    """Le nom porte-t-il la marque « OK » d'une fiche vérifiée ?"""
+    written = normalize(" ".join(s.get_surname() for s in name.get_surname_list()))
+    return bool(written) and written != bare_surname(written)
 
 
 def _load(db: Any) -> dict[str, dict[str, Any]]:
@@ -239,6 +266,13 @@ class Union:
         self.handles: dict[str, str] = {}  # second arbre → nouvel arbre
         self.joined: dict[str, set[str]] = {cls: set() for cls in CLASSES}
         self.changed: dict[str, dict[str, Any]] = {cls: {} for cls in CLASSES}
+        self.replaced: dict[str, set[str]] = {}  # « ? ? » → familles nommées
+        self.dropped: dict[str, set[str]] = {cls: set() for cls in CLASSES}
+        self.parents_before = {
+            first: list(self.first["Person"][first].get_parent_family_handle_list())
+            for first, _second in self.pairs
+        }
+        self.spellings: set[tuple[str, str]] = set()  # lieux déjà signalés
         self.result = UnionResult()
 
     # -- préparation --------------------------------------------------------
@@ -355,12 +389,20 @@ class Union:
             for ref in family.get_child_ref_list():
                 by_child.setdefault(ref.ref, []).append(handle)
 
+        empty = {h for h, p in self.first["Person"].items() if self._empty("first", p)}
+        stand_ins = {
+            h
+            for h, p in self.second["Person"].items()
+            if h not in self.joined["Person"] and self._empty("second", p)
+        }
+
         def agree(a: str | None, b: str | None) -> bool:
-            return not a or not b or a == b
+            return not a or not b or a == b or a in empty
 
         for handle, family in self.second["Family"].items():
+            # « ? ? » dans un arbre, un vrai nom dans l'autre : on suit le nom
             father, mother = (
-                self.handles.get(h) if h else None
+                self.handles.get(h) if h and h not in stand_ins else None
                 for h in (family.get_father_handle(), family.get_mother_handle())
             )
             children = [
@@ -388,11 +430,66 @@ class Union:
             # la famille du premier arbre peut avoir gagné un parent : les
             # suivantes doivent se comparer à elle telle qu'elle sera
             joined = mine[best]
-            joined.set_father_handle(joined.get_father_handle() or father)
-            joined.set_mother_handle(joined.get_mother_handle() or mother)
+            for parent, named in (("father", father), ("mother", mother)):
+                known = getattr(joined, f"get_{parent}_handle")()
+                if named and known in empty and known != named:
+                    self._mine("Person", known).remove_family_handle(best)
+                    known = None
+                getattr(joined, f"set_{parent}_handle")(known or named)
+                stand_in = getattr(family, f"get_{parent}_handle")()
+                if stand_in in stand_ins:
+                    if known or named:
+                        self.replaced.setdefault(stand_in, set()).add(handle)
+                    else:
+                        getattr(joined, f"set_{parent}_handle")(self.handles[stand_in])
             couple = (joined.get_father_handle(), joined.get_mother_handle())
             if best not in by_couple.setdefault(couple, []):
                 by_couple[couple].append(best)
+
+    def _empty(self, tree: str, person: Person) -> bool:
+        """Fiche « ? ? » : ni nom, ni parents, ni rien d'autre à garder."""
+        objects = getattr(self, tree)
+        if any(_name_parts(person.get_primary_name())):
+            return False
+        events = [objects["Event"].get(r.ref) for r in person.get_event_ref_list()]
+        return not (
+            person.get_parent_family_handle_list()
+            or person.get_media_list()
+            or person.get_citation_list()
+            or any(
+                not raw_note_type_matches(objects["Note"][h])
+                for h in person.get_note_list()
+                if h in objects["Note"]
+            )
+            or any(
+                e is not None
+                and not str(e.get_type()).startswith("_")
+                and (
+                    not e.get_date_object().is_empty()
+                    or e.get_place_handle()
+                    or e.get_description()
+                    or e.get_note_list()
+                    or e.get_citation_list()
+                )
+                for e in events
+            )
+        )
+
+    def _drop_stand_ins(self) -> None:
+        """« ? ? » du second arbre, remplacée partout : inutile de l'ajouter."""
+        for handle, families in self.replaced.items():
+            person = self.second["Person"][handle]
+            person.set_family_handle_list(
+                [h for h in person.get_family_handle_list() if h not in families]
+            )
+            if person.get_family_handle_list():
+                continue
+            self.dropped["Person"].add(handle)
+            for ref in person.get_event_ref_list():
+                self.dropped["Event"].add(ref.ref)
+                event = self.second["Event"].get(ref.ref)
+                self.dropped["Note"].update(event.get_note_list() if event else [])
+            self.dropped["Note"].update(person.get_note_list())
 
     def _name_the_rest(self, classes: Iterable[str] = CLASSES) -> None:
         """Un identifiant neuf pour une fiche du second arbre déjà pris ici."""
@@ -528,14 +625,19 @@ class Union:
                     )
 
     def _same_event(self, mine: Event, other: Event) -> bool:
-        place = other.get_place_handle()
-        place = self.handles.get(place, place)
+        other_place = other.get_place_handle()
+        place = self.handles.get(other_place, other_place)
         my_place = mine.get_place_handle()
         descriptions = (mine.get_description(), other.get_description())
         if int(mine.get_type()) in _ONCE:
             return (
                 dates_agree(mine.get_date_object(), other.get_date_object())
-                and (not place or not my_place or place == my_place)
+                and (
+                    not place
+                    or not my_place
+                    or place == my_place
+                    or self._same_town(my_place, other_place)
+                )
                 and (not all(descriptions) or descriptions[0] == descriptions[1])
             )
         return (
@@ -544,10 +646,49 @@ class Union:
             and descriptions[0] == descriptions[1]
         )
 
+    @staticmethod
+    def _place_parts(place: Any) -> list[str]:
+        """ELIE écrit « Blois, , , , , » quand il ne connaît que la commune."""
+        if place is None:
+            return []
+        title = place.get_title() or place.get_name().get_value()
+        return [part.strip() for part in title.split(",") if part.strip()]
+
+    def _same_town(self, mine: str, other: str) -> bool:
+        """« Villebrumier » et « Villebrumiez », « Blois » et
+        « Blois, Loir-et-Cher » : la même commune, écrite autrement."""
+        first = self._place_parts(self.first["Place"].get(mine))
+        second = self._place_parts(self.second["Place"].get(other))
+        if not first or not second:
+            return False
+        a, b = normalize(first[0]), normalize(second[0])
+        rest = [{normalize(p) for p in parts[1:]} for parts in (first, second)]
+        return (a == b or almost_same(a, b)) and (rest[0] <= rest[1] or rest[1] <= rest[0])
+
+    def _report_spelling(
+        self, mine: Event, other: Event, owner: Callable[[], tuple[str, str]]
+    ) -> None:
+        """Le lieu écrit autrement dans le second arbre : dit une fois."""
+        handles = (mine.get_place_handle(), other.get_place_handle())
+        if not all(handles) or self.handles.get(handles[1]) == handles[0]:
+            return
+        texts = [
+            ", ".join(self._place_parts(objects["Place"].get(handle)))
+            for objects, handle in zip((self.first, self.second), handles)
+        ]
+        if texts[0] == texts[1] or tuple(texts) in self.spellings:
+            return
+        self.spellings.add((texts[0], texts[1]))
+        person, name = owner()
+        self.result.differences.append(
+            Difference(person, name, "lieu", texts[0], texts[1], kept=texts[0])
+        )
+
     def _complete_event(
         self, handle: str, other: Event, owner: Callable[[], tuple[str, str]]
     ) -> None:
         mine = self._mine("Event", handle)
+        self._report_spelling(mine, other, owner)
         date, more = mine.get_date_object(), other.get_date_object()
         better = _precision(more) > _precision(date)
         if _tells_less(date, more):
@@ -574,7 +715,7 @@ class Union:
     def _event_text(self, event: Event, objects: dict[str, dict[str, Any]]) -> str:
         date = self.show_date(event.get_date_object())
         place = objects["Place"].get(event.get_place_handle())
-        title = (place.get_title() or place.get_name().get_value()) if place else ""
+        title = ", ".join(self._place_parts(place))
         return ", ".join(t for t in (date, title) if t) or "sans date ni lieu"
 
     def _merge_people(self) -> None:
@@ -583,7 +724,7 @@ class Union:
             name = display_name(mine)
             self._same_details(mine, other)
             self._events(mine, other, lambda f=first, n=name: (f, n))
-            if normalize(display_name(other)) != normalize(name):
+            if not _same_name(mine.get_primary_name(), other.get_primary_name()):
                 self.result.differences.append(
                     Difference(first, name, "nom", name, display_name(other))
                 )
@@ -618,6 +759,7 @@ class Union:
         self._match_records()
         self._match_places()
         self._match_families()
+        self._drop_stand_ins()
         self._name_the_rest()
         self._renumber_raw_notes(self._number_the_rest())
         # événements, notes et citations : seulement entre fiches réunies
@@ -635,6 +777,8 @@ class Union:
             for cls in CLASSES:
                 commit = getattr(db, f"commit_{cls.lower()}")
                 for handle, original in self.second[cls].items():
+                    if handle in self.dropped[cls]:
+                        continue
                     obj = translated(original, self.handles)
                     if handle in self.joined[cls]:
                         self._absorb(cls, self.handles[handle], obj)
@@ -652,7 +796,11 @@ class Union:
         result.people_merged = len(self.joined["Person"])
         result.families_merged = len(self.joined["Family"])
         result.places_merged = len(self.joined["Place"])
-        result.people_added = len(self.second["Person"]) - result.people_merged
+        result.people_added = (
+            len(self.second["Person"])
+            - result.people_merged
+            - len(self.dropped["Person"])
+        )
         result.families_added = len(self.second["Family"]) - result.families_merged
         self._report_parents()
         result.home_person = self._home_person()
@@ -685,24 +833,29 @@ class Union:
         """« DURAND » et « Durand » : un seul nom, avec ses accents."""
         name, more = mine.get_primary_name(), other.get_primary_name()
 
-        def text(n: Any) -> tuple:
-            return (
-                normalize(n.get_first_name()),
-                normalize(" ".join(s.get_surname() for s in n.get_surname_list())),
-                normalize(n.get_suffix() or ""),
-            )
-
         def accents(n: Any) -> int:
             return sum(ord(c) > 127 for c in n.get_first_name() + n.get_surname())
 
-        if text(name) != text(more):
+        if not _same_name(name, more):
             return
-        if accents(more) > accents(name) and len(name.get_surname_list()) == len(
-            more.get_surname_list()
+        if not _name_parts(name)[0]:
+            name.set_first_name(more.get_first_name())
+        if not _name_parts(name)[1]:
+            name.set_surname_list([Surname(s) for s in more.get_surname_list()])
+        checked = any(_checked(n) for n in (name, more))
+        pairs = list(zip(name.get_surname_list(), more.get_surname_list()))
+        if (
+            _name_parts(name) == _name_parts(more)
+            and accents(more) > accents(name)
+            and len(name.get_surname_list()) == len(more.get_surname_list())
         ):
             name.set_first_name(more.get_first_name())
-            for surname, better in zip(name.get_surname_list(), more.get_surname_list()):
+            for surname, better in pairs:
                 surname.set_surname(better.get_surname())
+        if checked and not _checked(name) and name.get_surname_list():
+            # « MOREL OK » : elle a vérifié cette fiche, la marque reste
+            last = name.get_surname_list()[-1]
+            last.set_surname(f"{last.get_surname()} OK")
         for part in ("suffix", "title", "call_name", "nick_name"):
             if not getattr(name, f"get_{part}")():
                 getattr(name, f"set_{part}")(getattr(more, f"get_{part}")())
@@ -729,10 +882,12 @@ class Union:
         for first, _second in self.pairs:
             person = self.db.get_person_from_handle(first)
             families = person.get_parent_family_handle_list()
-            if len(families) < 2:
-                continue
+            known = self.parents_before[first]
+            added = [h for h in families if h not in known]
+            if not known or not added:
+                continue  # déjà deux couples avant : ce n'est pas la réunion
             couples = []
-            for handle in families[:2]:
+            for handle in (known[0], added[0]):
                 family = self.db.get_family_from_handle(handle)
                 names = [
                     display_name(self.db.get_person_from_handle(h))
