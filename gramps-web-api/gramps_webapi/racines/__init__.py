@@ -24,7 +24,7 @@ racines_bp = Blueprint(
 # Les modules s'enregistrent sur racines_bp à l'import.
 from . import formats, local  # noqa: E402
 from .gedcom import routes as gedcom_routes  # noqa: E402
-from . import backup, coherence, duplicates  # noqa: E402
+from . import backup, coherence, duplicates, printing  # noqa: E402
 
 __all__ = ["racines_bp", "init_racines", "__version__"]
 
