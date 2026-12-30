@@ -4,6 +4,8 @@ import {en} from '../lib/arbre-dessine.mjs'
 
 export default {
   titre: 'Comprendre son arbre',
+  vignette: 1,
+  cadrage: '1920:1080:0:0',
   resume: 'Ascendant, descendant, génération : les mots à connaître, en images.',
   sansApplication: true,
   jouer(v) {

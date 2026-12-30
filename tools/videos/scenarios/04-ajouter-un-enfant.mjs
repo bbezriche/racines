@@ -8,6 +8,7 @@ const N = {
 
 export default {
   titre: 'Ajouter un enfant',
+  vignette: 1,
   resume: 'Pour ajouter un descendant : un fils, une fille, un petit-enfant.',
   async jouer(v, {page}) {
     v.titre('Ajouter un enfant dans votre arbre.')

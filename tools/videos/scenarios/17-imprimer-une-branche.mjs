@@ -2,9 +2,9 @@ import {menu, texte} from '../lib/gestes.mjs'
 
 export default {
   titre: 'Imprimer une branche',
+  vignette: 1,
   resume: 'Mettre tout ou partie de l’arbre sur papier, ou en fichier PDF.',
   exige: 'gramps-web/src/views/RacinesViewPrint.js',
-  vignette: -2,
   async jouer(v, {page}) {
     const vue = page.locator('racines-view-print')
     const pret = async () => {

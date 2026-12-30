@@ -2,6 +2,7 @@ import {menu, texte} from '../lib/gestes.mjs'
 
 export default {
   titre: 'Chercher une personne',
+  vignette: 2,
   resume: 'Retrouver quelqu’un en tapant le début de son nom, et lire sa fiche.',
   async jouer(v, {page}) {
     const recherche = page.locator('racines-search-box').filter({visible: true}).first()

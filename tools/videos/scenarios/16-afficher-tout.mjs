@@ -2,6 +2,7 @@ import {menu, texte, vert, bouton} from '../lib/gestes.mjs'
 
 export default {
   titre: 'Voir tout l’arbre d’un coup',
+  vignette: 2,
   resume: 'Toute la famille sur une seule page, avec le bouton « Afficher tout ».',
   exige: 'gramps-web/src/views/RacinesViewFullTree.js',
   async jouer(v, {page}) {

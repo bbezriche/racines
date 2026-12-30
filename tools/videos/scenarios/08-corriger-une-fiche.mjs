@@ -2,6 +2,7 @@ import {menu, texte, crayon, champ, vert, boutonCroix} from '../lib/gestes.mjs'
 
 export default {
   titre: 'Corriger ou compléter une fiche',
+  vignette: 5,
   resume: 'Changer une date, puis ajouter un moment de la vie : un métier, un mariage…',
   async jouer(v, {page}) {
     // la barre des événements : lier, ajouter, modifier…

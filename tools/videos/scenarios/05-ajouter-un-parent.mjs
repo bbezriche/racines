@@ -3,6 +3,7 @@ import {en, nouveau} from '../lib/arbre-dessine.mjs'
 
 export default {
   titre: 'Ajouter un père ou une mère',
+  vignette: 1,
   resume: 'Pour ajouter un ascendant et remonter d’une génération.',
   async jouer(v, {page}) {
     v.titre('Ajouter un père, ou une mère, pour remonter dans le temps.')

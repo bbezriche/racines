@@ -2,6 +2,7 @@ import {menu, texte, bouton} from '../lib/gestes.mjs'
 
 export default {
   titre: 'Sauvegarder',
+  vignette: 1,
   resume: 'Ce qui se passe vraiment quand vous cliquez sur « Sauvegarder maintenant ».',
   async jouer(v, {page}) {
     v.titre('La sauvegarde. Que se passe-t-il, quand vous cliquez sur Sauvegarder maintenant ?')

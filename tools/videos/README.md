@@ -36,7 +36,7 @@ Le premier texte s'affiche sous l'écran, le second est dit et sous-titré. Le g
 - `v.retenir` : la carte finale. Ses lignes sont reprises sous la vidéo dans la page.
 - `arbre` : `{vide}`, `{doublon}`, `{sansPhotos}`… choisit l'arbre de départ.
 - `exige` : un fichier de l'application sans lequel la vidéo est sautée (fonction pas encore fusionnée).
-- `vignette` : le numéro de la scène montrée dans la liste (par défaut, la dernière avant « À retenir »).
+- `vignette` : le numéro (à partir de 0, sans compter le titre) de la scène montrée dans la liste. Par défaut, la dernière où l'on clique. `cadrage` change la découpe (largeur:hauteur:x:y).
 
 Une nouvelle vidéo se range dans la page par la liste `PARTIES` de `lib/page.mjs`.
 

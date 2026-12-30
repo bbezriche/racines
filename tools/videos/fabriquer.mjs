@@ -362,7 +362,7 @@ if (!seulTourner) {
     for (const sc of tous) {
       const film = path.join(TRAVAIL, sc.id, 'film.json')
       if (!fs.existsSync(film) || !fs.existsSync(path.join(SORTIE, `${sc.id}.mp4`))) continue
-      films[sc.id] = {...JSON.parse(fs.readFileSync(film, 'utf-8')), vignette: sc.vignette}
+      films[sc.id] = {...JSON.parse(fs.readFileSync(film, 'utf-8')), vignette: sc.vignette, cadrage: sc.cadrage}
       minuter(films[sc.id])
     }
     ecrirePage(films, SORTIE, ICI, ROOT)

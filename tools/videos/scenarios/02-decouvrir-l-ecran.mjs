@@ -2,6 +2,7 @@ import {menu, texte, bouton} from '../lib/gestes.mjs'
 
 export default {
   titre: 'Découvrir l’écran',
+  vignette: 6,
   resume: 'Où se trouvent les choses, et comment ne jamais se perdre.',
   async jouer(v, {page}) {
     const tour = nom => page.locator(`[data-tour="${nom}"]`).filter({visible: true}).first()

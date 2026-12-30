@@ -2,6 +2,7 @@ import {menu, texte, carte, triangle} from '../lib/gestes.mjs'
 
 export default {
   titre: 'Se déplacer dans l’arbre',
+  vignette: 3,
   resume: 'Voir les ancêtres, les descendants, et passer d’une personne à l’autre.',
   async jouer(v, {page}) {
     v.titre('Se déplacer dans votre arbre.')

@@ -3,6 +3,7 @@ import {en, nouveau} from '../lib/arbre-dessine.mjs'
 
 export default {
   titre: 'Ajouter un mari ou une femme',
+  vignette: 0,
   resume: 'Dans Racines, le mari ou la femme s’appelle le « conjoint ».',
   async jouer(v, {page}) {
     v.titre('Ajouter un mari, ou une femme.')

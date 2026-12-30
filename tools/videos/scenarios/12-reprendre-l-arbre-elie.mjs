@@ -5,6 +5,7 @@ import {gedcom} from '../lib/famille.mjs'
 
 export default {
   titre: 'Reprendre votre arbre d’ELIE',
+  vignette: 3,
   resume: 'Faire entrer dans Racines tout ce que vous avez déjà saisi.',
   arbre: {vide: true},
   async jouer(v, {page, dataDir}) {

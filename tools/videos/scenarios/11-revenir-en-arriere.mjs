@@ -3,6 +3,7 @@ import {api} from '../lib/racines.mjs'
 
 export default {
   titre: 'Réparer une erreur',
+  vignette: 2,
   resume: 'Revenir à une sauvegarde : votre arbre redevient comme avant.',
   async jouer(v, {page}) {
     v.titre('Vous avez fait une bêtise ? Pas de panique.')

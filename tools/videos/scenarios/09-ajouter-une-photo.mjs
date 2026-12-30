@@ -4,6 +4,7 @@ import {fichierPhoto, imageDessinee} from '../lib/racines.mjs'
 
 export default {
   titre: 'Ajouter une photo',
+  vignette: 3,
   resume: 'Mettre un visage sur une fiche.',
   arbre: {sansPhotos: ['Antoine']},
   async jouer(v, {page, context, dataDir}) {

@@ -49,12 +49,15 @@ export function ecrirePage(films, sortie, ici, racine) {
     videos: ids.map(id => {
       const film = films[id]
       const mp4 = path.join(sortie, `${id}.mp4`)
+      // la vignette : juste avant un clic, quand l'écran est agrandi, sans la légende
       const utiles = film.scenes.filter(s => !['titre', 'retenir'].includes(s.type))
-      const scene = utiles.at(film.vignette ?? -1)
-      const image = (t, nom_, l) =>
-        execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(t), '-i', mp4, '-frames:v', '1', '-vf', `scale=${l}:-2`, '-q:v', '4', path.join(images, nom_)])
-      image(scene.debut + scene.duree - 0.45, `${id}.jpg`, 480)
-      image(film.scenes[0].duree - 0.45, `${id}-titre.jpg`, 1280)
+      const cliquees = utiles.filter(s => s.clics?.length)
+      const scene = film.vignette === undefined ? (cliquees.at(-1) ?? utiles.at(-1)) : utiles.at(film.vignette)
+      const instant = scene.clics?.length ? scene.clics.at(-1) - 0.05 : scene.duree - 0.45
+      const image = (t, nom_, filtre) =>
+        execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(t), '-i', mp4, '-frames:v', '1', '-vf', filtre, '-q:v', '4', path.join(images, nom_)])
+      image(scene.debut + instant, `${id}.jpg`, film.cadrage ? `crop=${film.cadrage},scale=480:270` : 'crop=1440:810:240:60,scale=480:270')
+      image(film.scenes[0].duree - 0.45, `${id}-titre.jpg`, 'scale=1280:-2')
       return {
         id,
         titre: film.titre,
