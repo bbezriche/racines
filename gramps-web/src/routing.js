@@ -138,6 +138,7 @@ export const PAGE_TITLES = {
   doublons: 'Doublons possibles',
   sauvegardes: 'Sauvegardes',
   'plus-outils': "Plus d'outils",
+  imprimer: 'Imprimer une branche',
 }
 
 // Pages listed under "Lists" in the main menu

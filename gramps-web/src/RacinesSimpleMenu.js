@@ -22,6 +22,8 @@ import {
   mdiImageMultiple,
   mdiImageMultipleOutline,
   mdiMagnify,
+  mdiPrinter,
+  mdiPrinterOutline,
 } from '@mdi/js'
 import {sharedStyles} from './SharedStyles.js'
 import {GrampsjsAppStateMixin} from './mixins/GrampsjsAppStateMixin.js'
@@ -100,6 +102,13 @@ export const SIMPLE_MENU = [
     pages: ['medialist', 'media', 'new_media'],
     label: 'Photos',
     icons: [mdiImageMultipleOutline, mdiImageMultiple],
+  },
+  {
+    id: 'print',
+    href: '/imprimer',
+    pages: ['imprimer'],
+    label: 'Imprimer',
+    icons: [mdiPrinterOutline, mdiPrinter],
   },
   {
     id: 'add',

@@ -10,6 +10,7 @@ export const RACINES_PAGES = {
   doublons: 'Doublons possibles',
   sauvegardes: 'Sauvegardes',
   'plus-outils': "Plus d'outils",
+  imprimer: 'Imprimer une branche',
 }
 
 // --- Settings --------------------------------------------------------------

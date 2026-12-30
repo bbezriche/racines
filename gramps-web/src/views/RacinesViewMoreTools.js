@@ -22,6 +22,7 @@ import {
   mdiCogOutline,
   mdiMapMarkerPath,
   mdiViewDashboardOutline,
+  mdiPrinterOutline,
 } from '@mdi/js'
 import {GrampsjsView} from './GrampsjsView.js'
 import {racinesStyles} from '../RacinesStyles.js'
@@ -42,7 +43,7 @@ export const MORE_TOOLS = [
     ],
   },
   {
-    title: 'Importer et exporter',
+    title: 'Importer, exporter, imprimer',
     items: [
       [
         '/importer',
@@ -55,6 +56,12 @@ export const MORE_TOOLS = [
         mdiDownloadOutline,
         'Exporter mon arbre',
         'Fichier GEDCOM pour un autre logiciel',
+      ],
+      [
+        '/imprimer',
+        mdiPrinterOutline,
+        'Imprimer une branche',
+        'Sur papier ou en PDF, avec un aperçu',
       ],
     ],
   },
