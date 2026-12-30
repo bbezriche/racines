@@ -10,7 +10,7 @@ Fabrique les vidéos tutoriels de Racines.
   --planche               en plus, une planche d'images par vidéo (relecture)
   --sortie DOSSIER        (défaut : tools/videos/sortie)
   --travail DOSSIER       (défaut : tools/videos/travail)
-  --paralleles N          (défaut : 3)
+  --paralleles N          (défaut : 3 ; compter 2 Go de mémoire chacun)
 
 RACINES_APPLICATION=/chemin filme une autre copie du dépôt (une branche).
 
@@ -292,7 +292,7 @@ async function monter(sc) {
     'ffmpeg',
     ['-v', 'error', '-y', '-f', 'mjpeg', '-framerate', String(IPS), '-i', '-',
       '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', son,
-      '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-tune', 'animation', '-pix_fmt', 'yuv420p',
+      '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-threads', '3', '-tune', 'animation', '-pix_fmt', 'yuv420p',
       '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
       '-g', '150', '-af', 'loudnorm=I=-17:TP=-1.5:LRA=9', '-ar', '48000', '-c:a', 'aac', '-b:a', '96k',
       '-metadata', `title=${film.titre}`, '-metadata:s:a:0', 'language=fra',

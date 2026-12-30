@@ -9,6 +9,7 @@ Modèle : hexgrad/Kokoro-82M (Apache 2.0) ; voix tirée du corpus SIWIS (CC-BY 4
 
 import json
 import os
+import re
 import sys
 import urllib.request
 from pathlib import Path
@@ -19,6 +20,8 @@ from kokoro_onnx import Kokoro
 
 BASE = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/"
 MODELE = Path(os.environ.get("RACINES_VOIX", Path.home() / "voix"))
+# Mots que la voix prendrait pour de l'anglais, écrits comme ils se disent
+PRONONCER = {"Berthe": "Berte", "Windows": "Ouine-doze", "mail": "mèl"}
 DEBIT = 0.92  # un peu plus lent que la parole ordinaire
 
 
@@ -45,6 +48,12 @@ def main():
         return
     voix = charger()
     for cle, texte in reste.items():
+        for mot, oral in PRONONCER.items():
+            texte = re.sub(rf"\b{mot}\b", oral, texte)
+        sons = voix.tokenizer.phonemize(texte, "fr-fr")
+        if "(" in sons:
+            # un code de langue serait lu à voix haute
+            raise SystemExit(f"Mot étranger à ajouter dans PRONONCER : {texte} => {sons}")
         son, hz = voix.create(texte, voice="ff_siwis", speed=DEBIT, lang="fr-fr")
         utile = np.flatnonzero(np.abs(son) > 0.01)
         son = son[max(0, utile[0] - 1200) : utile[-1] + 3600]
