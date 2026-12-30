@@ -54,10 +54,6 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
         run: python -m pytest tests -q
-      - name: Mise à jour proposée au démarrage (bout en bout, faux GitHub, clé d'essai)
-        env:
-          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
-        run: python desktop/e2e/mise_a_jour.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -72,6 +68,10 @@ jobs:
           npm ci
           npm test
           npm run build
+      - name: Mise à jour proposée au démarrage (bout en bout, faux GitHub, clé d'essai)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+        run: python desktop/e2e/mise_a_jour.py
       - name: Scénario de bout en bout (vrai lanceur, Chromium)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
