@@ -6,7 +6,11 @@ ne dépend pas du système), en thème clair puis sombre, et relève tout texte
 visible, infobulle, étiquette ou texte d'aide qui contient de l'anglais.
 
   node desktop/e2e/francais.mjs [--python python3] [--keep] [--rapport f.json]
-                                [--captures dossier]
+                                [--captures dossier] [--serveur-anglais]
+
+--serveur-anglais : le serveur répond en anglais aux demandes de traduction
+(catalogue de Gramps introuvable, comme sur certains PC) ; l'interface doit
+rester en français grâce à sa copie des traductions.
 
 Vérifie aussi que la bascule clair / sombre est là, dans le bon état, sur
 chaque écran (elle sert à passer en sombre pour le second tour).
@@ -41,6 +45,9 @@ function arg(name, fallback) {
 const python = arg('--python', process.env.RACINES_PYTHON || 'python3')
 const rapport = arg('--rapport', null)
 const keep = process.argv.includes('--keep')
+// Pire des cas : le serveur ne trouve pas le catalogue français de Gramps et
+// renvoie les textes en anglais (ce qui arrivait sur un PC Windows)
+const serverEnglish = process.argv.includes('--serveur-anglais')
 // ~200 captures (53 écrans, clair et sombre) : hors du dépôt par défaut
 const SHOTS = path.resolve(
   arg('--captures', path.join(os.tmpdir(), 'racines-captures-francais'))
@@ -77,6 +84,13 @@ const ENGLISH = new Set(
   welcome hello thanks thank sorry plugin plugins board done feature
   features media upload uploads browse dashboard`.split(/\s+/)
 )
+// Plus les ~2 400 mots que seul l'anglais connaît, tirés des catalogues de
+// Gramps et de l'interface (voir mots_anglais.py)
+for (const w of JSON.parse(
+  fs.readFileSync(path.join(HERE, 'mots-anglais.json'), 'utf-8')
+))
+  ENGLISH.add(w)
+
 // mots identiques en français (ou noms propres), à ne pas signaler
 const SAME = new Set(
   `date dates note notes type types total options option description
@@ -86,7 +100,7 @@ const SAME = new Set(
   parent province religion village internet latitude longitude image
   images documentation forum action actions menu ok gedcom pdf csv ftp
   wikidata openstreetmap gramps racines elie geneanet descendants parents
-  public import associations file`.split(/\s+/)
+  public import associations file civil association change`.split(/\s+/)
 )
 
 function englishWords(text) {
@@ -217,7 +231,7 @@ async function go(page, route) {
 
 // Clique tour à tour sur chaque onglet visible de l'écran (à travers les
 // shadow roots) et relève chaque onglet.
-async function visitTabs(page, record, name, theme) {
+async function visitTabs(page, record, name, theme, dialogs = false) {
   const count = await page.evaluate(() => {
     const tabs = []
     const walk = root => {
@@ -240,6 +254,76 @@ async function visitTabs(page, record, name, theme) {
     await page.evaluate(j => window.__racinesTabs[j]?.click(), i)
     await page.waitForTimeout(700)
     await record(`${name}-onglet${i + 1}`, `${theme}-${name}-onglet${i + 1}`)
+    if (dialogs) await visitDialogs(page, record, `${name}-onglet${i + 1}`)
+  }
+  if (dialogs && count === 0) await visitDialogs(page, record, name)
+}
+
+// Ouvre chaque liste déroulante visible et relève ses choix
+async function openSelects(page, record, name) {
+  const count = await page.evaluate(() => {
+    const selects = []
+    const walk = root => {
+      for (const el of root.querySelectorAll('*')) {
+        try {
+          if (
+            /^MD-(FILLED|OUTLINED)-SELECT$/.test(el.tagName) &&
+            el.checkVisibility()
+          )
+            selects.push(el)
+        } catch {}
+        if (el.shadowRoot) walk(el.shadowRoot)
+      }
+    }
+    walk(document.body)
+    window.__racinesSelects = selects
+    return selects.length
+  })
+  for (let i = 0; i < Math.min(count, 10); i++) {
+    await page.evaluate(j => {
+      const el = window.__racinesSelects[j]
+      el?.focus()
+      el?.click()
+    }, i)
+    await page.waitForTimeout(700)
+    await record(`${name}-liste${i + 1}`, null)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(300)
+  }
+}
+
+// En modification, ouvre tour à tour chaque fenêtre des boutons « + »,
+// « crayon »… de l'onglet (ajouter un nom, un évènement, un enfant…), la
+// relève puis la referme.
+async function visitDialogs(page, record, name) {
+  const count = await page.evaluate(() => {
+    const buttons = []
+    const walk = root => {
+      for (const el of root.querySelectorAll('*')) {
+        try {
+          if (
+            el.tagName === 'MD-ICON-BUTTON' &&
+            el.classList.contains('edit') &&
+            !el.disabled &&
+            // ni « Enlever » ni « Supprimer » : on relève, on ne casse rien
+            !/Enlever|Supprimer/.test(el.getAttribute('title') ?? '') &&
+            el.checkVisibility()
+          )
+            buttons.push(el)
+        } catch {}
+        if (el.shadowRoot) walk(el.shadowRoot)
+      }
+    }
+    walk(document.body)
+    window.__racinesButtons = buttons
+    return buttons.length
+  })
+  for (let i = 0; i < Math.min(count, 8); i++) {
+    await page.evaluate(j => window.__racinesButtons[j]?.click(), i)
+    await page.waitForTimeout(900)
+    await record(`${name}-fenetre${i + 1}`, null)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(400)
   }
 }
 
@@ -284,7 +368,29 @@ async function main() {
     locale: 'en-US',
     reducedMotion: 'reduce',
   })
+  // relevé des textes demandés à la traduction sans en avoir une, même ceux
+  // d'un écran qui n'est pas affiché (voir GrampsjsAppStateMixin._)
+  await context.addInitScript(() => {
+    window.__racinesMissing = new Set()
+  })
+  if (serverEnglish) {
+    await context.route('**/api/translations/**', async route => {
+      const response = await route.fetch()
+      const body = await response.json()
+      const english = Array.isArray(body)
+        ? body.map(t => ({...t, translation: t.original}))
+        : body
+      await route.fulfill({response, json: english})
+    })
+  }
   const page = await context.newPage()
+  const missing = new Set()
+  const collectMissing = async () => {
+    const keys = await page
+      .evaluate(() => [...(window.__racinesMissing ?? [])])
+      .catch(() => [])
+    keys.forEach(k => missing.add(k))
+  }
   const findings = {}
   const allTexts = {}
   const errors = []
@@ -304,7 +410,8 @@ async function main() {
           if (!findings[t].ecrans.includes(name)) findings[t].ecrans.push(name)
         }
       }
-      await page.screenshot({path: path.join(SHOTS, `${shotName}.png`)})
+      if (shotName)
+        await page.screenshot({path: path.join(SHOTS, `${shotName}.png`)})
     }
     await record('accueil-visite')
     await page
@@ -327,6 +434,14 @@ async function main() {
         })
       },
       [ged.toString('base64'), 'elie.ged']
+    )
+    await page.reload()
+    await page.waitForTimeout(3000)
+    // une personne de départ, pour que l'arbre et ses vues soient remplis
+    await page.evaluate(() =>
+      document
+        .querySelector('gramps-js')
+        ?.appState?.updateSettings({homePerson: 'I0001'}, true)
     )
     await page.reload()
     await page.waitForTimeout(3000)
@@ -430,12 +545,26 @@ async function main() {
           )
         if (theme === 'clair') {
           await visitTabs(page, record, name, theme)
+          // formulaires : listes déroulantes (types d'évènement, de lieu…)
+          // et options cachées de la date
+          if (name.startsWith('nouv')) {
+            await openSelects(page, record, name)
+            const more = page
+              .getByText("Plus d'options")
+              .filter({visible: true})
+            if (await more.count()) {
+              await more.first().click()
+              await page.waitForTimeout(600)
+              await record(`${name}-options`, null)
+              await openSelects(page, record, `${name}-options`)
+            }
+          }
           // fiches : le mode modification et ses onglets
           if (name.startsWith('fiche-')) {
             if (await clickDeep(page, 'md-fab')) {
               await page.waitForTimeout(1000)
               await record(`${name}-modifier`, `${theme}-${name}-modifier`)
-              await visitTabs(page, record, `${name}-modifier`, theme)
+              await visitTabs(page, record, `${name}-modifier`, theme, true)
             }
             await page.keyboard.press('Escape')
           }
@@ -452,6 +581,39 @@ async function main() {
         await page.waitForTimeout(600)
         await record('menu-ajouter', `${theme}-menu-ajouter`)
         await page.keyboard.press('Escape')
+      }
+      if (theme === 'clair') {
+        // menu du compte (réglages, déconnexion…)
+        if (
+          await clickDeep(
+            page,
+            'grampsjs-settings-menu md-icon-button, #button-settings'
+          )
+        ) {
+          await page.waitForTimeout(600)
+          await record('menu-compte', null)
+          await page.keyboard.press('Escape')
+        }
+        // filtres d'une liste
+        await go(page, '/people')
+        const filtrer = page.getByText('Filtrer').filter({visible: true})
+        if (await filtrer.count()) {
+          await filtrer.first().click()
+          await page.waitForTimeout(800)
+          await record('personnes-filtres', `${theme}-personnes-filtres`)
+          await openSelects(page, record, 'personnes-filtres')
+          await page.keyboard.press('Escape')
+        }
+        // personnaliser l'arbre
+        await go(page, '/tree')
+        const perso = page.getByText('Personnaliser').filter({visible: true})
+        if (await perso.count()) {
+          await perso.first().click()
+          await page.waitForTimeout(800)
+          await record('arbre-personnaliser', `${theme}-arbre-personnaliser`)
+          await openSelects(page, record, 'arbre-personnaliser')
+          await page.keyboard.press('Escape')
+        }
       }
       // les onglets de l'arbre
       await go(page, '/tree')
@@ -474,9 +636,15 @@ async function main() {
       }
     }
   } finally {
+    await collectMissing()
     await browser.close()
     await stopLauncher(launcher, dataDir)
     if (!keep) fs.rmSync(dataDir, {recursive: true, force: true})
+  }
+  for (const key of missing) {
+    const words = englishWords(key)
+    if (words.length && !findings[key])
+      findings[key] = {mots: [...new Set(words)], ecrans: ['(sans traduction)']}
   }
   const list = Object.entries(findings).sort(
     (a, b) => b[1].ecrans.length - a[1].ecrans.length

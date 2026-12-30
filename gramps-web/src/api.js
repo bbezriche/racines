@@ -1154,6 +1154,14 @@ export class Auth {
 
 // With `etag`, the request is conditional: an unchanged resource returns
 // `{notModified: true}` with the response headers and no data.
+// RACINES: langue des fiches renvoyées par l'API (voir apiGet)
+export function racinesWithLocale(endpoint) {
+  if (!/[?&]profile=/.test(endpoint) || /[?&]locale=/.test(endpoint)) {
+    return endpoint
+  }
+  return `${endpoint}&locale=fr`
+}
+
 export async function apiGet(auth, endpoint, {etag} = {}) {
   let status
   let resJson
@@ -1169,7 +1177,10 @@ export async function apiGet(auth, endpoint, {etag} = {}) {
       // Auth failures fall through to the backend; a tree mismatch must not.
       if (error instanceof TreeMismatchError) throw error
     }
-    const resp = await fetch(`${__APIHOST__}${endpoint}`, {
+    // RACINES: une fiche demandée sans langue (« profile=… ») arrive en
+    // anglais (« February 14, 1752 », « Birth ») : toujours en français
+    const url = racinesWithLocale(endpoint)
+    const resp = await fetch(`${__APIHOST__}${url}`, {
       method: 'GET',
       headers,
     })
