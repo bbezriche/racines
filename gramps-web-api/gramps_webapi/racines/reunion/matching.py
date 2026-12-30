@@ -24,6 +24,7 @@ from ..duplicates.engine import (
     PlaceNames,
     Veto,
     _blocks,
+    _first_keys,
     date_value,
     first_names_value,
     load_records,
@@ -96,7 +97,15 @@ def _prefixed(record: PersonRecord) -> PersonRecord:
         father=mark(record.father),
         mother=mark(record.mother),
         spouses=[SECOND + h for h in record.spouses],
+        other_parents=[(mark(f), mark(m)) for f, m in record.other_parents],
     )
+
+
+def _with_each_parents(record: PersonRecord) -> Iterator[PersonRecord]:
+    """La fiche, puis la même avec chacun de ses autres couples de parents."""
+    yield record
+    for father, mother in record.other_parents:
+        yield replace(record, father=father, mother=mother)
 
 
 class Matcher:
@@ -112,7 +121,8 @@ class Matcher:
         self.comparator = Comparator(self.records, _BothPlaces(first, second))
         self.children: dict[str, list[str]] = {}
         for record in self.records.values():
-            for parent in (record.father, record.mother):
+            couples = [(record.father, record.mother), *record.other_parents]
+            for parent in dict.fromkeys(p for couple in couples for p in couple):
                 if parent:
                     self.children.setdefault(parent, []).append(record.handle)
 
@@ -121,9 +131,17 @@ class Matcher:
     def _direct(self) -> list[Match]:
         found = []
         blocks = _blocks(self.first.values())
+        letters = {handle: _first_keys(record) for handle, record in self.first.items()}
         for p2 in self.second.values():
             candidates = []
-            for p1 in blocks.get(p2.name.surname_key, []):
+            namesakes = {
+                p1.handle: p1 for key in p2.name.keys for p1 in blocks.get(key, [])
+            }
+            initials = _first_keys(p2)
+            for p1 in namesakes.values():
+                # un prénom commun commence forcément par la même lettre
+                if initials and letters[p1.handle] and not initials & letters[p1.handle]:
+                    continue
                 compared = self._compare(p1, p2)
                 if compared is not None and compared[0] >= SUGGESTED:
                     candidates.append((compared[0], p1.handle, compared[1]))
@@ -131,10 +149,13 @@ class Matcher:
             if same is not None and self._same_first_name(same, p2):
                 # les deux arbres viennent d'un même fichier : même fiche
                 candidates = [(1.0, same.handle, ["même fiche dans les deux arbres"])]
-            candidates.sort(key=lambda c: (-c[0], c[1]))
+            exact = {c[1]: self._same_birthday(self.first[c[1]], p2) for c in candidates}
+            candidates.sort(key=lambda c: (not exact[c[1]], -c[0], c[1]))
             for rank, (score, handle, reasons) in enumerate(candidates):
-                ambiguous = len(candidates) > 1 and (
-                    rank > 0 or score - candidates[1][0] < AMBIGUOUS_GAP
+                ambiguous = rank > 0 or (
+                    len(candidates) > 1
+                    and score - candidates[1][0] < AMBIGUOUS_GAP
+                    and exact[handle] == exact[candidates[1][1]]
                 )
                 found.append(
                     Match(
@@ -152,10 +173,12 @@ class Matcher:
         self, p1: PersonRecord, p2: PersonRecord
     ) -> tuple[float, list[str]] | None:
         """Note et raisons, None si ce ne peut pas être la même personne."""
-        try:
-            return self.comparator.compare(p1, p2)
-        except Veto:
-            pass
+        for one in _with_each_parents(p1):
+            for two in _with_each_parents(p2):
+                try:
+                    return self.comparator.compare(one, two)
+                except Veto:
+                    pass
         # même nom et même date de naissance, mais des parents écrits
         # autrement (nom d'épouse au lieu du nom de jeune fille) : à montrer
         if not (p1.birth and p2.birth) or p1.birth != p2.birth or not p1.birth.day:
@@ -170,15 +193,24 @@ class Matcher:
         return score, [*reasons, OTHER_PARENTS]
 
     @staticmethod
-    def _flag_rivals(found: list[Match]) -> None:
+    def _same_birthday(p1: PersonRecord, p2: PersonRecord) -> bool:
+        """Nés le même jour, écrit en entier : cela départage deux homonymes."""
+        return bool(p1.birth and p1.birth.precise and p1.birth.day) and p1.birth == p2.birth
+
+    def _flag_rivals(self, found: list[Match]) -> None:
         """Deux fiches du second arbre pour une seule du premier : à vérifier."""
         best: dict[str, list[Match]] = {}
         for match in found:
             best.setdefault(match.first, []).append(match)
         for rivals in best.values():
-            rivals.sort(key=lambda m: -m.score)
+            exact = {
+                m.second: self._same_birthday(self.records[m.first], self.records[m.second])
+                for m in rivals
+            }
+            rivals.sort(key=lambda m: (not exact[m.second], -m.score))
             if len(rivals) > 1 and rivals[0].score - rivals[1].score < AMBIGUOUS_GAP:
-                for match in rivals:
+                alone = exact[rivals[0].second] and not exact[rivals[1].second]
+                for match in rivals[1:] if alone else rivals:
                     match.sure = False
 
     @staticmethod
@@ -190,10 +222,12 @@ class Matcher:
     def _relatives(self, match: Match) -> Iterator[tuple[str, str, str]]:
         """Paires de proches de même place autour d'une personne reconnue."""
         p1, p2 = self.records[match.first], self.records[match.second]
-        for relation in ("father", "mother"):
-            h1, h2 = getattr(p1, relation), getattr(p2, relation)
-            if h1 and h2:
-                yield relation, h1, h2
+        for one in _with_each_parents(p1):
+            for two in _with_each_parents(p2):
+                for relation in ("father", "mother"):
+                    h1, h2 = getattr(one, relation), getattr(two, relation)
+                    if h1 and h2:
+                        yield relation, h1, h2
         for h1 in p1.spouses:
             for h2 in p2.spouses:
                 yield "spouse", h1, h2
@@ -205,9 +239,26 @@ class Matcher:
         """Le proche d'une personne reconnue est-il aussi dans les deux arbres ?"""
         p1, p2 = self.records[h1], self.records[h2]
         reason = _RELATIONS[relation].format(of if relation == "spouse" else de(of))
+        nameless = [p for p in (p1, p2) if p.name.unknown]
+        if nameless and any(len(p.spouses) > 1 for p in nameless):
+            # une seule fiche « ? ? » sert à plusieurs couples : elle ne
+            # désigne personne en particulier
+            return None
+        if len(nameless) == 1:
+            # on n'a qu'un père : « ? ? » est celui que l'autre arbre nomme
+            if (
+                relation not in ("father", "mother")
+                or not self._same_sex(p1, p2)
+                or not self._says_nothing(nameless[0])
+            ):
+                return None
+            return Match(h1, h2, 0.8, True, [reason, "sans nom dans un des deux arbres"])
         first = first_names_value(p1.name.first_tokens, p2.name.first_tokens)
         try:
-            score, reasons = self.comparator.compare(p1, p2)
+            compared = self._compare(p1, p2)
+            if compared is None or OTHER_PARENTS in compared[1]:
+                raise Veto
+            score, reasons = compared
         except Veto:
             # même prénom et même place dans la famille, mais quelque chose
             # diffère (nom de jeune fille, date) : à elle de dire
@@ -259,7 +310,20 @@ class Matcher:
         return p1.gender == p2.gender or Person.UNKNOWN in (p1.gender, p2.gender)
 
     @staticmethod
-    def _difference(p1: PersonRecord, p2: PersonRecord) -> str:
+    def _says_nothing(person: PersonRecord) -> bool:
+        """Ni date, ni lieu, ni parents : rien ne contredit un nom."""
+        return not any(
+            (
+                person.birth,
+                person.birth_place,
+                person.death,
+                person.death_place,
+                person.father,
+                person.mother,
+            )
+        )
+
+    def _difference(self, p1: PersonRecord, p2: PersonRecord) -> str:
         try:
             name_value(p1.name, p2.name)
         except Veto:
@@ -274,6 +338,13 @@ class Matcher:
                     date_value(d1, d2)
             except Veto:
                 return f"mais dates de {label} différentes ({d1.year} / {d2.year})"
+        for parent in ("father", "mother"):
+            h1, h2 = getattr(p1, parent), getattr(p2, parent)
+            try:
+                if h1 and h2:
+                    name_value(self.records[h1].name, self.records[h2].name)
+            except Veto:
+                return OTHER_PARENTS
         return "mais des informations différentes"
 
     # -- résultat -----------------------------------------------------------

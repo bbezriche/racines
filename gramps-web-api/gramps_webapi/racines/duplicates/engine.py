@@ -27,6 +27,8 @@ from __future__ import annotations
 import re
 
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
+from functools import cached_property, lru_cache
 from typing import Iterable
 
 from gramps.gen.db.base import DbReadBase
@@ -48,6 +50,8 @@ TOLERANCE_EXACT = 1
 TOLERANCE_APPROX = 5
 OPEN_RANGE = 50  # « avant 1750 » = entre 1700 et 1750
 MAX_ANCESTOR_DEPTH = 30
+LONG_WORD = 7  # lettres : en dessous, une seule change le lieu (« Lens », « Sens »)
+ALMOST_SAME = 0.88
 
 PLACE_STOPWORDS = {
     "SAINT",
@@ -102,6 +106,30 @@ class NameInfo:
     first_norm: str
     first_tokens: tuple[str, ...]
     suffix: str
+    # « GALYS OU GALIS » : chaque écriture du nom et sa clé phonétique
+    spellings: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def unknown(self) -> bool:
+        """Neither a surname nor a given name (« ? ? »)."""
+        return not self.surname_norm and not self.first_norm
+
+    @cached_property
+    def norms(self) -> frozenset[str]:
+        """Every known spelling of the surname."""
+        return frozenset(norm for norm, _ in self.spellings if norm)
+
+    @cached_property
+    def sounds(self) -> frozenset[str]:
+        """The phonetic keys, without the empty one."""
+        return frozenset(key for key in self.keys if key)
+
+    @cached_property
+    def keys(self) -> tuple[str, ...]:
+        """The phonetic keys of the surname, each one once."""
+        return tuple(dict.fromkeys(key for _, key in self.spellings)) or (
+            self.surname_key,
+        )
 
 
 @dataclass
@@ -119,6 +147,8 @@ class PersonRecord:
     father: str | None = None
     mother: str | None = None
     spouses: list[str] = field(default_factory=list)
+    # d'autres couples de parents saisis sur la même fiche
+    other_parents: list[tuple[str | None, str | None]] = field(default_factory=list)
 
     @property
     def display_name(self) -> str:
@@ -141,6 +171,15 @@ def date_info(date: Date | None) -> DateInfo | None:
     year = date.get_year()
     if not year:
         return None
+    if date.get_calendar() not in _LIKE_GREGORIAN:
+        # « 15 floréal an VIII » = « 5 mai 1800 »
+        month_known, day_known = date.get_month(), date.get_day()
+        date = date.to_calendar("gregorian")
+        year = date.get_year()
+        if not day_known:
+            # un mois ou une année d'un autre calendrier est à cheval sur deux
+            span = 0 if month_known else 1
+            return DateInfo(year, 0, 0, year, year + span, approx=not month_known)
     approx = modifier == Date.MOD_ABOUT or date.get_quality() in (
         Date.QUAL_ESTIMATED,
         Date.QUAL_CALCULATED,
@@ -163,6 +202,9 @@ def date_info(date: Date | None) -> DateInfo | None:
     )
 
 
+# Un jour écrit dans ces calendriers se compare tel quel
+_LIKE_GREGORIAN = (Date.CAL_GREGORIAN, Date.CAL_JULIAN, Date.CAL_SWEDISH)
+
 # Particules qui ouvrent un titre territorial dans les prénoms (« Philip
 # of_Yugoslavia », « Louis de France ») : ce qui suit n'est pas un prénom.
 PARTICLES = frozenset(
@@ -180,8 +222,26 @@ def given_tokens(first_norm: str) -> tuple[str, ...]:
     for index, token in enumerate(first_norm.split()):
         if index and token in PARTICLES:
             break
+        if index and token == "OU":  # « Jeanne, Ou, Joanna »
+            continue
         tokens.append(token)
     return tuple(tokens)
+
+
+def bare_surname(surname: str) -> str:
+    """Normalized surname without the « OK » some people add once checked."""
+    words = normalize(surname).split()
+    while len(words) > 1 and words[-1] == "OK":
+        words.pop()
+    return " ".join(words)
+
+
+def surname_spellings(surname_norm: str) -> tuple[tuple[str, str], ...]:
+    """« GALYS OU GALIS » → both spellings, with their phonetic keys."""
+    parts = [part.strip() for part in f" {surname_norm} ".split(" OU ")]
+    if len(parts) < 2 or not all(parts):
+        parts = [surname_norm]
+    return tuple((part, phonetic_fr(part)) for part in parts)
 
 
 def name_info(name) -> NameInfo:
@@ -191,10 +251,13 @@ def name_info(name) -> NameInfo:
     )
     first = name.get_first_name() or ""
     first_norm = normalize(first)
+    surname_norm = bare_surname(surname)
+    spellings = surname_spellings(surname_norm)
     return NameInfo(
         surname=surname,
-        surname_norm=normalize(surname),
-        surname_key=phonetic_fr(surname),
+        surname_norm=surname_norm,
+        surname_key=spellings[0][1],
+        spellings=spellings,
         first=first,
         first_norm=first_norm,
         first_tokens=given_tokens(first_norm),
@@ -228,6 +291,11 @@ def load_records(db: DbReadBase) -> dict[str, PersonRecord]:
         main_family = person.get_main_parents_family_handle()
         if main_family and main_family in families:
             father, mother = families[main_family]
+        other_parents = [
+            families[handle]
+            for handle in person.get_parent_family_handle_list()
+            if handle != main_family and handle in families
+        ]
         spouses = []
         for family_handle in person.get_family_handle_list():
             for partner in families.get(family_handle, (None, None)):
@@ -245,6 +313,7 @@ def load_records(db: DbReadBase) -> dict[str, PersonRecord]:
             father=father,
             mother=mother,
             spouses=spouses,
+            other_parents=other_parents,
         )
     return records
 
@@ -258,6 +327,7 @@ def _is_initial(token: str) -> bool:
     return len(token) == 1
 
 
+@lru_cache(maxsize=262144)
 def first_names_value(tokens1: tuple[str, ...], tokens2: tuple[str, ...]) -> float:
     """Compare given names (normalized tokens); -1 if incompatible.
 
@@ -292,17 +362,30 @@ def first_names_value(tokens1: tuple[str, ...], tokens2: tuple[str, ...]) -> flo
     return min(value, 0.9) if value else -1.0
 
 
+@lru_cache(maxsize=65536)
+def almost_same(word1: str, word2: str) -> bool:
+    """Long words one letter apart (« VERMONDOIS » / « VERMONDAIS »)."""
+    return (
+        min(len(word1), len(word2)) >= LONG_WORD
+        and abs(len(word1) - len(word2)) <= 2
+        and SequenceMatcher(None, word1, word2).ratio() >= ALMOST_SAME
+    )
+
+
 def name_value(n1: NameInfo, n2: NameInfo) -> tuple[float, list[str]]:
     """Compare two names: value in [0, 1] with reasons, or raise Veto."""
     reasons = []
-    if n1.surname_norm and n1.surname_norm == n2.surname_norm:
+    if not n1.norms.isdisjoint(n2.norms):
         surname = 1.0
         reasons.append("même nom de famille")
-    elif n1.surname_key and n1.surname_key == n2.surname_key:
+    elif not n1.sounds.isdisjoint(n2.sounds):
         surname = 0.8
         reasons.append(
             f"noms qui se prononcent pareil ({n1.surname} / {n2.surname})"
         )
+    elif any(almost_same(a, b) for a in n1.norms for b in n2.norms):
+        surname = 0.7
+        reasons.append(f"noms presque pareils ({n1.surname} / {n2.surname})")
     elif not n1.surname_norm and not n2.surname_norm:
         surname = 0.0
     else:
@@ -372,6 +455,7 @@ def date_reason(kind: str, label: str) -> str:
 
 def place_value(places: PlaceNames, h1: str, h2: str) -> tuple[float, str]:
     """Compare two places: 1 same, 0.5 close, -0.5 different."""
+    # « Villebrumier » et « Villebrumiez » : le même lieu, à une lettre près
     if h1 == h2:
         return 1.0, "même lieu"
     norm1, words1 = places.get(h1)
@@ -381,6 +465,8 @@ def place_value(places: PlaceNames, h1: str, h2: str) -> tuple[float, str]:
     if norm1 == norm2:
         return 1.0, "même lieu"
     if words1 & words2:
+        return 0.5, "lieux proches"
+    if any(almost_same(w1, w2) for w1 in words1 for w2 in words2):
         return 0.5, "lieux proches"
     return -0.5, "lieux différents"
 
@@ -477,7 +563,8 @@ class Comparator:
                 reasons.append(same)
                 continue
             n1, n2 = self._name_of(h1), self._name_of(h2)
-            if n1 is None or n2 is None:
+            if n1 is None or n2 is None or n1.unknown or n2.unknown:
+                weight -= WEIGHT_PARENT  # « ? ? » ne dit rien
                 continue
             value, _ = name_value(n1, n2)  # Veto si les noms diffèrent
             evidence += WEIGHT_PARENT * 0.8 * value
@@ -524,7 +611,8 @@ def _blocks(records: Iterable[PersonRecord]) -> dict[str, list[PersonRecord]]:
     for record in records:
         if not record.name.surname_key and not record.name.first_tokens:
             continue  # personne sans nom : rien à comparer
-        blocks.setdefault(record.name.surname_key, []).append(record)
+        for key in record.name.keys:
+            blocks.setdefault(key, []).append(record)
     return blocks
 
 
@@ -542,6 +630,7 @@ def find_duplicates(
     ignored = ignored or set()
     comparator = Comparator(records, places)
     pairs = []
+    compared: set[tuple[str, str]] = set()  # deux écritures communes
     for block in _blocks(records.values()).values():
         if len(block) < 2:
             continue
@@ -553,8 +642,10 @@ def find_duplicates(
                 if initials[i] and initials[j] and not initials[i] & initials[j]:
                     continue
                 key = pair_key(p1.handle, p2.handle)
-                if key in ignored:
+                if key in ignored or key in compared:
                     continue
+                if len(p1.name.keys) > 1 and len(p2.name.keys) > 1:
+                    compared.add(key)
                 try:
                     score, reasons = comparator.compare(p1, p2)
                 except Veto:

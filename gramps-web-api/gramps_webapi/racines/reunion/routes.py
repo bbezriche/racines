@@ -33,6 +33,7 @@ from ...auth.const import PERM_EDIT_TREE, PERM_VIEW_PRIVATE
 from .. import racines_bp
 from ..common import get_tree_data_dir, read_json, write_json_atomic
 from ..duplicates import add_ignored, load_ignored
+from ..duplicates.engine import name_info
 from ..duplicates.phonetic import normalize
 from ..gedcom.atomic import atomic
 from ..gedcom.routes import post_import_updates
@@ -76,12 +77,16 @@ class Describer:
         self.show_date = _show_date()
 
     def _name(self, handle: str | None) -> str | None:
+        """Le nom d'un proche ; rien pour une fiche « ? ? », qui n'aide pas."""
         if not handle:
             return None
         try:
-            return display_name(self.db.get_person_from_handle(handle))
+            person = self.db.get_person_from_handle(handle)
         except HandleError:
             return None
+        if name_info(person.get_primary_name()).unknown:
+            return None
+        return display_name(person)
 
     def _event(self, ref: Any) -> str | None:
         if ref is None:
