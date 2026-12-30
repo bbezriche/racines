@@ -8,6 +8,34 @@ Pour revenir à l'accueil à tout moment : cliquez sur **Accueil**, en haut à g
 ## Écran clair ou écran sombre
 En haut à droite, à côté de **Aide**, un petit bouton montre un soleil et une lune. Cliquez dessus pour passer en écran sombre (plus doux le soir) ; cliquez encore pour revenir à l'écran clair. Racines se souvient de votre choix.
 
+## Le menu « Fichier »
+Il est en haut, à gauche. Il sert à changer d'arbre, à ouvrir un fichier, à envoyer le vôtre ou à le fermer.
+
+### Ouvrir un autre arbre
+1. Cliquez sur **Fichier**, puis **Ouvrir un fichier…**
+2. Choisissez le fichier (il se termine par **.ged**), puis cliquez sur **Continuer**.
+3. Vérifiez le nom de l'arbre, puis cliquez sur **Ouvrir cet arbre**.
+
+Chaque arbre est rangé à part : ouvrir le second ne change rien au premier.
+
+### Passer d'un arbre à l'autre
+Cliquez sur **Fichier** : le nom de vos arbres est dans le menu, une coche verte montre celui qui est ouvert. Cliquez sur l'autre. **Tous vos arbres…** en montre la liste, avec un crayon pour changer un nom et une corbeille pour supprimer.
+
+### Fermer un arbre sans quitter Racines
+Cliquez sur **Fichier**, puis **Fermer cet arbre**. Il n'y a rien à enregistrer : Racines l'a déjà fait. Choisissez ensuite l'arbre à ouvrir.
+
+### Ajouter un fichier à l'arbre ouvert
+Cliquez sur **Fichier**, puis **Importer dans cet arbre…** Si votre arbre contient déjà des personnes, Racines vous demande quoi faire. En cas de doute, choisissez **Ouvrir comme un nouvel arbre**.
+
+## Réunir deux arbres
+Par exemple celui de votre père et celui de votre mère.
+1. Ouvrez d'abord les deux fichiers, l'un après l'autre (voir plus haut).
+2. Cliquez sur **Fichier**, puis **Réunir deux arbres…** Vérifiez que les deux arbres sont cochés, puis cliquez sur **Chercher les personnes en commun**.
+3. Racines vous montre les personnes qui sont dans les deux arbres. Quand il hésite, répondez **C'est la même personne** ou **Ce sont deux personnes**. Si vous ne savez pas, ne répondez pas : les deux fiches restent séparées.
+4. Donnez un nom au nouvel arbre, puis cliquez sur **Réunir les deux arbres**.
+
+Vous obtenez un troisième arbre. Les deux premiers sont toujours là, tels quels. Continuez votre travail dans le nouveau.
+
 ## Chercher une personne
 1. Sur l'accueil, cliquez dans le cadre **Chercher une personne…**
 2. Tapez le début du nom ou du prénom, par exemple « Lefèvre ».
@@ -55,10 +83,12 @@ Quand la branche ne tient pas sur une page, une petite étiquette « → p. 5 »
 Les personnes encore en vie sont remplacées par « Personne vivante ». Laissez ce réglage si vous donnez les pages à quelqu'un.
 
 ## Envoyer votre arbre à quelqu'un
-Cliquez sur **Plus d'outils**, puis **Exporter mon arbre**. Laissez **Les masquer** coché sous **Personnes vivantes** : les personnes encore en vie apparaissent sous le nom « Vivant », sans dates ni lieux. Cliquez sur **Générer**, puis sur le bouton de téléchargement. Vous obtenez le fichier **mon-arbre.ged**, que vous pouvez envoyer à un cousin ou mettre sur Geneanet.
+Cliquez sur **Fichier**, puis **Exporter cet arbre…** Laissez **Les masquer** coché sous **Personnes vivantes** : les personnes encore en vie apparaissent sous le nom « Vivant », sans dates ni lieux. Cliquez sur **Générer**, puis sur le bouton de téléchargement. Vous obtenez un fichier qui porte le nom de votre arbre, par exemple **Durand.ged**, que vous pouvez envoyer à un cousin ou mettre sur Geneanet.
 
 ## Si vous avez fait une erreur
 Cliquez sur **Sauvegarde** à gauche. Dans la liste, chaque sauvegarde porte sa date. Cliquez sur **Restaurer** à côté de la bonne, puis sur **Oui, restaurer**. Votre arbre revient comme il était ce jour-là.
+
+Vous avez supprimé un arbre par erreur ? Il est dans la même liste, sous son nom : Racines le rouvre à part.
 
 ## Si quelque chose ne va pas
 - La fenêtre ne s'ouvre pas : attendez une minute, puis double-cliquez de nouveau sur l'icône.
