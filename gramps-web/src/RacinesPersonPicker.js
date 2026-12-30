@@ -13,7 +13,11 @@ import {racinesGet} from './RacinesApi.js'
 
 const TYPING_MS = 250
 
-// « née le 3 mars 1970, Lyon · fille de Paul DURAND et Jeanne LEFEVRE »
+// « de Marie », « d’Émile »
+const deFr = name =>
+  /^[aeiou]/i.test(name.normalize('NFD')) ? `d’${name}` : `de ${name}`
+
+// « née le 3 mars 1970, Lyon · fille de Paul DURAND et de Jeanne LEFEVRE »
 export function personFacts(person) {
   const byDefault = {M: ['né', 'mort', 'fils'], F: ['née', 'morte', 'fille']}
   const [born, dead, child] = byDefault[person.sex] ?? [
@@ -30,7 +34,9 @@ export function personFacts(person) {
   return [
     person.birth ? `${born} ${when(person.birth)}` : '',
     person.death ? `${dead} ${when(person.death)}` : '',
-    person.parents?.length ? `${child} de ${person.parents.join(' et ')}` : '',
+    person.parents?.length
+      ? `${child} ${person.parents.map(deFr).join(' et ')}`
+      : '',
     person.partners?.length
       ? `en couple avec ${person.partners.join(', ')}`
       : '',

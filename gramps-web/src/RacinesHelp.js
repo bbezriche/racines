@@ -63,7 +63,7 @@ export const HELP_TEXTS = {
   ],
   arbres: [
     'Vos arbres',
-    'Chaque arbre est à part, avec ses photos et ses sauvegardes. Cliquez sur « Ouvrir » pour passer de l’un à l’autre : votre travail est toujours enregistré. « Fermer » range l’arbre sans quitter Racines.',
+    'Chaque arbre est à part, avec ses photos et ses sauvegardes. Cliquez sur « Ouvrir » pour passer de l’un à l’autre : votre travail est toujours enregistré. « Fermer » ferme l’arbre sans quitter Racines.',
   ],
   ouvrir: [
     'Ouvrir un fichier',

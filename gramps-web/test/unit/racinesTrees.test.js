@@ -403,13 +403,13 @@ describe('personnes en commun', () => {
         sex: 'F',
         birth: '3 mars 1970, Lyon',
         death: '2001',
-        parents: ['Paul DURAND', 'Jeanne ROUX'],
+        parents: ['Paul DURAND', 'Émilie ROUX'],
         partners: ['Luc PETIT'],
       })
     ).toEqual([
       'née le 3 mars 1970, Lyon',
       'morte en 2001',
-      'fille de Paul DURAND et Jeanne ROUX',
+      'fille de Paul DURAND et d’Émilie ROUX',
       'en couple avec Luc PETIT',
     ])
     expect(personFacts({sex: 'M', birth: 'vers 1912'})).toEqual([
