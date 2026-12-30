@@ -138,6 +138,11 @@ if [[ -f "$REPO_ROOT/desktop/cle-mise-a-jour.pub" ]]; then
 else
   echo "AVERTISSEMENT : desktop/cle-mise-a-jour.pub absente, mises à jour automatiques désactivées" >&2
 fi
+# outils de Brice (clé de signature des mises à jour) : rien dans le menu
+mkdir -p "$DEST/outils"
+cp "$REPO_ROOT/desktop/windows/signer_mise_a_jour.py" \
+  "$REPO_ROOT/desktop/windows/creer_cle_mise_a_jour.py" \
+  "$REPO_ROOT/desktop/windows/Créer la clé de mise à jour.cmd" "$DEST/outils/"
 cp -a "$REPO_ROOT/gramps-web/dist" "$DEST/app/frontend"
 mkdir -p "$DEST/app/alembic"
 cp "$REPO_ROOT/gramps-web-api/alembic.ini" "$DEST/app/alembic/"
