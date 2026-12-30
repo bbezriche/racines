@@ -134,6 +134,7 @@ export const PAGE_TITLES = {
   anniversaries: 'Anniversaries',
   // RACINES: the Racines pages
   dashboard: 'Tableau de bord',
+  'arbre-complet': 'Tout l’arbre',
   importer: 'Importer mon ancien arbre',
   doublons: 'Doublons possibles',
   sauvegardes: 'Sauvegardes',

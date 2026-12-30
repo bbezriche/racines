@@ -14,6 +14,7 @@ import '@material/web/select/filled-select.js'
 import '@material/web/select/select-option.js'
 
 import {
+  mdiArrowExpandAll,
   mdiArrowLeft,
   mdiChartGantt,
   mdiChevronRight,
@@ -120,6 +121,12 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           height: 60px;
           --grampsjs-pill-toggle-margin: 0;
           --grampsjs-pill-toggle-padding: 9px 16px;
+        }
+
+        /* RACINES: « Afficher tout » at the end of the controls bar */
+        #controls .racines-show-all {
+          margin: 0 -4px 0 6px;
+          --md-filled-button-container-height: 40px;
         }
 
         #controls {
@@ -559,6 +566,24 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     `
   }
 
+  // RACINES: every person on one page (RacinesViewFullTree.js)
+  _renderShowAll() {
+    return html`
+      <md-filled-button
+        id="btn-show-all"
+        class="racines-show-all"
+        href="/arbre-complet"
+      >
+        <grampsjs-icon
+          slot="icon"
+          path="${mdiArrowExpandAll}"
+          color="currentColor"
+        ></grampsjs-icon>
+        ${this._('Afficher tout')}
+      </md-filled-button>
+    `
+  }
+
   _handleTabChange(e) {
     this._navigate(e.detail.value, this.grampsId)
   }
@@ -697,6 +722,7 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         ></grampsjs-icon
         >${this._('Personnaliser')}</md-filled-tonal-button
       >
+      ${this._renderShowAll()}
       <md-dialog id="menu-controls" class="racines-customize-dialog">
         <div slot="headline">${this._('Personnaliser l’arbre')}</div>
         <div slot="content">
@@ -1010,6 +1036,8 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           <a href="/">${this._('Home')}</a>
         </p>
         ${hasPeople ? this._renderHomePersonPicker() : ''}
+        <!-- RACINES: the whole tree needs no home person -->
+        ${hasPeople ? html`<p>${this._renderShowAll()}</p>` : ''}
       </div>
     `
   }

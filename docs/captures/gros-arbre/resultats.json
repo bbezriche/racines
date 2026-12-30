@@ -4,61 +4,85 @@
       "name": "accueil",
       "ok": true,
       "file": "01-accueil.png",
-      "s": 2.533
+      "s": 2.297
     },
     {
       "name": "import-analyse",
       "ok": true,
       "file": "02-import-analyse.png",
-      "s": 8.334
+      "s": 8.823
     },
     {
       "name": "import-rapport",
       "ok": true,
       "file": "03-import-rapport.png",
-      "s": 10.32
+      "s": 11.838
     },
     {
       "name": "arbre",
       "ok": true,
       "file": "04-arbre.png",
-      "s": 3.146
+      "s": 3.143
+    },
+    {
+      "name": "afficher-tout",
+      "ok": true,
+      "file": "05-afficher-tout.png",
+      "s": 0.84
+    },
+    {
+      "name": "afficher-tout-agrandi",
+      "ok": true,
+      "file": "06-afficher-tout-agrandi.png",
+      "s": 1.458
+    },
+    {
+      "name": "afficher-tout-personne",
+      "ok": true,
+      "file": "07-afficher-tout-personne.png",
+      "s": 0.894
+    },
+    {
+      "name": "afficher-tout-lignee",
+      "ok": true,
+      "file": "08-afficher-tout-lignee.png",
+      "s": 0.773
     },
     {
       "name": "liste-des-personnes",
       "ok": true,
-      "file": "05-liste-des-personnes.png",
-      "s": 0.356
+      "file": "09-liste-des-personnes.png",
+      "s": 0.351
     },
     {
       "name": "recherche",
       "ok": true,
-      "file": "06-recherche.png",
-      "s": 1.371
+      "file": "10-recherche.png",
+      "s": 1.368
     },
     {
       "name": "fiche-personne-vivante",
       "ok": true,
-      "file": "07-fiche-personne-vivante.png",
-      "s": 0.347
+      "file": "11-fiche-personne-vivante.png",
+      "s": 0.391
     },
     {
       "name": "doublons",
       "ok": true,
-      "file": "08-doublons.png",
-      "s": 1.892
+      "file": "12-doublons.png",
+      "s": 1.933
     },
     {
       "name": "export-vivants-masques",
       "ok": true,
-      "file": "09-export-vivants-masques.png",
-      "s": 0.821
+      "file": "13-export-vivants-masques.png",
+      "s": 0.826
     },
     {
       "name": "export-fichier-verifie",
       "ok": true,
-      "file": "10-export-fichier-verifie.png",
-      "s": 13.968
+      "file": "14-export-fichier-verifie.png",
+      "s": 17.492
     }
   ],
   "errors": []

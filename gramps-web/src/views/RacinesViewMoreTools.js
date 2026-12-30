@@ -7,6 +7,7 @@ import {html, css} from 'lit'
 import '@material/web/switch/switch.js'
 import {
   mdiAccountMultipleCheckOutline,
+  mdiFamilyTree,
   mdiFileImportOutline,
   mdiDownloadOutline,
   mdiTimelineOutline,
@@ -61,6 +62,12 @@ export const MORE_TOOLS = [
   {
     title: 'Explorer',
     items: [
+      [
+        '/arbre-complet',
+        mdiFamilyTree,
+        'Tout l’arbre',
+        'Toutes les personnes sur une page',
+      ],
       [
         '/timeline',
         mdiTimelineOutline,

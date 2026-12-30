@@ -38,3 +38,6 @@ Voir `docs/adr/0006-sauvegardes.md` (médias partagés, conservation, restaurati
 
 ## Cohérence
 Réutiliser l'existant (`/api/trees/<id>/verify` ou équivalent amont) ; le frontend le présente en français simple.
+
+## Arbre complet (« Afficher tout »)
+- `GET /api/racines/full-tree?locale=fr` → `{"people":[{"handle","gramps_id","sex","name_given","name_surname","name_suffix"?,"birth"?:{"date","year"?},"death"?:{...},"media"?:{"ref","rect"?}}],"families":[{"handle","father","mother","children":[{"handle","birth"?:false}]}]}`. Toutes les personnes et tous les liens en une requête (royal92.ged : 0,8 Mo, 0,4 s). `birth: false` : l'enfant n'est l'enfant par la naissance d'aucun des deux parents (adoption…). Les fiches privées et leurs liens sont absents pour un compte qui n'a pas le droit de les voir. Module `racines/arbre_complet.py`, écran `/arbre-complet` ; choix techniques : ADR 0009.
