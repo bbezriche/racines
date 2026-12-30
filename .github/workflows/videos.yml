@@ -1,0 +1,71 @@
+name: Vidéos tutoriels
+
+# Rejoue chaque scénario dans la vraie application, sans voix ni montage : une
+# vidéo qui ne correspond plus à l'interface se voit ici, sur la demande de
+# fusion. Séparé de l'installateur, qu'une vidéo périmée ne doit pas bloquer.
+on:
+  pull_request:
+    paths:
+      - "gramps-web/src/**"
+      - "tools/videos/**"
+      - ".github/workflows/videos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: videos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repetition:
+    name: Les scénarios correspondent à l'interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dépendances système (GObject pour Gramps)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-gi gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 libgirepository1.0-dev \
+            libcairo2-dev pkg-config gettext
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer gramps-web-api
+        run: |
+          python -m pip install --upgrade pip
+          pip install "PyGObject<=3.50.0" pycairo
+          pip install -e ./gramps-web-api
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: gramps-web/package-lock.json
+      - name: Tests de l'outil
+        run: node --test tools/videos/test/*.test.mjs
+      - name: Construire l'interface
+        working-directory: gramps-web
+        env:
+          HUSKY_SKIP_INSTALL: "1"
+          HUSKY: "0"
+        run: |
+          npm ci
+          npm run build
+      - name: Rejouer les scénarios
+        env:
+          RACINES_PYTHON: python
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          node tools/videos/fabriquer.mjs --tourner --paralleles 2
+      - name: Image de l'étape qui bloque
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos-echec
+          path: tools/videos/travail/*/ECHEC.png
+          if-no-files-found: ignore

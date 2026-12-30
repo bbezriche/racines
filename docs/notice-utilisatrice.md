@@ -5,6 +5,9 @@ Double-cliquez sur l'icône **Racines** du bureau. Attendez quelques secondes : 
 
 Pour revenir à l'accueil à tout moment : cliquez sur **Accueil**, en haut à gauche.
 
+## Apprendre en vidéo
+Chaque opération a sa petite vidéo d'une minute environ : ouvrez la page **Apprendre Racines en vidéo** et cliquez sur celle qui vous intéresse.
+
 ## Écran clair ou écran sombre
 En haut à droite, à côté de **Aide**, un petit bouton montre un soleil et une lune. Cliquez dessus pour passer en écran sombre (plus doux le soir) ; cliquez encore pour revenir à l'écran clair. Racines se souvient de votre choix.
 

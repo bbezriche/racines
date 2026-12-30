@@ -48,7 +48,7 @@ Règles : des personnes inventées seulement (`lib/famille.mjs`), des phrases co
 node --test tools/videos/test/*.test.mjs
 ```
 
-Les tests ne demandent ni application ni voix. Ensuite, `--planche` donne une image de chaque scène à relire.
+Les tests ne demandent ni application ni voix. Sur GitHub, `videos.yml` rejoue en plus tous les scénarios à chaque demande de fusion qui touche l'interface : une vidéo périmée s'y voit tout de suite. Ensuite, `--planche` donne une image de chaque scène à relire.
 
 ## Licences
 
