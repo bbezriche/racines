@@ -41,7 +41,7 @@ function arg(name, fallback) {
 const python = arg('--python', process.env.RACINES_PYTHON || 'python3')
 const rapport = arg('--rapport', null)
 const keep = process.argv.includes('--keep')
-// ~200 captures (53 écrans, clair et sombre) : hors du dépôt par défaut
+// ~200 captures (55 écrans, clair et sombre) : hors du dépôt par défaut
 const SHOTS = path.resolve(
   arg('--captures', path.join(os.tmpdir(), 'racines-captures-francais'))
 )
@@ -378,6 +378,8 @@ async function main() {
       ['plus-outils', '/plus-outils'],
       ['sauvegardes', '/sauvegardes'],
       ['doublons', '/doublons'],
+      ['imprimer', `/imprimer/${ids.person}/les-deux`],
+      ['imprimer-sans-personne', '/imprimer'],
       ['import', '/import'],
       ['export', '/export'],
       ['aide', '/help'],
