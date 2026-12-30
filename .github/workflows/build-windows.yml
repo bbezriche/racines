@@ -107,6 +107,11 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
         run: |
           node desktop/e2e/fichier.mjs --python python
+      - name: Mise à jour depuis la 0.2.0 (arbre, photos et sauvegardes conservés)
+        run: |
+          git fetch --depth 1 origin refs/tags/v0.2.0:refs/tags/v0.2.0
+          git worktree add "$RUNNER_TEMP/racines-0.2.0" v0.2.0
+          python desktop/e2e/depuis_ancienne_version.py --ancienne "$RUNNER_TEMP/racines-0.2.0"
       - name: Captures du menu « Fichier »
         if: always()
         uses: actions/upload-artifact@v4
