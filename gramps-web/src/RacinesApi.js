@@ -8,6 +8,9 @@ screens can show a calm empty state instead of an error.
 export const RACINES_PAGES = {
   'arbre-complet': 'Tout l’arbre',
   importer: 'Importer mon ancien arbre',
+  arbres: 'Vos arbres',
+  ouvrir: 'Ouvrir un fichier',
+  reunir: 'Réunir deux arbres',
   doublons: 'Doublons possibles',
   sauvegardes: 'Sauvegardes',
   'plus-outils': "Plus d'outils",
@@ -94,11 +97,16 @@ export async function racinesPut(appState, endpoint, payload) {
 }
 
 // Restore a backup chosen in the list: its name and where it is, nothing else
-export function racinesRestoreBackup(appState, backup) {
+// (« asNewTree »: the backup of another tree becomes a separate tree)
+export function racinesRestoreBackup(appState, backup, asNewTree = false) {
   return racinesPost(
     appState,
     '/api/racines/backup/restore',
-    {file: backup.file, location: backup.location ?? 'local'},
+    {
+      file: backup.file,
+      location: backup.location ?? 'local',
+      ...(asNewTree ? {as_new_tree: true} : {}),
+    },
     {dbChanged: true}
   )
 }
@@ -135,6 +143,7 @@ const BACKUP_REASONS = {
   'avant-import': "Avant l'import d'un arbre",
   'avant-fusion': 'Avant la réunion de deux fiches',
   'avant-restauration': 'Avant une restauration',
+  'avant-suppression': "Avant la suppression d'un arbre",
   'avant-mise-a-jour': 'Avant une mise à jour de Racines',
 }
 

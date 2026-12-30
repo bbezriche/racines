@@ -13,6 +13,7 @@ import {GrampsjsAppStateMixin} from './mixins/GrampsjsAppStateMixin.js'
 import {sharedStyles} from './SharedStyles.js'
 import {fireEvent} from './util.js'
 import './components/GrampsjsIcon.js'
+import {isTreeClosed} from './RacinesTrees.js'
 
 // Two sentences per screen, by page
 export const HELP_TEXTS = {
@@ -59,6 +60,18 @@ export const HELP_TEXTS = {
   importer: [
     'Importer mon ancien arbre',
     'Exportez votre arbre depuis ELIE au format GEDCOM (.ged), puis choisissez ce fichier ici. Racines vous montre ce qu’il contient avant d’importer, puis un rapport de ce qui a été repris.',
+  ],
+  arbres: [
+    'Vos arbres',
+    'Chaque arbre est à part, avec ses photos et ses sauvegardes. Cliquez sur « Ouvrir » pour passer de l’un à l’autre : votre travail est toujours enregistré. « Fermer » range l’arbre sans quitter Racines.',
+  ],
+  ouvrir: [
+    'Ouvrir un fichier',
+    'Choisissez un fichier .ged, par exemple exporté d’ELIE : Racines en fait un arbre à part. Vos autres arbres et votre fichier ne changent pas.',
+  ],
+  reunir: [
+    'Réunir deux arbres',
+    'Racines cherche les personnes présentes dans les deux arbres, vous vérifiez, puis il crée un troisième arbre qui contient tout le monde. Vos deux arbres de départ restent tels quels.',
   ],
   doublons: [
     'Doublons possibles',
@@ -135,7 +148,11 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
   }
 
   render() {
-    const [title, text] = helpFor(this.appState?.path?.page)
+    const page = this.appState?.path?.page
+    // without an open tree, the home page is the list of the trees
+    const [title, text] = helpFor(
+      page === 'home' && isTreeClosed() ? 'arbres' : page
+    )
     return html`
       <md-text-button
         data-tour="help-button"
@@ -165,14 +182,16 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
             : ''}
         </div>
         <div slot="actions">
-          <md-outlined-button @click="${this._tour}">
-            <grampsjs-icon
-              slot="icon"
-              path="${mdiMapMarkerPath}"
-              color="currentColor"
-            ></grampsjs-icon>
-            ${this._('Revoir la visite guidée')}
-          </md-outlined-button>
+          ${isTreeClosed()
+            ? ''
+            : html`<md-outlined-button @click="${this._tour}">
+                <grampsjs-icon
+                  slot="icon"
+                  path="${mdiMapMarkerPath}"
+                  color="currentColor"
+                ></grampsjs-icon>
+                ${this._('Revoir la visite guidée')}
+              </md-outlined-button>`}
           <md-filled-button
             @click="${() => {
               this._open = false

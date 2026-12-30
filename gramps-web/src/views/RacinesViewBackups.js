@@ -18,6 +18,7 @@ import {
 } from '@mdi/js'
 import {GrampsjsView} from './GrampsjsView.js'
 import {racinesStyles} from '../RacinesStyles.js'
+import {hasSeveralTrees, showOpenedTree} from '../RacinesTrees.js'
 import '../components/GrampsjsIcon.js'
 import {
   backupStatus,
@@ -378,6 +379,7 @@ export class RacinesViewBackups extends GrampsjsView {
 
   _renderRestoreDialog() {
     const b = this._restore
+    const apart = b && this._opensApart(b)
     return html`
       <md-dialog
         ?open="${!!b}"
@@ -385,27 +387,30 @@ export class RacinesViewBackups extends GrampsjsView {
           this._restore = null
         }}"
       >
-        <div slot="headline">${this._('Revenir à cette sauvegarde ?')}</div>
+        <div slot="headline">
+          ${apart
+            ? this._('Retrouver « %s » ?', b.tree_name ?? '?')
+            : this._('Revenir à cette sauvegarde ?')}
+        </div>
         <div slot="content">
-          <p>
-            ${this._(
-              'Votre arbre va redevenir tel qu’il était %s.',
-              b ? formatWhenFr(b.created_at) : ''
-            )}
-          </p>
-          ${b?.other_tree
-            ? html`<p class="warn-box">
+          ${apart
+            ? html`<p>
                 ${this._(
-                  'Attention : cette sauvegarde est celle d’un autre arbre (« %s »). Votre arbre actuel sera remplacé par celui-ci.',
-                  b.tree_name ?? '?'
+                  'Cette sauvegarde est celle d’un autre arbre. Racines l’ouvre à part, tel qu’il était %s. Votre arbre actuel ne change pas.',
+                  formatWhenFr(b.created_at)
                 )}
               </p>`
-            : ''}
-          <p class="warn-box">
-            ${this._(
-              'Les changements faits depuis seront retirés de l’arbre. Par précaution, Racines garde d’abord une sauvegarde de l’arbre actuel : vous pourrez y revenir.'
-            )}
-          </p>
+            : html`<p>
+                  ${this._(
+                    'Votre arbre va redevenir tel qu’il était %s.',
+                    b ? formatWhenFr(b.created_at) : ''
+                  )}
+                </p>
+                <p class="warn-box">
+                  ${this._(
+                    'Les changements faits depuis seront retirés de l’arbre. Par précaution, Racines garde d’abord une sauvegarde de l’arbre actuel : vous pourrez y revenir.'
+                  )}
+                </p>`}
         </div>
         <div slot="actions">
           <md-text-button
@@ -415,11 +420,20 @@ export class RacinesViewBackups extends GrampsjsView {
             >${this._('Annuler')}</md-text-button
           >
           <md-filled-button @click="${this._doRestore}"
-            >${this._('Oui, restaurer')}</md-filled-button
+            >${apart
+              ? this._('Oui, ouvrir cet arbre')
+              : this._('Oui, restaurer')}</md-filled-button
           >
         </div>
       </md-dialog>
     `
+  }
+
+  // The backup of another tree becomes a separate tree, unless the open one is
+  // still empty (a new PC): then it takes its place
+  _opensApart(backup) {
+    const people = this.appState.dbInfo?.object_counts?.people ?? 0
+    return hasSeveralTrees() && !!backup.other_tree && people > 0
   }
 
   async _useDrive(drive) {
@@ -469,8 +483,13 @@ export class RacinesViewBackups extends GrampsjsView {
     this._busy = true
     this._message = ''
     this._warnings = []
-    const res = await racinesRestoreBackup(this.appState, b)
+    let res = await racinesRestoreBackup(this.appState, b, this._opensApart(b))
+    if (res.errorType === 'other_tree') {
+      // people were added to the open tree meanwhile: never replace it
+      res = await racinesRestoreBackup(this.appState, b, true)
+    }
     this._busy = false
+    if (res.data && showOpenedTree(res.data)) return
     if (res.data) {
       this._message = this._('Votre arbre a été restauré.')
       this._warnings = res.data.warnings ?? []

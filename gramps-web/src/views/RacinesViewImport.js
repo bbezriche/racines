@@ -1,7 +1,8 @@
 /*
-The assistant « Importer mon ancien arbre »: choose the .ged file exported
-from ELIE, read the analysis of the file, import it with a progress bar,
-then read the migration report.
+Two assistants with the same steps: « Importer mon ancien arbre » adds a file
+to the open tree, « Ouvrir un fichier » (mode="open") makes a separate tree of
+it. Choose the file (.ged exported from ELIE, or another format of Gramps),
+read its analysis, import it with a progress bar, then read the report.
 */
 
 import {html, css} from 'lit'
@@ -9,6 +10,7 @@ import '@material/web/button/filled-button.js'
 import '@material/web/button/outlined-button.js'
 import '@material/web/button/text-button.js'
 import '@material/web/progress/linear-progress.js'
+import '@material/web/textfield/outlined-text-field.js'
 import {
   mdiAlertCircleOutline,
   mdiCheckCircle,
@@ -19,6 +21,7 @@ import {
 import {GrampsjsView} from './GrampsjsView.js'
 import {racinesStyles} from '../RacinesStyles.js'
 import '../components/GrampsjsIcon.js'
+import {fireEvent} from '../util.js'
 import {
   analysisContents,
   analysisSummary,
@@ -33,11 +36,26 @@ import {
   reportWarnings,
   warningsToCheck,
 } from '../RacinesApi.js'
+import {
+  TREE_FILE_ACCEPT,
+  hasSeveralTrees,
+  isTreeFile,
+  openTree,
+  showOpenedTree,
+  treeNameFromFile,
+} from '../RacinesTrees.js'
+import {getTreeName} from '../api.js'
 
 export const IMPORT_STEPS = [
   'Choisir le fichier',
   'Vérifier',
   'Importer',
+  'Rapport',
+]
+export const OPEN_STEPS = [
+  'Choisir le fichier',
+  'Vérifier',
+  'Ouvrir',
   'Rapport',
 ]
 
@@ -196,6 +214,11 @@ export class RacinesViewImport extends GrampsjsView {
           margin: 16px 0;
         }
 
+        md-outlined-text-field {
+          width: min(100%, 480px);
+          margin-top: 8px;
+        }
+
         .error {
           color: var(--racines-danger-color);
         }
@@ -205,6 +228,9 @@ export class RacinesViewImport extends GrampsjsView {
 
   static get properties() {
     return {
+      mode: {type: String},
+      reportId: {type: String},
+      _question: {state: true},
       _step: {state: true},
       _file: {state: true},
       _over: {state: true},
@@ -214,13 +240,31 @@ export class RacinesViewImport extends GrampsjsView {
       _error: {state: true},
       _report: {state: true},
       _missing: {state: true},
-      _alreadyImported: {state: true},
     }
   }
 
   constructor() {
     super()
+    this.mode = 'import'
+    this.reportId = ''
     this._reset()
+  }
+
+  get _opening() {
+    return this.mode === 'open'
+  }
+
+  // After a file was opened as a tree, the page loads again in that tree, at
+  // the address of its report
+  updated(changed) {
+    super.updated(changed)
+    if (!changed.has('reportId')) return
+    if (this.reportId) {
+      this._step = 2
+      this._showReport(this.reportId)
+    } else if (changed.get('reportId')) {
+      this._reset()
+    }
   }
 
   _reset() {
@@ -233,20 +277,34 @@ export class RacinesViewImport extends GrampsjsView {
     this._error = ''
     this._report = null
     this._missing = false
-    this._alreadyImported = null
+    this._question = null
+    this._treeName = ''
+  }
+
+  _startAgain() {
+    this._reset()
+    if (this.reportId) fireEvent(this, 'nav', {path: 'ouvrir'})
   }
 
   renderContent() {
     return html`
       <div class="r-page">
-        <h1 class="r-title">${this._('Importer mon ancien arbre')}</h1>
+        <h1 class="r-title">
+          ${this._opening
+            ? this._('Ouvrir un fichier')
+            : this._('Importer mon ancien arbre')}
+        </h1>
         <p class="r-lead">
-          ${this._(
-            "Racines reprend votre arbre depuis un fichier GEDCOM (.ged). Votre fichier d'origine n'est jamais modifié."
-          )}
+          ${this._opening
+            ? this._(
+                "Le fichier devient un arbre à part : vos autres arbres ne changent pas. Votre fichier d'origine n'est jamais modifié."
+              )
+            : this._(
+                "Racines reprend votre arbre depuis un fichier GEDCOM (.ged). Votre fichier d'origine n'est jamais modifié."
+              )}
         </p>
         <ol class="steps" aria-label="${this._('Étapes')}">
-          ${IMPORT_STEPS.map(
+          ${(this._opening ? OPEN_STEPS : IMPORT_STEPS).map(
             (label, i) => html`<li
               class="${i < this._step ? 'done' : ''}"
               aria-current="${i === this._step ? 'step' : 'false'}"
@@ -290,7 +348,7 @@ export class RacinesViewImport extends GrampsjsView {
         >
         <input
           type="file"
-          accept=".ged,.gedcom,text/plain"
+          accept="${TREE_FILE_ACCEPT}"
           @change="${this._handleFile}"
         />
       </label>
@@ -387,17 +445,31 @@ export class RacinesViewImport extends GrampsjsView {
             </ul>
           </details>`
         : ''}
-      <p>
-        ${this._(
-          "Avant d'importer, Racines fait une sauvegarde de sécurité. Vous pourrez revenir en arrière."
-        )}
-      </p>
+      ${this._opening
+        ? html`<p>
+              ${this._(
+                'Donnez un nom à cet arbre : c’est celui que vous verrez dans le menu « Fichier ».'
+              )}
+            </p>
+            <md-outlined-text-field
+              id="tree-name"
+              label="${this._('Nom de l’arbre')}"
+              value="${treeNameFromFile(this._file?.name)}"
+            ></md-outlined-text-field>`
+        : html`<p>
+            ${this._(
+              "Avant d'importer, Racines fait une sauvegarde de sécurité. Vous pourrez revenir en arrière."
+            )}
+          </p>`}
       ${this._error
         ? html`<p class="error" role="alert">${this._error}</p>`
         : ''}
       <div class="r-actions">
-        <md-filled-button @click="${this._import}"
-          >${this._('Importer mon arbre')}</md-filled-button
+        <md-filled-button
+          @click="${() => (this._opening ? this._open() : this._import())}"
+          >${this._opening
+            ? this._('Ouvrir cet arbre')
+            : this._('Importer mon arbre')}</md-filled-button
         >
         <md-text-button @click="${this._reset}"
           >${this._('Choisir un autre fichier')}</md-text-button
@@ -408,9 +480,13 @@ export class RacinesViewImport extends GrampsjsView {
 
   _renderImporting() {
     if (this._missing) return this._renderMissing()
-    if (this._alreadyImported) return this._renderAlreadyImported()
+    if (this._question) return this._renderQuestion()
     return html`
-      <h2 class="r-h2">${this._('3. Import en cours')}</h2>
+      <h2 class="r-h2">
+        ${this._opening
+          ? this._('3. Ouverture en cours')
+          : this._('3. Import en cours')}
+      </h2>
       <p>
         ${this._(
           'Votre arbre est en train d’être repris. Cela peut prendre quelques minutes pour un grand arbre ; vous pouvez laisser cette fenêtre ouverte.'
@@ -427,16 +503,57 @@ export class RacinesViewImport extends GrampsjsView {
     `
   }
 
-  // The same file was imported before: importing it again would put every
-  // person twice, so she chooses (the server explains why)
-  _renderAlreadyImported() {
+  // Something she has to choose before going on; the server explains why
+  _renderQuestion() {
+    const {type, message, info} = this._question
+    const openName = getTreeName(this.appState) || ''
+    const {title, choices} = {
+      // importing the same file again would put every person twice
+      already_imported: () => ({
+        title: this._('Ce fichier est déjà dans votre arbre'),
+        choices: [[this._('Remplacer'), () => this._import('replace')]],
+      }),
+      already_open: () => ({
+        title: this._('Ce fichier est déjà ouvert dans Racines'),
+        choices: [
+          [
+            this._('Ouvrir « %s »', info?.tree?.name ?? ''),
+            () => this._openKnown(info.tree.id),
+          ],
+          [this._('En faire un deuxième arbre'), () => this._open('copy')],
+        ],
+      }),
+      tree_not_empty: () => ({
+        title: this._('Un nouvel arbre, ou le même ?'),
+        choices: [
+          ...(hasSeveralTrees()
+            ? [
+                [
+                  this._('Ouvrir comme un nouvel arbre (conseillé)'),
+                  () => this._open(),
+                ],
+              ]
+            : []),
+          [
+            this._('Ajouter à « %s »', info?.tree_name ?? openName),
+            () => this._import('', 'add'),
+          ],
+        ],
+      }),
+    }[type]()
     return html`
-      <h2 class="r-h2">${this._('Ce fichier est déjà dans votre arbre')}</h2>
-      <p role="alert">${this._alreadyImported}</p>
+      <h2 class="r-h2">${title}</h2>
+      <p role="alert">${message}</p>
       <div class="r-actions">
-        <md-filled-button @click="${() => this._import('replace')}"
-          >${this._('Remplacer')}</md-filled-button
-        >
+        ${choices.map(([label, action], i) =>
+          i === 0
+            ? html`<md-filled-button @click="${action}"
+                >${label}</md-filled-button
+              >`
+            : html`<md-outlined-button @click="${action}"
+                >${label}</md-outlined-button
+              >`
+        )}
         <md-text-button @click="${this._reset}"
           >${this._('Annuler')}</md-text-button
         >
@@ -447,7 +564,7 @@ export class RacinesViewImport extends GrampsjsView {
   _renderReport() {
     const r = this._report ?? {}
     const complete = reportIsComplete(r)
-    const s = r.summary ?? {}
+    const s = r.summary
     return html`
       <h2 class="r-h2">${this._('4. Rapport de migration')}</h2>
       <div class="big-check">
@@ -473,6 +590,26 @@ export class RacinesViewImport extends GrampsjsView {
           )}${r.duration_s === undefined ? '' : ` ${durationFr(r.duration_s)}`}.
         </p>
       </div>
+      ${s ? this._renderDetails(r, s) : ''}
+      <div class="r-actions">
+        <md-filled-button href="/tree"
+          >${this._('Voir mon arbre')}</md-filled-button
+        >
+        <md-text-button href="/doublons"
+          >${this._('Chercher les doublons')}</md-text-button
+        >
+        <md-text-button @click="${this._startAgain}"
+          >${this._opening
+            ? this._('Ouvrir un autre fichier')
+            : this._('Importer un autre fichier')}</md-text-button
+        >
+      </div>
+    `
+  }
+
+  // Line by line, for the GEDCOM files that Racines follows to the letter
+  _renderDetails(r, s) {
+    return html`
       <details class="r-details">
         <summary>${this._('Voir le détail')}</summary>
         <table class="r-table">
@@ -519,17 +656,6 @@ export class RacinesViewImport extends GrampsjsView {
             </ul>`
           : ''}
       </details>
-      <div class="r-actions">
-        <md-filled-button href="/tree"
-          >${this._('Voir mon arbre')}</md-filled-button
-        >
-        <md-text-button href="/doublons"
-          >${this._('Chercher les doublons')}</md-text-button
-        >
-        <md-text-button @click="${this._reset}"
-          >${this._('Importer un autre fichier')}</md-text-button
-        >
-      </div>
     `
   }
 
@@ -552,9 +678,9 @@ export class RacinesViewImport extends GrampsjsView {
 
   _setFile(file) {
     this._error = ''
-    if (!/\.(ged|gedcom)$/i.test(file.name)) {
+    if (!isTreeFile(file.name)) {
       this._error = this._(
-        "Ce fichier n'est pas un fichier GEDCOM. Son nom doit se terminer par .ged"
+        "Ce fichier n'est pas un arbre. Son nom doit se terminer par .ged (ou .gramps, .gpkg, .gw)."
       )
       this._file = null
       return
@@ -562,13 +688,53 @@ export class RacinesViewImport extends GrampsjsView {
     this._file = file
   }
 
-  _formData(ifAlreadyImported = '') {
+  _formData(fields = {}) {
     const data = new FormData()
     data.append('file', this._file, this._file.name)
-    if (ifAlreadyImported) {
-      data.append('if_already_imported', ifAlreadyImported)
-    }
+    Object.entries(fields)
+      .filter(([, value]) => value)
+      .forEach(([key, value]) => data.append(key, value))
     return data
+  }
+
+  // Sends the file; the upload is the first quarter of the bar
+  _send(endpoint, fields, options = {}) {
+    this._step = 2
+    this._error = ''
+    this._question = null
+    this._progress = 0
+    return racinesPost(this.appState, endpoint, this._formData(fields), {
+      isJson: false,
+      onUploadProgress: p => {
+        if (typeof p === 'number') this._progress = Math.min(p, 1) * 0.25
+      },
+      ...options,
+    })
+  }
+
+  // The questions of the server, or its error; true if there is one
+  _stopped(res, errorText) {
+    if (res.missing) {
+      this._missing = true
+      return true
+    }
+    if (
+      ['already_imported', 'already_open', 'tree_not_empty'].includes(
+        res.errorType
+      )
+    ) {
+      this._question = {
+        type: res.errorType,
+        message: res.error,
+        info: res.errorInfo,
+      }
+      return true
+    }
+    if (res.error) {
+      this._error = this._(errorText, res.error)
+      return true
+    }
+    return false
   }
 
   async _analyze() {
@@ -590,43 +756,46 @@ export class RacinesViewImport extends GrampsjsView {
     this._step = 1
   }
 
-  async _import(ifAlreadyImported = '') {
-    this._step = 2
-    this._error = ''
-    this._alreadyImported = null
-    this._progress = 0
-    const res = await racinesPost(
-      this.appState,
+  // Makes a separate tree of the file, then loads the page in this tree
+  async _open(ifAlreadyOpen = '') {
+    const name =
+      this.renderRoot.querySelector('#tree-name')?.value?.trim() ||
+      this._treeName ||
+      treeNameFromFile(this._file.name)
+    // the field is gone if the server asks a question before opening
+    this._treeName = name
+    const res = await this._send('/api/racines/trees/open-file', {
+      name,
+      if_already_open: ifAlreadyOpen,
+    })
+    if (this._stopped(res, "Le fichier n'a pas pu être ouvert : %s")) return
+    const id = encodeURIComponent(res.data?.report_id ?? '')
+    showOpenedTree(res.data, `/ouvrir/${id}`)
+  }
+
+  async _openKnown(id) {
+    const {error} = await openTree(this.appState, id)
+    if (error) {
+      this._question = null
+      this._error = error
+    }
+  }
+
+  async _import(ifAlreadyImported = '', ifNotEmpty = '') {
+    const res = await this._send(
       '/api/racines/gedcom/import',
-      this._formData(
-        typeof ifAlreadyImported === 'string' ? ifAlreadyImported : ''
-      ),
-      {
-        isJson: false,
-        dbChanged: true,
-        onUploadProgress: p => {
-          // the upload is the first quarter of the bar
-          if (typeof p === 'number') this._progress = Math.min(p, 1) * 0.25
-        },
-      }
+      {if_already_imported: ifAlreadyImported, if_not_empty: ifNotEmpty},
+      {dbChanged: true}
     )
-    if (res.missing) {
-      this._missing = true
-      return
-    }
-    if (res.errorType === 'already_imported') {
-      this._alreadyImported = res.error
-      return
-    }
-    if (res.error) {
-      this._error = this._("L'import n'a pas pu se faire : %s", res.error)
-      return
-    }
+    if (this._stopped(res, "L'import n'a pas pu se faire : %s")) return
     let reportId = res.data?.report_id
     if (!reportId && res.data?.task_id) {
       reportId = await this._waitForTask(res.data.task_id)
     }
-    if (!reportId) return
+    if (reportId) await this._showReport(reportId)
+  }
+
+  async _showReport(reportId) {
     const report = await racinesGet(
       this.appState,
       `/api/racines/gedcom/reports/${encodeURIComponent(reportId)}`
