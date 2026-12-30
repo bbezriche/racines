@@ -54,6 +54,10 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
         run: python -m pytest tests -q
+      - name: Mise à jour proposée au démarrage (bout en bout, faux GitHub, clé d'essai)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+        run: python desktop/e2e/mise_a_jour.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -239,6 +243,33 @@ jobs:
           # SHA256SUMS : signé au moment de la publication (ADR 0008)
           [IO.File]::WriteAllText("$PWD\dist\SHA256SUMS", "$hash  Racines-Setup-${{ steps.version.outputs.version }}.exe`n")
           Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Mise à jour proposée au démarrage, sur Windows (vrai installateur signé par une clé d'essai)
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $root = "${{ github.workspace }}\build\Racines"
+          $py = "$root\runtime\bin\python.exe"
+          & $py desktop\e2e\mise_a_jour.py --lanceur "$root\app" `
+              --installateur "dist\Racines-Setup-${{ steps.version.outputs.version }}.exe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # l'assistant de Brice, livré dans « outils », avec le Python de Racines
+          foreach ($f in @("signer_mise_a_jour.py", "creer_cle_mise_a_jour.py", "Créer la clé de mise à jour.cmd")) {
+            if (-not (Test-Path -LiteralPath "$root\outils\$f")) { throw "Outil manquant : $f" }
+          }
+          $cle = "$env:RUNNER_TEMP\cle-essai"
+          $code = @"
+          import getpass, sys, webbrowser, os
+          getpass.getpass = lambda prompt='': 'phrase de passe d essai CI'
+          webbrowser.open = lambda url: print('PAGE', url)
+          os.startfile = lambda p: None
+          sys.path.insert(0, r'$root\outils')
+          import creer_cle_mise_a_jour as a
+          sys.exit(a.main([r'$cle']))
+          "@
+          & $py -c $code
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$cle\cle-mise-a-jour.pub")) { throw "Clé publique non créée" }
 
       - name: Test de l'installateur (installation silencieuse, démarrage, désinstallation)
         shell: pwsh
