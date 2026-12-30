@@ -87,6 +87,9 @@ export function translate(strings, s) {
   if (s in strings) {
     return strings[s].replace('_', '')
   }
+  // RACINES: relevé des textes sans traduction (desktop/e2e/francais.mjs)
+  if (Object.keys(strings).length > 100)
+    globalThis.window?.__racinesMissing?.add(s)
   return s.replace('_', '')
 }
 
