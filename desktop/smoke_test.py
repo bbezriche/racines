@@ -184,6 +184,17 @@ def main() -> int:
             any(ch in "".join(surnames) for ch in "éèÈÉ"), f"accents conservés : {sorted(surnames)}"
         )
 
+        # impression d'une branche : la police et fpdf2 sont bien livrés
+        status, everyone = call("GET", base + "/api/people/?keys=gramps_id", **auth)
+        query = f"person={everyone[0]['gramps_id']}&direction=les-deux"
+        status, preview = call("GET", base + f"/api/racines/print/preview?{query}", **auth)
+        check(
+            status == 200 and preview["summary"]["pages"] >= 2,
+            f"aperçu avant impression ({status})",
+        )
+        status, pdf = call("GET", base + f"/api/racines/print/pdf?{query}", **auth)
+        check(status == 200 and pdf.startswith("%PDF-"), f"branche en PDF ({status})")
+
         status, made = call(
             "POST",
             base + "/api/racines/backup/run",
