@@ -687,19 +687,6 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       ${this.definition.renderControls?.(this) ?? ''}
       <span class="divider"></span>
       ${this.definition.exportable ? this.renderExportControls() : ''}
-      <!-- RACINES: a labelled button, and colours and photos on top of the
-           chart settings -->
-      <md-filled-tonal-button
-        id="btn-controls"
-        class="racines-customize"
-        @click=${this._openMenuControls}
-        ><grampsjs-icon
-          slot="icon"
-          path="${mdiPaletteOutline}"
-          color="currentColor"
-        ></grampsjs-icon
-        >${this._('Personnaliser')}</md-filled-tonal-button
-      >
       <!-- RACINES: prints the shown person's branch -->
       <md-filled-tonal-button
         id="btn-print"
@@ -712,6 +699,19 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           color="currentColor"
         ></grampsjs-icon
         >${this._('Imprimer')}</md-filled-tonal-button
+      >
+      <!-- RACINES: a labelled button, and colours and photos on top of the
+           chart settings -->
+      <md-filled-tonal-button
+        id="btn-controls"
+        class="racines-customize"
+        @click=${this._openMenuControls}
+        ><grampsjs-icon
+          slot="icon"
+          path="${mdiPaletteOutline}"
+          color="currentColor"
+        ></grampsjs-icon
+        >${this._('Personnaliser')}</md-filled-tonal-button
       >
       <md-dialog id="menu-controls" class="racines-customize-dialog">
         <div slot="headline">${this._('Personnaliser l’arbre')}</div>
