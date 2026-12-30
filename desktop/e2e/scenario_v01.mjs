@@ -164,7 +164,8 @@ async function pageText(page) {
 async function waitForText(page, text, timeout = 30000) {
   const deadline = Date.now() + timeout
   for (;;) {
-    const body = await pageText(page)
+    // la page peut se recharger (premier lancement, autre arbre)
+    const body = await pageText(page).catch(() => '')
     if (typeof text === 'string' ? body.includes(text) : text.test(body)) {
       return body
     }
