@@ -1,0 +1,55 @@
+/* Les éléments de l'écran que plusieurs scénarios utilisent. */
+
+const visible = l => l.filter({visible: true}).first()
+
+export const menu = (page, nom) => page.locator(`racines-simple-menu #nav-${nom}`)
+export const texte = (page, t, o) => visible(page.getByText(t, o))
+export const bouton = (page, name, o) => visible(page.getByRole('button', {name, ...o}))
+export const champ = (page, nom) => visible(page.getByLabel(nom, {exact: true}))
+export const crayon = page => visible(page.locator('md-fab'))
+export const vert = (page, t) =>
+  page.locator('md-filled-button', {hasText: t}).filter({visible: true}).last()
+
+// Rectangle d'un élément du dessin de l'arbre : la carte d'une personne, ou
+// son bouton « + »
+export async function carte(page, prenom, plus = false) {
+  const b = await page.evaluate(
+    ([prenom, plus]) => {
+      const cherche = racine => {
+        for (const e of racine.querySelectorAll('*')) {
+          if (e.shadowRoot) {
+            const x = cherche(e.shadowRoot)
+            if (x) return x
+          }
+          if (
+            (e.getAttribute('class') ?? '').includes('person-card') &&
+            e.textContent.split(/(?=[A-ZÉ][a-zé])|[^\p{L}-]/u).includes(prenom) &&
+            e.checkVisibility()
+          ) {
+            const r = (
+              plus ? e.parentElement.querySelector('.add-person-btn') : e
+            ).getBoundingClientRect()
+            return {x: r.x, y: r.y, width: r.width, height: r.height}
+          }
+        }
+        return null
+      }
+      return cherche(document)
+    },
+    [prenom, plus]
+  )
+  if (!b) throw new Error(`${prenom} n'est pas dans l'arbre affiché`)
+  return b
+}
+
+// La ligne « Père », « Enfant »… de la petite fenêtre ; « + » : nouvelle fiche
+export const ligneFamille = (page, nom) =>
+  page.locator('.relation-row').filter({hasText: nom}).locator('md-icon-button').nth(1)
+
+// La croix de la barre « Éditer »
+export const boutonCroix = page =>
+  visible(page.locator('#button-close'))
+
+// Le triangle qui déplie les parents ou les enfants dans l'arbre
+export const triangle = (page, nom) =>
+  visible(page.locator(`g.chart-button[aria-label="${nom}"]`))
