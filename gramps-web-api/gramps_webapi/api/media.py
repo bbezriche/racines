@@ -564,7 +564,10 @@ def get_media_handler(
             raise ValueError("Tree ID is required when MEDIA_PREFIX_TREE is True.")
         prefix = tree
     else:
-        prefix = None
+        # RACINES: chaque arbre ajouté sur le PC a son propre dossier de photos
+        from ..racines.trees.store import media_prefix
+
+        prefix = media_prefix(tree)
     if base_dir and base_dir.startswith(PREFIX_S3):
         if prefix:
             # for S3, always add prefix with slash

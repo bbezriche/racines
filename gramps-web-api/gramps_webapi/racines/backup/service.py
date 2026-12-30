@@ -55,6 +55,7 @@ from ...api.resources.restore import (
 )
 from ...const import GRAMPS_OBJECT_PLURAL, VERSION
 from ..common import get_tree_data_dir, read_json, write_json_atomic
+from ..trees.store import is_empty, signature
 from . import drives
 
 _LOG = logging.getLogger(__name__)
@@ -346,6 +347,17 @@ def update_settings(tree: str, changes: Any) -> dict[str, Any]:
     return get_settings(tree)
 
 
+def copy_settings(source: str, target: str) -> None:
+    """Give a tree the backup settings of another (same disk, same number kept).
+
+    The settings screen is one for the whole application: she never has to
+    choose her external disk again for each tree.
+    """
+    stored = read_json(_settings_path(source), {})
+    if isinstance(stored, dict) and stored and source != target:
+        write_json_atomic(_settings_path(target), stored)
+
+
 def external_backup_dir(external: str | None) -> str | None:
     """Return the Racines folder on the external disk.
 
@@ -398,6 +410,18 @@ def is_due(tree: str, now: datetime | None = None) -> bool:
         return True
     now = now or datetime.now().astimezone()
     return now - last_date >= DAILY_INTERVAL
+
+
+def has_changed(tree: str) -> bool:
+    """Return whether the tree has changed since its last backup.
+
+    An empty tree without a backup has nothing to save. In doubt (backup made
+    by an older version, unreadable tree), the answer is yes.
+    """
+    saved = get_state(tree).get("signature")
+    if saved is None and last_backup(tree) is None and is_empty(tree):
+        return False
+    return saved is None or saved != signature(tree)
 
 
 def recent_merge_backup(tree: str, now: datetime | None = None) -> str | None:
@@ -872,6 +896,9 @@ def run_backup(
     store = os.path.join(local_dir, MEDIA_STORE)
     cache_path = os.path.join(get_tree_data_dir(tree), HASH_CACHE_FILE)
     with LOCK, tempfile.TemporaryDirectory(prefix="racines-sauvegarde-") as tmp:
+        # lue avant l'export : une fiche changée pendant la sauvegarde sera
+        # vue comme un changement la prochaine fois
+        content = signature(tree)
         os.makedirs(local_dir, exist_ok=True)
         data_path = os.path.join(tmp, DATA_NAME)
         _export_xml(db, data_path, user=None)
@@ -968,6 +995,7 @@ def run_backup(
                 "last_backup": manifest["created_at"],
                 "last_file": name,
                 "by_reason": by_reason,
+                "signature": content,
             },
         )
     except OSError:
@@ -1228,6 +1256,7 @@ def restore_backup(
     tree_name: str,
     file_path: str,
     stores: Iterable[str] = (),
+    safety: bool = True,
 ) -> dict[str, Any]:
     """Replace the tree with a backup, after a safety backup of the current tree.
 
@@ -1239,7 +1268,8 @@ def restore_backup(
     and documents are written back (existing files are never overwritten).
 
     ``db_write`` is the writable database of the tree; ``stores`` are the
-    backup folders whose shared media folder may hold the photos.
+    backup folders whose shared media folder may hold the photos. ``safety``
+    is only off for a tree just created to receive the backup: it is empty.
     """
     warnings: list[str] = []
     with tempfile.TemporaryDirectory(prefix="racines-restauration-") as tmp:
@@ -1266,7 +1296,11 @@ def restore_backup(
                 s for s in stores if s != os.path.dirname(file_path)
             ]
             plan, media = _plan_media(manifest, copy, base_dir, folders)
-            safety = run_backup(db_write, tree, tree_name, reason="avant-restauration")
+            safety_file = None
+            if safety:
+                safety_file = run_backup(
+                    db_write, tree, tree_name, reason="avant-restauration"
+                )["file"]
             with LOCK:
                 changeset = compute_reset_changeset(db_write, backup_db)
                 summary = summarize_changeset(db_write, changeset)
@@ -1304,7 +1338,7 @@ def restore_backup(
         )
     return {
         "restored": os.path.basename(file_path),
-        "safety_backup": safety["file"],
+        "safety_backup": safety_file,
         "changes": summary,
         "counts": _counts(db_write),
         "media": media,

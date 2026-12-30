@@ -220,6 +220,7 @@ def test_status_content(app, client):
     assert resp.json == {
         "version": __version__,
         "local_mode": True,
+        "tree_id": resp.json["tree_id"],
         "tree_name": TREE_NAME,
         "people_count": 0,
         "last_backup": "2026-12-20T08:00:00+00:00",
@@ -406,16 +407,17 @@ def test_wait_idle(monkeypatch):
         operations.end(op)
 
 
-def test_upstream_gedcom_import_refused_in_local_mode(client):
+@pytest.mark.parametrize("extension", ["ged", "gramps", "csv", "gw"])
+def test_upstream_import_refused_in_local_mode(client, extension):
     token = login(client).json["access_token"]
     resp = client.post(
-        "/api/importers/ged/file",
+        f"/api/importers/{extension}/file",
         data=b"0 HEAD\n0 TRLR\n",
         headers={"Authorization": f"Bearer {token}"},
         content_type="application/octet-stream",
     )
     assert resp.status_code == 409
-    assert "Importer un arbre" in resp.json["error"]["message"]
+    assert "menu « Fichier »" in resp.json["error"]["message"]
 
 
 def test_upstream_gedcom_import_untouched_outside_local_mode(tree):

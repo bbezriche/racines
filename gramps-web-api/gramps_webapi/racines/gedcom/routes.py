@@ -1,9 +1,10 @@
 """Routes GEDCOM de Racines (voir docs/api-racines.md, § GEDCOM et migration).
 
 - ``POST /api/racines/gedcom/analyze`` : analyse sans importer ;
-- ``POST /api/racines/gedcom/import`` : sauvegarde automatique, import fidèle
-  en une seule transaction (ADR 0007), refus d'un second import du même
-  fichier sans choix explicite, copie des photos, rapport de migration ;
+- ``POST /api/racines/gedcom/import`` : ajoute un fichier à l'arbre ouvert.
+  Sauvegarde automatique, import fidèle en une seule transaction (ADR 0007),
+  refus d'un second import du même fichier et d'un ajout dans un arbre qui
+  n'est pas vide sans choix explicite (ADR 0011), copie des photos, rapport ;
 - ``GET /api/racines/gedcom/reports`` et ``/reports/<id>`` : rapports.
 """
 
@@ -19,16 +20,22 @@ from typing import Any
 
 from flask import Flask, current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity
-from gramps.gen.db.utils import make_database
 
 from ...api.auth import jwt_required, require_permissions
-from ...api.util import abort_with_message, get_db_handle, get_tree_from_jwt
+from ...api.util import (
+    abort_with_message,
+    close_db,
+    get_db_handle,
+    get_db_manager,
+    get_db_outside_request,
+    get_tree_from_jwt,
+)
 from ...auth.const import PERM_IMPORT_FILE
 from .. import racines_bp
 from ..common import write_json_atomic
 from .atomic import atomic
+from . import files
 from .media import add_media_to_report, media_import_job
-from .importer import build_report, file_stats, import_gedcom, unknown_tags
 
 DEFAULTS: dict[str, Any] = {
     # dossier des sauvegardes avant import et des rapports ; par défaut un
@@ -47,11 +54,14 @@ def init_app(app: Flask) -> None:
         app.config.setdefault(key, value)
 
 
-def data_dir(db) -> Path:
-    """Dossier de données Racines de l'arbre courant (créé au besoin)."""
+def data_dir(db, tree: str | None = None) -> Path:
+    """Dossier de données Racines d'un arbre (créé au besoin).
+
+    Par défaut, l'arbre ouvert.
+    """
     base = current_app.config.get("RACINES_DATA_DIR")
     if base:
-        tree = get_tree_from_jwt() or "arbre"
+        tree = tree or get_tree_from_jwt() or "arbre"
         path = Path(base) / re.sub(r"[^A-Za-z0-9_.-]", "_", tree)
     else:
         path = Path(db.get_save_path()) / "racines"
@@ -59,7 +69,8 @@ def data_dir(db) -> Path:
     return path
 
 
-def _uploaded_bytes() -> tuple[bytes, str]:
+def uploaded_file() -> files.TreeFile:
+    """Le fichier envoyé, format reconnu ; répond une erreur claire sinon."""
     upload = request.files.get("file")
     if upload is None:
         abort_with_message(400, "Aucun fichier reçu (champ « file »).")
@@ -69,45 +80,25 @@ def _uploaded_bytes() -> tuple[bytes, str]:
     if len(data) > current_app.config["RACINES_GEDCOM_MAX_BYTES"]:
         abort_with_message(413, "Le fichier est trop gros pour être importé.")
     name = os.path.basename(upload.filename or "arbre.ged")
-    head = data[:4096].lstrip(b"\xef\xbb\xbf\xff\xfe\x00")
-    if not head.lstrip().startswith(b"0") and b"HEAD" not in data[:4096]:
-        abort_with_message(
-            422,
-            "Ce fichier ne ressemble pas à un fichier GEDCOM (.ged). "
-            "Dans votre ancien logiciel, choisissez « Exporter » puis « GEDCOM ».",
-        )
-    if re.search(rb"^\s*2\s+VERS\s+7\.", data[:4096], re.MULTILINE):
-        abort_with_message(
-            422,
-            "Ce fichier est au format GEDCOM 7 : utilisez l'import habituel.",
-        )
-    return data, name
+    try:
+        return files.TreeFile(name, data, files.detect_format(name, data))
+    except files.UnreadableFile as exc:
+        abort_with_message(422, str(exc), error_type="unreadable_file")
+        raise  # mypy : jamais atteint
 
 
 @racines_bp.route("/gedcom/analyze", methods=["POST"])
 @racines_bp.doc(operationId="post_racines_gedcom_analyze")
 @jwt_required
 def analyze():
-    """Analyse un GEDCOM sans rien importer dans l'arbre."""
+    """Analyse un fichier d'arbre sans rien importer."""
     require_permissions([PERM_IMPORT_FILE])
-    data, name = _uploaded_bytes()
-    scratch = make_database("sqlite")
-    scratch.load(":memory:")
+    file = uploaded_file()
+    get_db_handle()  # charge les lecteurs de Gramps
     try:
-        result = import_gedcom(scratch, data)
-    finally:
-        scratch.close()
-    report = build_report(result, "analyse", name)
-    stats = file_stats(result.original)
-    payload = {
-        **stats,
-        "charset_detected": result.decoded.label,
-        "charset_declared": result.decoded.declared,
-        "unknown_tags": unknown_tags(result.original, result.fates),
-        "warnings": report["warnings"],
-        "preview": report["summary"],
-    }
-    return jsonify(payload), 200
+        return jsonify(files.analyze(file)), 200
+    except files.UnreadableFile as exc:
+        abort_with_message(422, str(exc), error_type="unreadable_file")
 
 
 def backup_before_import(tree: str, user_id: str) -> str:
@@ -124,7 +115,7 @@ def backup_before_import(tree: str, user_id: str) -> str:
     return result["destinations"][0]
 
 
-def _post_import_updates() -> None:
+def post_import_updates(tree: str, user_id: str) -> None:
     """Index de recherche et compteurs, comme l'import standard."""
     from ...api.tasks import (
         run_task,
@@ -133,8 +124,6 @@ def _post_import_updates() -> None:
     )
     from ...api.util import update_usage_people
 
-    tree = get_tree_from_jwt()
-    user_id = get_jwt_identity()
     update_usage_people(tree=tree, user_id=user_id)
     run_task(update_media_usage_task, tree=tree, user_id=user_id)
     update_search_indices_after_import(tree=tree, user_id=user_id)
@@ -142,6 +131,10 @@ def _post_import_updates() -> None:
 
 # choix de l'utilisatrice quand le même fichier a déjà été importé
 IF_ALREADY_IMPORTED = ("replace", "cancel")
+MSG_OPEN_FAILED = (
+    "Ce fichier n'a pas pu être ouvert. Vos autres arbres n'ont pas été "
+    "modifiés. Si le problème continue, prévenez la personne qui vous aide."
+)
 MSG_IMPORT_FAILED = (
     "L'import n'a pas pu se faire. Votre arbre n'a pas été modifié : vous "
     "pouvez réessayer sans risque de doublons. Si le problème continue, "
@@ -189,6 +182,16 @@ def already_imported_message(previous: dict) -> str:
     )
 
 
+def tree_not_empty_message(name: str, people: int) -> str:
+    """Question posée avant d'ajouter un fichier à un arbre qui a du monde."""
+    return (
+        f"Votre arbre « {name} » contient déjà {people} personne(s). Voulez-vous "
+        "ouvrir ce fichier comme un nouvel arbre, séparé, ou ajouter ses "
+        f"personnes à « {name} » ? Si vous hésitez, choisissez le nouvel arbre : "
+        "vous pourrez toujours réunir les deux ensuite."
+    )
+
+
 @racines_bp.route("/gedcom/import", methods=["POST"])
 @racines_bp.doc(operationId="post_racines_gedcom_import")
 @jwt_required
@@ -199,9 +202,14 @@ def import_file():
     (vider l'arbre puis importer) ou ``cancel`` (ne rien faire), quand le
     même fichier a déjà été importé dans un arbre qui n'est pas vide. Sans
     lui, la route répond 409 ``already_imported``.
+
+    Un autre fichier n'est jamais mélangé à un arbre qui contient déjà des
+    personnes sans le champ ``if_not_empty`` égal à ``add`` : la route répond
+    409 ``tree_not_empty`` et l'écran propose d'en faire un arbre séparé.
     """
     require_permissions([PERM_IMPORT_FILE])
-    data, name = _uploaded_bytes()
+    file = uploaded_file()
+    data, name = file.data, file.name
     choice = request.form.get("if_already_imported") or None
     if choice is not None and choice not in IF_ALREADY_IMPORTED:
         abort_with_message(
@@ -213,7 +221,8 @@ def import_file():
     reader = get_db_handle()
     folder = data_dir(reader)
     previous = None
-    if reader.get_number_of_people() > 0:
+    people = reader.get_number_of_people()
+    if people > 0:
         # dans un arbre vide, un réimport ne peut rien mettre en double
         previous = find_previous_import(folder, sha256)
     replace = previous is not None and choice == "replace"
@@ -234,6 +243,14 @@ def import_file():
                 "choices": list(IF_ALREADY_IMPORTED),
             },
         )
+    if people > 0 and not replace and request.form.get("if_not_empty") != "add":
+        tree_name = get_db_manager(tree).name
+        abort_with_message(
+            409,
+            tree_not_empty_message(tree_name, people),
+            error_type="tree_not_empty",
+            extra={"tree_name": tree_name, "people": people, "choices": ["add"]},
+        )
     try:
         backup = backup_before_import(tree, get_jwt_identity())
     except Exception:
@@ -245,26 +262,27 @@ def import_file():
         )
     db = get_db_handle(readonly=False)
     media_job = media_import_job(db, tree, name, len(data))
+    report_id = uuid.uuid4().hex
     try:
         # tout ou rien : l'arbre ne garde jamais un import à moitié fait
         with atomic(db):
             if replace:
                 _empty_tree(db)
-            result = import_gedcom(db, data)
-            media = media_job.run(result)
+            report, media = files.import_into(db, file, media_job, report_id)
+    except files.UnreadableFile as exc:
+        media_job.undo()
+        abort_with_message(422, str(exc), error_type="unreadable_file")
     except Exception:
         media_job.undo()
-        current_app.logger.exception("Import GEDCOM annulé")
+        current_app.logger.exception("Import annulé")
         abort_with_message(500, MSG_IMPORT_FAILED, error_type="import_failed")
-    report_id = uuid.uuid4().hex
-    report = build_report(result, report_id, name)
     report["file_sha256"] = sha256
     report["replaced_previous_import"] = previous.get("id") if replace else None
     report["backup_file"] = backup
     add_media_to_report(report, media)
     save_report(folder, report)
     try:
-        _post_import_updates()
+        post_import_updates(tree, get_jwt_identity())
     except Exception:
         # l'import est fait ; seul l'index de recherche sera en retard
         current_app.logger.exception("Mise à jour après import incomplète")
@@ -279,6 +297,40 @@ def import_file():
         ),
         201,
     )
+
+
+def fill_tree(tree: str, user_id: str, file: files.TreeFile, sha256: str) -> dict:
+    """Remplit un arbre vide depuis un fichier (« Ouvrir ») ; renvoie le rapport.
+
+    Comme pour un import : tout ou rien, photos copiées, rapport enregistré.
+    L'arbre vient d'être créé, il n'y a donc rien à sauvegarder avant.
+    """
+    db = get_db_outside_request(
+        tree=tree, view_private=True, readonly=False, user_id=user_id
+    )
+    try:
+        media_job = media_import_job(db, tree, file.name, len(file.data))
+        report_id = uuid.uuid4().hex
+        try:
+            with atomic(db):
+                report, media = files.import_into(db, file, media_job, report_id)
+        except files.UnreadableFile as exc:
+            media_job.undo()
+            abort_with_message(422, str(exc), error_type="unreadable_file")
+        except Exception:
+            media_job.undo()
+            current_app.logger.exception("Ouverture d'un fichier annulée")
+            abort_with_message(500, MSG_OPEN_FAILED, error_type="import_failed")
+        report["file_sha256"] = sha256
+        add_media_to_report(report, media)
+        save_report(data_dir(db, tree), report)
+    finally:
+        close_db(db)
+    try:
+        post_import_updates(tree, user_id)
+    except Exception:
+        current_app.logger.exception("Mise à jour après ouverture incomplète")
+    return report
 
 
 def _empty_tree(db) -> None:

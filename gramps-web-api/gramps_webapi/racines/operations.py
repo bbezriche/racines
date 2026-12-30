@@ -36,6 +36,9 @@ _LABELS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"^/api/racines/backup/restore/?$"), "une restauration"),
     (re.compile(r"^/api/racines/backup/run/?$"), "une sauvegarde"),
     (re.compile(r"^/api/racines/duplicates/"), "une fusion"),
+    (re.compile(r"^/api/racines/trees/open-file/?$"), "un import"),
+    (re.compile(r"^/api/racines/trees/merge/?$"), "une réunion d'arbres"),
+    (re.compile(r"^/api/racines/trees(/|$)"), "un changement d'arbre"),
 ]
 DEFAULT_LABEL = "un enregistrement"
 _WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
