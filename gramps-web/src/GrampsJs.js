@@ -88,6 +88,8 @@ import {
 import {CONSENT_STORAGE_KEY, getConsent} from './plugins/install.js'
 // RACINES: wording, guided tour and contextual help of Racines
 import {withRacinesStrings, racinesErrorText} from './RacinesStrings.js'
+// RACINES: raccourcis clavier en mode avancé seulement
+import {racinesShortcutsEnabled} from './RacinesApi.js'
 import './RacinesTour.js'
 
 // RACINES: noms « DUPONT Jean » dans toute l'application
@@ -1382,6 +1384,11 @@ export class GrampsJs extends LitElement {
 
   _handleKey(e) {
     if (isKeyEventInInput(e)) {
+      return
+    }
+    // RACINES: raccourcis clavier réservés au mode avancé : taper « Jeanne »
+    // hors d'une case ouvrait « Nouvelle note » à chaque « n »
+    if (!racinesShortcutsEnabled(this.appState.settings)) {
       return
     }
     if (this._showShortcuts) {

@@ -18,6 +18,12 @@ export function isAdvancedMode(settings) {
   return settings?.racinesAdvanced === true
 }
 
+// Raccourcis clavier de Gramps Web (« n » nouvelle note, « g » puis « h »…) :
+// seulement en mode avancé, pour qu'une frappe hors d'une case ne fasse rien
+export function racinesShortcutsEnabled(settings) {
+  return isAdvancedMode(settings)
+}
+
 export function isTourDone(settings) {
   return settings?.racinesTourDone === true
 }
