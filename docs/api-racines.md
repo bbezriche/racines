@@ -32,6 +32,19 @@ Voir `docs/adr/0006-sauvegardes.md` (médias partagés, conservation, restaurati
 - `POST /api/racines/backup/restore` `{"file": "<nom listé>", "location": "local"|"external"}` → `{"restored","safety_backup","changes","counts","media": {"restored","unchanged","kept_current","missing","refused"},"warnings"}`. 404 nom inconnu ou chemin, 422 sauvegarde abîmée ou incohérente (arbre non modifié), 507/500 si la sauvegarde de sécurité échoue (arbre non modifié).
 - `GET /api/racines/backup/drives` → disques amovibles détectés (Windows : lettres de lecteur amovibles ; Linux : /media/*).
 
+## Impression d'une branche
+Voir `docs/adr/0010-impression-pdf.md`. Code : `gramps_webapi/racines/printing/`.
+- `GET /api/racines/print/preview` → `{"title","file_name","width","height","pages":[...],"images":{clé: "data:image/jpeg;base64,…"},"summary":{"pages","people","generations","living_masked","private_masked","shortened","more"},"per_page","max_per_page"}`. Chaque page a `number`, `title`, `shortened` et `items`, des éléments `rect`, `line`, `text` ou `image` placés en millimètres.
+- `GET /api/racines/print/pdf` → les mêmes pages en PDF (`application/pdf`, nom de fichier sans accent).
+- Paramètres, identiques pour les deux routes :
+  - `person` : identifiant Gramps de la personne de départ (obligatoire) ;
+  - `direction` = `ancetres` (défaut) | `descendants` | `les-deux` ; `side` = `tous` (défaut) | `pere` | `mere`, pour les ancêtres ;
+  - `generations` : 0 (défaut, toute la branche) à 100 ; `per_page` : 2 à 20 (défaut 4), ramené à `max_per_page` si les noms devenaient illisibles ;
+  - `paper` = `a4` (défaut) | `a3` ; `orientation` = `paysage` (défaut) | `portrait` ;
+  - `living` = `masquer` (défaut) | `nom` | `tout` ; `private` = `0` (défaut) | `1` ;
+  - `details`, `photos`, `numbers` (Sosa) = `1` (défaut) | `0` ; `title` : 100 caractères au plus.
+- Erreurs : 404 personne inconnue, 422 paramètre refusé, 422 `too_many_pages` (plus de 400 pages ou de 20 000 cases). Messages en français.
+
 ## Doublons (agent Fonctions)
 - `GET /api/racines/duplicates?threshold=0.7&limit=50` → `{"pairs":[{"handle1","handle2","score","reasons_fr":[...]}]}` (algorithme inspiré de l'outil Gramps « Rechercher les doublons » : nom phonétique, dates, lieux, parents, conjoints).
 - `POST /api/racines/duplicates/ignore` `{"handle1","handle2"}`. La fusion utilise l'endpoint de fusion existant de Gramps Web.

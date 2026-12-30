@@ -48,7 +48,7 @@ const keep = process.argv.includes('--keep')
 // Pire des cas : le serveur ne trouve pas le catalogue français de Gramps et
 // renvoie les textes en anglais (ce qui arrivait sur un PC Windows)
 const serverEnglish = process.argv.includes('--serveur-anglais')
-// ~200 captures (53 écrans, clair et sombre) : hors du dépôt par défaut
+// ~200 captures (55 écrans, clair et sombre) : hors du dépôt par défaut
 const SHOTS = path.resolve(
   arg('--captures', path.join(os.tmpdir(), 'racines-captures-francais'))
 )
@@ -497,6 +497,8 @@ async function main() {
       ['plus-outils', '/plus-outils'],
       ['sauvegardes', '/sauvegardes'],
       ['doublons', '/doublons'],
+      ['imprimer', `/imprimer/${ids.person}/les-deux`],
+      ['imprimer-sans-personne', '/imprimer'],
       ['import', '/import'],
       ['export', '/export'],
       ['aide', '/help'],

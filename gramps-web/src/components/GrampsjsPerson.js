@@ -9,6 +9,7 @@ import '@material/web/chips/filter-chip'
 import {
   mdiAccountPlus,
   mdiFamilyTree,
+  mdiPrinter,
   mdiDna,
   mdiSearchWeb,
   mdiTimelineOutline,
@@ -22,6 +23,8 @@ import './GrampsjsEditGender.js'
 import {hasConnectionRule} from './GrampsjsPersonRelationship.js'
 import './GrampsjsFormExternalSearch.js'
 import {fireEvent, objectIconPath, menuSelectionHandler} from '../util.js'
+// RACINES: « Imprimer sa branche » button
+import {printPath} from '../RacinesPrint.js'
 // RACINES: naming convention
 import {
   displaySurname,
@@ -305,6 +308,12 @@ export class GrampsjsPerson extends GrampsjsObject {
         path: mdiFamilyTree,
         handler: this._handleTreeButtonClick,
       },
+      // RACINES: prints the person's branch
+      {
+        label: 'Imprimer sa branche',
+        path: mdiPrinter,
+        handler: this._handlePrintButtonClick,
+      },
       {
         label: 'Show on timeline',
         path: mdiTimelineOutline,
@@ -367,6 +376,11 @@ export class GrampsjsPerson extends GrampsjsObject {
   // The tree view opens the person in its chart
   _handleTreeButtonClick() {
     fireEvent(this, 'pedigree:person-selected', {grampsId: this.data.gramps_id})
+  }
+
+  // RACINES: the « Imprimer une branche » screen, for this person
+  _handlePrintButtonClick() {
+    fireEvent(this, 'nav', {path: printPath(this.data.gramps_id)})
   }
 
   _handleTimelineButtonClick() {

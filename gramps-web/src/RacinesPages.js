@@ -8,6 +8,7 @@ import './views/RacinesViewHome.js'
 import './views/RacinesViewImport.js'
 import './views/RacinesViewDuplicates.js'
 import './views/RacinesViewBackups.js'
+import './views/RacinesViewPrint.js'
 import './views/RacinesViewMoreTools.js'
 import './views/RacinesViewFullTree.js'
 
@@ -37,6 +38,11 @@ export function renderRacinesPages(pages) {
       ?active=${page === 'sauvegardes'}
       .appState="${appState}"
     ></racines-view-backups>
+    <racines-view-print
+      class="page"
+      ?active=${page === 'imprimer'}
+      .appState="${appState}"
+    ></racines-view-print>
     <racines-view-more-tools
       class="page"
       ?active=${page === 'plus-outils'}

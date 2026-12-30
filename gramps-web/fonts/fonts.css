@@ -73,3 +73,22 @@
   font-display: swap;
   src: url('../fonts/CommitMono VariableFont.woff2') format('woff2');
 }
+
+/* RACINES: the font of the printed sheets (Inter without optical size nor
+   kerning, see tools/police-impression.py): the same as in the PDF, so that
+   the preview is exact */
+@font-face {
+  font-family: 'Racines Impression';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../fonts/RacinesImpression-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Racines Impression';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('../fonts/RacinesImpression-SemiBold.woff2') format('woff2');
+}

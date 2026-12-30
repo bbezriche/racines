@@ -415,6 +415,7 @@ describe('Racines simple mode', () => {
       'Personnes',
       'Recherche',
       'Photos',
+      'Imprimer',
       'Ajouter une personne',
       'Sauvegarde',
       "Plus d'outils",
@@ -430,7 +431,13 @@ describe('Racines simple mode', () => {
   })
 
   it('titles the Racines pages', () => {
-    for (const page of ['importer', 'doublons', 'sauvegardes', 'plus-outils']) {
+    for (const page of [
+      'importer',
+      'doublons',
+      'sauvegardes',
+      'plus-outils',
+      'imprimer',
+    ]) {
       expect(PAGE_TITLES[page]).toBeTruthy()
     }
   })

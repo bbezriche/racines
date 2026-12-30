@@ -64,6 +64,10 @@ export const HELP_TEXTS = {
     'Doublons possibles',
     'Racines repère les personnes saisies deux fois. Pour chaque paire, dites si c’est la même personne : Racines réunit alors les deux fiches, après une sauvegarde.',
   ],
+  imprimer: [
+    'Imprimer une branche',
+    'Choisissez une personne, puis ses ancêtres ou ses descendants. À droite, vous voyez les pages telles qu’elles sortiront de l’imprimante. « Générations par page » règle ce que montre chaque feuille : quand la branche continue, la case indique la page où trouver la suite. Les personnes vivantes sont masquées, sauf si vous en décidez autrement.',
+  ],
   'plus-outils': [
     'Plus d’outils',
     'Les fonctions moins courantes sont rangées ici. Le mode avancé, en bas de page, affiche tous les menus.',

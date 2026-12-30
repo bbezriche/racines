@@ -32,6 +32,8 @@ import {
   mdiTimelineOutline,
   mdiPuzzleOutline,
   // RACINES: icons of the Racines pages
+  mdiPrinter,
+  mdiPrinterOutline,
   mdiAccountMultipleCheck,
   mdiAccountMultipleCheckOutline,
   mdiCloudCheck,
@@ -119,6 +121,12 @@ const GROUPS = [
       label: 'Importer mon ancien arbre',
     },
     {
+      id: 'racines-print',
+      href: '/imprimer',
+      pages: ['imprimer'],
+      label: 'Imprimer une branche',
+    },
+    {
       id: 'racines-more',
       href: '/plus-outils',
       pages: ['plus-outils'],
@@ -151,6 +159,7 @@ const ICONS = {
     mdiAccountMultipleCheck,
   ],
   'racines-import': [mdiFileImportOutline, mdiFileImport],
+  'racines-print': [mdiPrinterOutline, mdiPrinter],
   'racines-more': [mdiDotsHorizontalCircleOutline, mdiDotsHorizontalCircle],
 }
 

@@ -42,6 +42,18 @@ Pour sauvegarder tout de suite : sur l'accueil, cliquez sur **Sauvegarder mainte
 
 Le mieux : branchez de temps en temps votre disque externe. Racines y fait une copie sans rien demander.
 
+## Imprimer une branche
+1. À gauche, cliquez sur **Imprimer**. Ou bien, sur la fiche d'une personne, cliquez sur **Imprimer sa branche**.
+2. Sous **À partir de**, vérifiez la personne. Pour en changer : **Choisir une autre personne**.
+3. Choisissez **Ses ancêtres**, **Ses descendants** ou **Les deux**.
+4. Avec **−** et **+**, réglez les **Générations par page**. L'aperçu, à droite, change aussitôt.
+5. Pour n'imprimer qu'une partie de la branche, choisissez un nombre sous **Combien de générations ?**
+6. Cliquez sur **Imprimer**, ou sur **Enregistrer en PDF** pour garder le fichier ou l'envoyer.
+
+Quand la branche ne tient pas sur une page, une petite étiquette « → p. 5 » indique la page où elle continue.
+
+Les personnes encore en vie sont remplacées par « Personne vivante ». Laissez ce réglage si vous donnez les pages à quelqu'un.
+
 ## Envoyer votre arbre à quelqu'un
 Cliquez sur **Plus d'outils**, puis **Exporter mon arbre**. Laissez **Les masquer** coché sous **Personnes vivantes** : les personnes encore en vie apparaissent sous le nom « Vivant », sans dates ni lieux. Cliquez sur **Générer**, puis sur le bouton de téléchargement. Vous obtenez le fichier **mon-arbre.ged**, que vous pouvez envoyer à un cousin ou mettre sur Geneanet.
 

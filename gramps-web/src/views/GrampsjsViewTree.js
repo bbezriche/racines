@@ -23,6 +23,7 @@ import {
   mdiFitToScreen,
   mdiHomeAccount,
   mdiPencil,
+  mdiPrinter,
   mdiTargetAccount,
 } from '@mdi/js'
 import {GrampsjsView} from './GrampsjsView.js'
@@ -57,6 +58,8 @@ import {
 } from '../treeDefaults.js'
 // RACINES: colours and photos of the charts
 import '../RacinesTreeStyle.js'
+// RACINES: « Imprimer » button
+import {printPath} from '../RacinesPrint.js'
 
 // Zoom factor of one zoom step, distance of one pan step in pixels, and the
 // duration of a zoom or pan in milliseconds
@@ -709,6 +712,19 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       ${this.definition.renderControls?.(this) ?? ''}
       <span class="divider"></span>
       ${this.definition.exportable ? this.renderExportControls() : ''}
+      <!-- RACINES: prints the shown person's branch -->
+      <md-filled-tonal-button
+        id="btn-print"
+        class="racines-customize"
+        @click=${() =>
+          fireEvent(this, 'nav', {path: printPath(this.grampsId, this.chart)})}
+        ><grampsjs-icon
+          slot="icon"
+          path="${mdiPrinter}"
+          color="currentColor"
+        ></grampsjs-icon
+        >${this._('Imprimer')}</md-filled-tonal-button
+      >
       <!-- RACINES: a labelled button, and colours and photos on top of the
            chart settings -->
       <md-filled-tonal-button

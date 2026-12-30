@@ -52,6 +52,8 @@ dependencies = [
     "pywebpush>=2.5.0,<3.0.0",
     "cryptography>=47.0.0",
     "py-vapid>=1.7.0",
+    "fpdf2>=2.8.0",  # RACINES: impression d'une branche en PDF (Python pur)
+    "fonttools",  # RACINES: mesure du texte imprimé (aussi requis par fpdf2)
 ]
 
 [project.optional-dependencies]
@@ -80,3 +82,7 @@ version = {attr = "gramps_webapi.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["gramps_webapi", "gramps_webapi.*"]
+
+# RACINES: police de l'impression, livrée avec le paquet
+[tool.setuptools.package-data]
+"gramps_webapi.racines.printing" = ["fonts/*"]

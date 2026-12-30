@@ -83,7 +83,21 @@ jobs:
         run: |
           python tools/gedcom-bench/gros_fichier.py --python python --rapport docs/captures/gros-arbre/mesures.json
           node desktop/e2e/gros_arbre.mjs --python python
-      - name: 100 % français, thèmes clair et sombre (53 écrans)
+      - name: Imprimer une branche (aperçu, PDF et papier)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          node desktop/e2e/impression.mjs --python python
+      - name: Captures de l'impression
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-impression
+          path: docs/captures/impression
+          if-no-files-found: ignore
+      - name: 100 % français, thèmes clair et sombre (55 écrans)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
