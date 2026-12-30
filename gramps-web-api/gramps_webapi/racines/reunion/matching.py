@@ -29,6 +29,7 @@ from ..duplicates.engine import (
     load_records,
     name_value,
 )
+from ..duplicates.phonetic import normalize
 
 SURE = 0.8  # au-dessus : réunies d'office, l'utilisatrice peut décocher
 SUGGESTED = 0.6  # au-dessus : proposées, à elle de décider
@@ -39,11 +40,17 @@ SECOND = "2:"  # préfixe des fiches du second arbre dans les comparaisons
 OTHER_PARENTS = "mais parents différents"
 
 _RELATIONS = {
-    "father": "père de {} dans les deux arbres",
-    "mother": "mère de {} dans les deux arbres",
+    "father": "père {} dans les deux arbres",
+    "mother": "mère {} dans les deux arbres",
     "spouse": "en couple avec {} dans les deux arbres",
-    "child": "enfant de {} dans les deux arbres",
+    "child": "enfant {} dans les deux arbres",
 }
+
+
+def de(name: str) -> str:
+    """« de Marie », « d'Émile »."""
+    vowel = normalize(name)[:1] in tuple("AEIOU")
+    return f"d'{name}" if vowel else f"de {name}"
 
 
 @dataclass
@@ -197,7 +204,7 @@ class Matcher:
     def _relative(self, relation: str, h1: str, h2: str, of: str) -> Match | None:
         """Le proche d'une personne reconnue est-il aussi dans les deux arbres ?"""
         p1, p2 = self.records[h1], self.records[h2]
-        reason = _RELATIONS[relation].format(of)
+        reason = _RELATIONS[relation].format(of if relation == "spouse" else de(of))
         first = first_names_value(p1.name.first_tokens, p2.name.first_tokens)
         try:
             score, reasons = self.comparator.compare(p1, p2)

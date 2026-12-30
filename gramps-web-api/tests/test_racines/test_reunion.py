@@ -695,3 +695,11 @@ class TestRefusals(ReunionCase):
 )
 def test_find_loop(parents, same, expected):
     assert sorted(find_loop(parents, same)) == expected
+
+
+def test_names_after_de_are_elided():
+    from gramps_webapi.racines.reunion.matching import de
+
+    assert de("Marie Durand") == "de Marie Durand"
+    assert de("Émile Petit") == "d'Émile Petit"
+    assert de("") == "de "
