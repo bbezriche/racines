@@ -9,7 +9,15 @@ const MISSING = '…'
 // l'application. Par défaut celle de Gramps Web (« John Smith »,
 // « Smith, John ») ; Racines choisit celle des logiciels français (Heredis) :
 // patronyme en capitales, d'abord, sans virgule (« DUPONT Jean »).
-const convention = {surnameFirst: false, upperSurname: false, comma: true}
+// `unknown` est le texte d'une personne dont le nom est inconnu, écrit
+// « N /,/ », « ? /?/ » ou « .. /../ » par d'autres logiciels ; sans lui, ces
+// signes sont affichés tels quels.
+const convention = {
+  surnameFirst: false,
+  upperSurname: false,
+  comma: true,
+  unknown: '',
+}
 
 export function setNameConvention(changes) {
   Object.assign(convention, changes)
@@ -19,8 +27,13 @@ export function getNameConvention() {
   return {...convention}
 }
 
+// RACINES: whether a part of a name only says that it is unknown (« , »)
+const isMark = part =>
+  Boolean(convention.unknown && part) && !/[\p{L}\p{N}]/u.test(part)
+
 // RACINES: a surname as shown, in capitals with the French convention
 export function displaySurname(surname) {
+  if (isMark(surname)) return ''
   if (!surname) return surname
   return convention.upperSurname ? surname.toLocaleUpperCase('fr-FR') : surname
 }
@@ -55,9 +68,19 @@ function formatParts(
   if (!given && !surname && !suffix) {
     return unnamed
   }
+  // RACINES: « N » (« nomen nescio ») is no name either without a surname
+  const first = isMark(given) ? '' : given
+  if (
+    convention.unknown &&
+    !displaySurname(surname) &&
+    !suffix &&
+    (!first || /^N\.?$/i.test(first))
+  ) {
+    return convention.unknown
+  }
   const parts = surnameFirst
-    ? [leadingSurname(surname), given || MISSING, suffix]
-    : [given || MISSING, displaySurname(surname) || MISSING, suffix]
+    ? [leadingSurname(surname), first || MISSING, suffix]
+    : [first || MISSING, displaySurname(surname) || MISSING, suffix]
   return parts.filter(Boolean).join(' ')
 }
 

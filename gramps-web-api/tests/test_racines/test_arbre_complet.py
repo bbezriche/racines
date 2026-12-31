@@ -1,10 +1,12 @@
 """Tests de l'arbre complet (« Afficher tout »)."""
 
 import pytest
+from gramps.gen.lib import Date, Event
 
 from gramps_webapi.auth import add_user
 from gramps_webapi.auth.const import ROLE_GUEST, ROLE_OWNER
 from gramps_webapi.racines import arbre_complet
+from gramps_webapi.racines.common import known_name
 
 from . import EXAMPLE_PEOPLE, RacinesApp, person_json
 
@@ -131,6 +133,7 @@ def test_broken_event_does_not_hide_the_tree(small, monkeypatch):
         raise arbre_complet.HandleError("perdu")
 
     monkeypatch.setattr(arbre_complet, "get_birth_or_fallback", broken)
+    monkeypatch.setattr(arbre_complet, "get_marriage_or_fallback", broken)
     data = _get(small)
     assert len(data["people"]) == small.count_people()
     assert all("birth" not in p for p in data["people"])
@@ -142,3 +145,98 @@ def test_family_of_one_person_is_left_out(small):
     data = _get(small)
     assert "famille2" not in {f["handle"] for f in data["families"]}
     assert "veuf1" in {p["handle"] for p in data["people"]}
+
+
+def _event(app, handle, kind, date=None, place="", description="", private=False):
+    data = {
+        "_class": "Event",
+        "handle": handle,
+        "type": kind,
+        "place": place,
+        "description": description,
+        "private": private,
+    }
+    if date:
+        data["date"] = {"_class": "Date", "dateval": [*date, False], "modifier": 0}
+    _post(app, "/api/events/", data)
+
+
+def _ref(handle):
+    return {"_class": "EventRef", "ref": handle, "role": "Primary"}
+
+
+def test_what_the_mouse_shows(small):
+    """Lieux, âge, profession et mariage ; un baptême se dit baptême."""
+    app = small
+    _post(app, "/api/places/", {
+        "_class": "Place",
+        "handle": "lieu1",
+        "name": {"_class": "PlaceName", "value": "Hazebrouck, Nord, France"},
+    })
+    _event(app, "bapteme", "Baptism", (12, 3, 1750), "lieu1")
+    _event(app, "deces", "Death", (11, 3, 1801))
+    _event(app, "metier", "Occupation", description="Tisserand")
+    _event(app, "cache", "Occupation", description="Contrebandier", private=True)
+    _event(app, "mariage", "Marriage", (0, 0, 1775), "lieu1")
+    refs = [_ref(h) for h in ("bapteme", "deces", "metier", "cache", "metier")]
+    _post(app, "/api/people/", {**person_json("Noé", "Survol", handle="survol1"), "event_ref_list": refs, "death_ref_index": 1})
+    _post(app, "/api/people/", person_json("Ève", "Survol", 0, handle="survol2"))
+    _post(app, "/api/families/", {
+        "_class": "Family",
+        "handle": "famille3",
+        "father_handle": "survol1",
+        "mother_handle": "survol2",
+        "event_ref_list": [{**_ref("mariage"), "role": "Family"}],
+    })
+    data = _get(app)
+    person = next(p for p in data["people"] if p["handle"] == "survol1")
+    assert person["birth"] == {
+        "date": "1750-03-12", "year": 1750, "place": "Hazebrouck", "type": "Baptism",
+    }
+    # la veille de ses 51 ans
+    assert person["death"] == {"date": "1801-03-11", "year": 1801, "age": 50}
+    assert person["occupation"] == "Tisserand, Contrebandier"
+    family = next(f for f in data["families"] if f["handle"] == "famille3")
+    assert family["marriage"] == {"date": "1775", "year": 1775, "place": "Hazebrouck"}
+    other = next(p for p in data["people"] if p["handle"] == "survol2")
+    assert not {"birth", "death", "occupation"} & set(other)
+    # l'invité créé plus haut ne voit pas ce qui est privé
+    token = app.client.post(
+        "/api/token/", json={"username": "invite", "password": "invite"}
+    ).json["access_token"]
+    guest = app.client.get(URL, headers={"Authorization": f"Bearer {token}"}).json
+    person = next(p for p in guest["people"] if p["handle"] == "survol1")
+    assert person["occupation"] == "Tisserand"
+
+
+def _dated(year, month=0, day=0, modifier=Date.MOD_NONE):
+    event = Event()
+    date = Date()
+    date.set(modifier=modifier, value=(day, month, year, False))
+    event.set_date_object(date)
+    return event
+
+
+@pytest.mark.parametrize(
+    "birth,death,expected",
+    [
+        (_dated(1750, 3, 12), _dated(1801, 3, 12), {"age": 51}),
+        (_dated(1750, 3, 12), _dated(1801, 3, 11), {"age": 50}),
+        (_dated(1750), _dated(1801, 3, 11), {"age": 51, "about": True}),
+        (_dated(1750, 3, 12, Date.MOD_ABOUT), _dated(1801, 3, 12), {"age": 51, "about": True}),
+        (_dated(1801), _dated(1750), {}),
+        (_dated(1500), _dated(1750), {}),
+        (Event(), _dated(1750), {}),
+        (None, _dated(1750), {}),
+    ],
+)
+def test_age_at_death(birth, death, expected):
+    assert arbre_complet._age(birth, death) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [("Luc", "Luc"), (" N ", "N"), (",", ""), ("?", ""), ("..", ""), (";", ""), (None, "")],
+)
+def test_marks_for_an_unknown_name(text, expected):
+    assert known_name(text) == expected

@@ -3,7 +3,9 @@ Racines — formats français par défaut, sans réglage de l'utilisatrice.
 
 Noms : convention des logiciels de généalogie français (Heredis, Généatique) :
 le patronyme d'abord, en capitales, sans virgule (« DUPONT Jean »), partout
-où l'interface affiche un nom (arbre, listes, fiches, accueil).
+où l'interface affiche un nom (arbre, listes, fiches, accueil). « N /,/ »,
+« ? /?/ » et « .. /../ », qu'ELIE écrit pour une personne sans nom, donnent
+« Nom inconnu ».
 
 Langue : français, quelle que soit la langue du navigateur.
 
@@ -16,6 +18,7 @@ export const RACINES_NAME_CONVENTION = {
   surnameFirst: true,
   upperSurname: true,
   comma: false,
+  unknown: 'Nom inconnu',
 }
 
 export const RACINES_DEFAULT_LANG = 'fr'

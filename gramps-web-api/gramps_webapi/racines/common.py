@@ -18,6 +18,16 @@ CONFIG_DATA_DIR = "RACINES_DATA_DIR"
 MSG_FORBIDDEN = "Vous n'avez pas le droit de faire cette action."
 
 
+def known_name(text: str | None) -> str:
+    """A part of a name, empty when it only says that it is unknown.
+
+    ELIE writes ``; /,/``, ``? /?/`` or ``.. /../`` for a person nobody knows
+    the name of (see ``docs/gedcom-elie.md``).
+    """
+    text = (text or "").strip()
+    return text if any(c.isalnum() for c in text) else ""
+
+
 def get_data_dir() -> str:
     """Return the Racines data directory, created if needed.
 

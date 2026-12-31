@@ -78,7 +78,12 @@ export function readTree({people = [], families = []} = {}) {
         children.push({id, birth: child.birth !== false})
       }
     }
-    return {handle: family.handle, partners, children}
+    return {
+      handle: family.handle,
+      partners,
+      children,
+      ...(family.marriage && {marriage: family.marriage}),
+    }
   })
   return {
     people,
@@ -1115,8 +1120,8 @@ function layoutFamily(part) {
 // --- The page --------------------------------------------------------------
 
 // Lays out the whole tree. Returns the `width` and `height` of the page, the
-// `cards` ({id, x, y}, the top left corner of each person's card), the
-// `links` ({kind, color, people, child, points}, as x and y one after the
+// `cards` ({id, x, y, row, part}, the top left corner of each person's card
+// with the row in its part of the page, -1 without any link), the `links` ({kind, color, people, child, points}, as x and y one after the
 // other) and the `titles` of the parts ({kind, count, x, y}).
 export function layoutFullTree(tree) {
   const parts = treeParts(tree)
@@ -1130,7 +1135,13 @@ export function layoutFullTree(tree) {
 
   const put = (layout, dx, dy, part) => {
     for (const card of layout.cards) {
-      cards.push({id: card.id, x: card.x + dx, y: card.y + dy, part})
+      cards.push({
+        id: card.id,
+        x: card.x + dx,
+        y: card.y + dy,
+        row: card.row,
+        part,
+      })
     }
     for (const item of layout.links) {
       links.push({
@@ -1199,6 +1210,7 @@ export function layoutFullTree(tree) {
         id: part.people[0],
         x: (i % columns) * step,
         y: y + Math.floor(i / columns) * rowStep,
+        row: -1,
         part: -1,
       })
     })
@@ -1262,36 +1274,5 @@ export function closeRelatives(tree, id) {
     parents: once(parents),
     partners: once(partners),
     children: once(children),
-  }
-}
-
-// The ancestors and the descendants of a person, with the person in both and
-// the person's own partners apart
-export function bloodline(tree, id) {
-  const walk = next => {
-    const found = new Set([id])
-    for (const person of found) next(person).forEach(p => found.add(p))
-    return found
-  }
-  const up = new Map()
-  const down = new Map()
-  const push = (map, key, values) => {
-    if (!map.has(key)) map.set(key, [])
-    map.get(key).push(...values)
-  }
-  for (const family of tree.families) {
-    for (const child of family.children) push(up, child.id, family.partners)
-    for (const partner of family.partners) {
-      push(
-        down,
-        partner,
-        family.children.map(c => c.id)
-      )
-    }
-  }
-  return {
-    ancestors: walk(p => up.get(p) ?? []),
-    descendants: walk(p => down.get(p) ?? []),
-    partners: new Set(closeRelatives(tree, id).partners),
   }
 }

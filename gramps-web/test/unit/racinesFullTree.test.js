@@ -6,7 +6,6 @@ import {
   CARD_WIDTH,
   assignRows,
   assignTracks,
-  bloodline,
   closeRelatives,
   countGenerations,
   layoutFullTree,
@@ -21,12 +20,21 @@ import {
   FIT_MARGINS,
   detailLevel,
   fitTransform,
+  routeLinks,
 } from '../../src/RacinesFullTreeCanvas.js'
 import {
+  ageText,
+  eventText,
+  lifeFacts,
   lifeYears,
+  marriageOf,
   plainText,
   searchPeople,
+} from '../../src/RacinesFullTreePeople.js'
+import {linkBetween} from '../../src/RacinesKinship.js'
+import {
   sliderToZoom,
+  tipPlace,
   zoomToSlider,
 } from '../../src/views/RacinesViewFullTree.js'
 
@@ -387,13 +395,6 @@ describe('relatives', () => {
     ])
   })
 
-  it('finds the ancestors and descendants', () => {
-    const {ancestors, descendants, partners} = bloodline(tree, a)
-    expect(names(ancestors)).toEqual(['a', 'm', 'p'])
-    expect(names(descendants)).toEqual(['a', 'k'])
-    expect(names(partners)).toEqual(['s'])
-  })
-
   it('counts the generations', () => {
     expect(countGenerations(tree)).toBe(3)
   })
@@ -465,5 +466,93 @@ describe('search', () => {
     expect(lifeYears({sex: 'F', birth: {year: 1987}})).toBe('née en 1987')
     expect(lifeYears({death: {year: 1650}})).toBe('† 1650')
     expect(lifeYears({})).toBe('')
+  })
+})
+
+describe('routeLinks', () => {
+  const tree = treeOf(
+    'gf gm p m u v a c s1 s2',
+    'gf+gm>p,u',
+    'p+m>a',
+    'u+v>c',
+    '?>s1,s2'
+  )
+  const {links} = layoutFullTree(tree)
+  const id = handle => tree.index.get(handle)
+  const lines = (from, to) =>
+    routeLinks(links, [linkBetween(tree, id(from), id(to)).steps])
+      .map(({child, people}) =>
+        [...people, ...(child === undefined ? [] : ['>', child])]
+          .map(p => tree.people[p]?.handle ?? p)
+          .join(' ')
+      )
+      .sort()
+
+  it('follows the lines of the page from one person to the other', () => {
+    expect(lines('a', 'c')).toEqual([
+      'gf gm',
+      'gf gm > p',
+      'gf gm > u',
+      'p m',
+      'p m > a',
+      'u v',
+      'u v > c',
+    ])
+    expect(lines('m', 'u')).toEqual(['gf gm', 'gf gm > p', 'gf gm > u', 'p m'])
+    expect(lines('s1', 's2')).toEqual(['> s1', '> s2'])
+  })
+})
+
+describe('facts of a life', () => {
+  it('tells dates, places and ages in French', () => {
+    const facts = lifeFacts({
+      birth: {date: '24 mai 1819', year: 1819, place: 'Kensington'},
+      death: {date: '1901', type: 'Burial', age: 81, about: true},
+      occupation: 'Reine',
+    })
+    expect(facts).toEqual([
+      {label: 'Naissance', text: '24 mai 1819, Kensington'},
+      {label: 'Burial', text: '1901, à environ 81 ans'},
+      {label: 'Profession', text: 'Reine'},
+    ])
+    expect(lifeFacts({})).toEqual([])
+    expect(eventText({place: 'Lille'})).toBe('Lille')
+    expect(ageText({age: 1})).toBe('à 1 an')
+    expect(ageText({age: 0})).toBe('à moins d’un an')
+    expect(ageText({age: 0, about: true})).toBe('en bas âge')
+  })
+
+  it('finds the marriage of two people', () => {
+    const tree = readTree({
+      people: [{handle: 'a'}, {handle: 'b'}, {handle: 'c'}],
+      families: [
+        {handle: 'f', father: 'a', mother: 'b', marriage: {year: 1840}},
+        {handle: 'g', father: 'a', mother: 'c'},
+      ],
+    })
+    expect(marriageOf(tree, 1, 0)).toEqual({year: 1840})
+    expect(marriageOf(tree, 0, 2)).toBe(undefined)
+  })
+})
+
+describe('tipPlace', () => {
+  const size = {width: 300, height: 200}
+  const place = (left, top, height = 600) =>
+    tipPlace(
+      {left, right: left + 100, top, bottom: top + 40, from: 70, to: 900},
+      size,
+      height
+    )
+
+  it('goes above, or else below, or else at the side', () => {
+    expect(place(400, 300)).toEqual({x: 300, y: 100})
+    expect(place(400, 100)).toEqual({x: 300, y: 140})
+    expect(place(400, 150, 380)).toEqual({x: 500, y: 70})
+    expect(place(700, 150, 380)).toEqual({x: 400, y: 70})
+  })
+
+  it('stays between the scale and the panel', () => {
+    expect(place(80, 300).x).toBe(70)
+    expect(place(850, 300).x).toBe(600)
   })
 })

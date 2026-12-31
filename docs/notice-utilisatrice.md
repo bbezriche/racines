@@ -49,7 +49,20 @@ Les noms s'écrivent « LEFÈVRE Pierre » : le nom de famille en capitales, pui
 3. Pour vous déplacer, gardez le bouton de la souris appuyé et faites glisser la page.
 4. Cliquez sur une personne : ses ancêtres et ses descendants restent en couleur, les autres pâlissent. À droite s'affichent ses parents, son conjoint et ses enfants ; cliquez sur un nom pour aller à cette personne.
 
-Vous êtes perdue ? Cliquez sur **Tout voir** : l'arbre entier revient à l'écran.
+5. Posez la souris sur une personne, sans cliquer : une petite fiche s'ouvre avec ses dates, ses lieux, l'âge à son décès, son métier, ses parents, son conjoint et ses enfants. Les traits qui mènent à sa famille s'épaississent.
+
+Vous êtes perdue ? Cliquez sur **Tout voir** : l'arbre entier revient à l'écran. Pour quitter cette vue, cliquez sur **← Arbre**.
+
+### Lire les années sur les côtés
+À gauche et à droite, une échelle donne les années de naissance, les plus anciennes en haut. Chaque ligne de l'arbre est une génération : les années indiquées sont donc celles du milieu de la ligne, pas celles de chacun. Quand la souris est sur une personne, son année de naissance exacte s'affiche sur l'échelle. Quand elle est sur l'échelle, Racines dit de quelle année à quelle année vont les naissances de cette ligne, et combien sont connues.
+
+### Choisir plusieurs personnes
+1. En haut, cliquez sur **Choisir plusieurs personnes**.
+2. Cliquez sur les personnes dans l'arbre, ou tapez leur nom dans **Trouver une personne**. Chacune reçoit un numéro. Un deuxième clic l'enlève.
+3. Leurs ancêtres et leurs descendants restent en couleur, et un trait épais montre le chemin qui les relie. À droite, Racines dit ce que chacune est pour la première (« sa tante », « son cousin germain »…) et donne leurs ancêtres communs les plus proches.
+4. **Les voir ensemble** les met toutes à l'écran. **Tout enlever** recommence. La croix termine.
+
+Pour aller plus vite : gardez la touche **Ctrl** appuyée et cliquez sur plusieurs personnes, ou gardez **Maj** appuyée et entourez-les avec la souris.
 
 ## Ajouter une personne
 1. À gauche, cliquez sur **Ajouter une personne**.

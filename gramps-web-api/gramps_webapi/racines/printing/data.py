@@ -22,6 +22,8 @@ from gramps.gen.utils.db import (
     get_marriage_or_fallback,
 )
 
+from ..common import known_name
+
 # Personnes vivantes : masquées (« Personne vivante »), nom seul, ou en entier
 LIVING_HIDE = "masquer"
 LIVING_NAME = "nom"
@@ -213,8 +215,8 @@ class Reader:
         if self.is_hidden_private(name):
             return LABEL_PRIVATE
         parts = (
-            name.get_surname().strip().upper(),
-            name.get_first_name().strip(),
+            known_name(name.get_surname()).upper(),
+            known_name(name.get_first_name()),
             name.get_suffix().strip(),
         )
         return " ".join(part for part in parts if part) or LABEL_UNKNOWN
@@ -247,9 +249,7 @@ class Reader:
             return ""
         if place is None or self.is_hidden_private(place):
             return ""
-        name = place.get_name().get_value() or place.get_title()
-        name = name or place_displayer.display_event(self.db, event)
-        return next((part.strip() for part in name.split(",") if part.strip()), "")
+        return short_place(self.db, event, place)
 
     def marriage(self, family) -> Fact | None:
         """Le mariage du couple, sauf si l'un des deux est protégé."""
@@ -280,6 +280,13 @@ class Reader:
             for number, (union, _) in enumerate(found, 1):
                 union.number = number
         return found
+
+
+def short_place(db, event, place) -> str:
+    """Le nom court du lieu d'un événement, sans sa hiérarchie."""
+    name = place.get_name().get_value() or place.get_title()
+    name = name or place_displayer.display_event(db, event)
+    return next((part.strip() for part in name.split(",") if part.strip()), "")
 
 
 def short_date(date: Date) -> str:
