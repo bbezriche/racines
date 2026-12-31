@@ -89,7 +89,7 @@ export const HELP_TEXTS = {
 
 const FALLBACK = [
   'Aide',
-  'Cet écran fait partie des outils avancés. Pour revenir à l’essentiel, cliquez sur « Accueil » dans le menu de gauche.',
+  'Cet écran fait partie des outils avancés. Pour revenir à l’essentiel, cliquez sur « Accueil », en haut à gauche.',
 ]
 
 // Version de Racines, injectée dans la page par le lanceur ; à donner à

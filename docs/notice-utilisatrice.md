@@ -3,7 +3,7 @@
 ## Ouvrir Racines
 Double-cliquez sur l'icône **Racines** du bureau. Attendez quelques secondes : la page **Accueil** s'ouvre. Il n'y a ni mot de passe ni compte à créer.
 
-Pour revenir à l'accueil à tout moment : cliquez sur **Accueil**, en haut à gauche.
+Vous êtes entrée quelque part par erreur ? Cliquez sur **← Accueil**, tout en haut à gauche : ce bouton est sur tous les écrans. Quand aucun arbre n'est ouvert, il ramène à la liste de vos arbres. Les assistants (ouvrir, importer, réunir) ont aussi un bouton **Annuler**.
 
 ## Écran clair ou écran sombre
 En haut à droite, à côté de **Aide**, un petit bouton montre un soleil et une lune. Cliquez dessus pour passer en écran sombre (plus doux le soir) ; cliquez encore pour revenir à l'écran clair. Racines se souvient de votre choix.
