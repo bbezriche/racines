@@ -40,6 +40,7 @@ import {
   unionSize,
 } from '../RacinesUnion.js'
 import {personFacts} from '../RacinesPersonPicker.js'
+import {goHome} from '../RacinesHomeButton.js'
 import '../components/GrampsjsIcon.js'
 
 export const MERGE_STEPS = [
@@ -421,6 +422,9 @@ export class RacinesViewMerge extends GrampsjsView {
           <md-filled-button href="/ouvrir"
             >${this._('Ouvrir un fichier')}</md-filled-button
           >
+          <md-text-button @click="${this._cancel}"
+            >${this._('Annuler')}</md-text-button
+          >
         </div>
       </section>`
     }
@@ -478,6 +482,9 @@ export class RacinesViewMerge extends GrampsjsView {
             >${this._busy
               ? this._('Recherche des personnes en commun…')
               : this._('Chercher les personnes en commun')}</md-filled-button
+          >
+          <md-text-button @click="${this._cancel}"
+            >${this._('Annuler')}</md-text-button
           >
         </div>
       </section>
@@ -625,9 +632,18 @@ export class RacinesViewMerge extends GrampsjsView {
             @click="${this._chooseAgain}"
             >${this._('Choisir d’autres arbres')}</md-text-button
           >
+          <md-text-button ?disabled="${!!this._busy}" @click="${this._cancel}"
+            >${this._('Annuler')}</md-text-button
+          >
         </div>
       </section>
     `
+  }
+
+  // Entered by mistake: forget the choices and go back to the main page
+  _cancel() {
+    this._reset()
+    goHome(this)
   }
 
   _chooseAgain() {

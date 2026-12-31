@@ -38,6 +38,24 @@ const python = arg('--python', process.env.RACINES_PYTHON || 'python3')
 
 const results = []
 
+// Les écrans où l'on peut entrer par erreur : le bouton « ← Accueil » y est
+const SCREENS = [
+  '/ouvrir',
+  '/importer',
+  '/reunir',
+  '/arbres',
+  '/doublons',
+  '/sauvegardes',
+  '/imprimer',
+  '/plus-outils',
+  '/export',
+  '/tree',
+  '/arbre-complet',
+  '/people',
+  '/map',
+  '/settings/user',
+]
+
 async function step(page, name, fn) {
   const file = `${String(results.length + 1).padStart(2, '0')}-${name}`
   const started = Date.now()
@@ -240,6 +258,21 @@ async function main() {
       await page.keyboard.press('Escape')
     })
 
+    await step(page, 'sortir-sans-arbre-ouvert', async () => {
+      await menu(page, 'Ouvrir un fichier')
+      await waitForText(page, 'Cliquez ici pour choisir le fichier')
+      await page.mouse.wheel(0, 2000)
+      await page.locator('#button-back-home').click()
+      await waitForText(page, 'Aucun arbre n’est ouvert')
+      const count = await page.locator('#button-back-home').count()
+      check(count === 0, 'rien à quitter sur la page principale')
+      for (const label of ['Ouvrir un fichier', 'Réunir deux arbres']) {
+        await menu(page, label)
+        await button(page, 'Annuler').click()
+        await waitForText(page, 'Aucun arbre n’est ouvert')
+      }
+    })
+
     await step(page, 'nouvel-arbre', async () => {
       await button(page, /^Nouvel arbre/).click()
       await waitForText(page, 'Racines crée un arbre vide, à part.')
@@ -370,6 +403,22 @@ async function main() {
       const body = await waitForText(page, /Joseph/)
       check(body.includes('Antoine'), 'les deux branches à la fois')
       check(/FONTAINE,? Claire/.test(body), 'Claire est au départ de l’arbre')
+    })
+
+    await step(page, 'sortir-de-chaque-ecran', async () => {
+      const wide = () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth
+        )
+      for (const url of SCREENS) {
+        await page.goto(`${launcher.base}${url}`)
+        const home = page.locator('#button-back-home')
+        await home.waitFor()
+        check((await wide()) <= 0, `${url} : rien ne dépasse`)
+        await home.click()
+        await page.waitForURL(`${launcher.base}/`)
+        await home.waitFor({state: 'detached'})
+      }
     })
 
     await step(page, 'petit-ecran', async () => {

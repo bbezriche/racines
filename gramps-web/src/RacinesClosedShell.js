@@ -10,14 +10,12 @@ import {sharedStyles} from './SharedStyles.js'
 import {racinesStyles} from './RacinesStyles.js'
 import './components/GrampsjsIcon.js'
 import './RacinesFileMenu.js'
+import './RacinesHomeButton.js'
 import './RacinesThemeToggle.js'
 import './RacinesHelp.js'
 import './RacinesTreeList.js'
 import './views/RacinesViewImport.js'
 import './views/RacinesViewMerge.js'
-
-// The pages that need no open tree
-export const CLOSED_PAGES = ['ouvrir', 'reunir']
 
 export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -75,6 +73,10 @@ export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
             padding: 0 8px;
           }
 
+          .brand .name {
+            display: none;
+          }
+
           main {
             padding: 16px;
           }
@@ -91,8 +93,12 @@ export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
             path="${mdiFamilyTree}"
             color="currentColor"
           ></grampsjs-icon
-          >Racines</span
+          ><span class="name">Racines</span></span
         >
+        <racines-home-button
+          .appState="${this.appState}"
+          ?labelled="${this.appState.screenSize !== 'small'}"
+        ></racines-home-button>
         <racines-file-menu
           .appState="${this.appState}"
           labelled
