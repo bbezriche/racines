@@ -461,8 +461,10 @@ def test_signer_script_end_to_end(monkeypatch, tmp_path, capsys):
 
 
 def _fake_download(files):
-    def download(url, token, dest, timeout=0):
+    def download(url, token, dest, timeout=0, on_progress=None, expected_size=0):
         dest.write_bytes(files[url])
+        if on_progress:
+            on_progress(len(files[url]), len(files[url]))
         download.calls.append((url, token))
 
     download.calls = []
@@ -636,6 +638,8 @@ def _update_env(monkeypatch, tmp_path, answer, backup=(201, {"file": "f.zip"})):
     )
     monkeypatch.setattr(rl, "start_installer", lambda *a: events.append("installation"))
     monkeypatch.setattr(rl, "show_error", lambda m: events.append(("erreur", m)))
+    monkeypatch.setattr(rl, "INSTALL_NOTICE_SECONDS", 0)
+    monkeypatch.setattr(rl, "make_progress_view", lambda version: rl.LogProgressView())
     client = FakeClient(*backup)
     return paths, events, client
 

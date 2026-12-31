@@ -54,7 +54,7 @@ Après l'import d'un arbre, la personne de départ de l'arbre est choisie d'offi
 ## 4. Mises à jour
 
 ### Ce que voit l'utilisatrice
-À l'ouverture, si une nouvelle version est publiée : « Une mise à jour de Racines est disponible (version X). L'installer maintenant ? ». Si elle répond **Oui** : téléchargement et vérification de la signature, sauvegarde (si elle échoue, par exemple disque plein, la mise à jour est reportée avec un message), installation silencieuse, et Racines se rouvre tout seul au bout d'une minute environ. Si elle répond **Non**, la question reviendra à la prochaine ouverture. Sans Internet, rien ne se passe.
+À l'ouverture, si une nouvelle version est publiée : « Une mise à jour de Racines est disponible (version X). L'installer maintenant ? ». Si elle répond **Oui**, une fenêtre « Mise à jour de Racines » montre les cinq étapes, cochées une à une : connexion à GitHub, téléchargement (barre avec « 92 Mo sur 149 Mo (61 %) »), vérification de la signature, sauvegarde des arbres, installation. Si une étape échoue (par exemple disque plein pour la sauvegarde), elle passe en rouge, un message dit quoi faire et Racines s'ouvre normalement. Ensuite la fenêtre d'installation « Mise à jour de Racines » affiche sa barre sans poser de question, annonce « Installation terminée. Racines va se rouvrir tout seul dans un instant. », et Racines se rouvre. Captures : `docs/captures/mise-a-jour/`. Si elle répond **Non**, la question reviendra à la prochaine ouverture. Sans Internet, rien ne se passe.
 
 ### Clé de signature (une seule fois)
 Le lanceur n'installe que des mises à jour signées par la clé de Brice (ADR 0008). Sans le fichier `desktop/cle-mise-a-jour.pub` dans l'installateur, aucune mise à jour automatique n'est proposée.

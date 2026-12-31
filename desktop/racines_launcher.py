@@ -1065,12 +1065,35 @@ def select_update(release: dict[str, Any], current: str) -> UpdateInfo | None:
     )
 
 
-def _download(url: str, token: str | None, dest: Path, timeout: float = 120.0) -> None:
+DOWNLOAD_CHUNK = 256 * 1024
+
+
+def _download(
+    url: str,
+    token: str | None,
+    dest: Path,
+    timeout: float = 120.0,
+    on_progress: Callable[[int, int], None] | None = None,
+    expected_size: int = 0,
+) -> None:
     # Dépôt privé : l'URL d'API avec Accept: octet-stream ; dépôt public : l'URL
     # de téléchargement directe.
     req = _github_request(url, token, "application/octet-stream")
     with _OPENER.open(req, timeout=timeout) as resp, open(dest, "wb") as out:
-        shutil.copyfileobj(resp, out)
+        try:
+            total = int(resp.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            total = 0
+        total = total or expected_size
+        done = 0
+        while True:
+            chunk = resp.read(DOWNLOAD_CHUNK)
+            if not chunk:
+                break
+            out.write(chunk)
+            done += len(chunk)
+            if on_progress is not None:
+                on_progress(done, total)
 
 
 # --- signature minisign (Ed25519) ---------------------------------------------
@@ -1169,7 +1192,11 @@ class VerifiedUpdate:
 
 
 def download_update(
-    info: UpdateInfo, token: str | None, dest_dir: Path, keys: list[tuple[bytes, bytes]]
+    info: UpdateInfo,
+    token: str | None,
+    dest_dir: Path,
+    keys: list[tuple[bytes, bytes]],
+    progress: "UpdateProgress | None" = None,
 ) -> VerifiedUpdate:
     """Télécharge et vérifie une mise à jour (signature, empreinte, version).
 
@@ -1200,7 +1227,15 @@ def download_update(
     if not expected:
         raise UpdateRejected("Installateur absent des empreintes signées")
     dest = folder / info.asset_name
-    _download(info.api_url if token else info.download_url, token, dest)
+    _download(
+        info.api_url if token else info.download_url,
+        token,
+        dest,
+        on_progress=progress.download if progress else None,
+        expected_size=info.size,
+    )
+    if progress:
+        progress.start(STEP_VERIFY)
     if info.size and dest.stat().st_size != info.size:
         dest.unlink(missing_ok=True)
         raise UpdateRejected("Téléchargement incomplet")
@@ -1285,7 +1320,9 @@ def start_installer(update: VerifiedUpdate, paths: Paths) -> None:
     """
     args = [
         str(update.installer),
-        "/VERYSILENT",
+        # /SILENT (et non /VERYSILENT) : la fenêtre d'Inno Setup montre la
+        # barre d'installation, sans aucune question
+        "/SILENT",
         "/SUPPRESSMSGBOXES",
         "/NORESTART",
         "/CLOSEAPPLICATIONS",
@@ -1339,6 +1376,301 @@ def backup_before_update(client: ApiClient) -> tuple[bool, str | None]:
     return False, MSG_BACKUP_FAILED_UPDATE
 
 
+# --- progression visible de la mise à jour -----------------------------------
+#
+# Sans elle, tout se passait en silence pendant plusieurs minutes (Brice,
+# 31/12/2026) : on ne savait pas si la mise à jour avançait. Une petite
+# fenêtre montre maintenant chaque étape, puis la fenêtre d'installation
+# d'Inno Setup prend le relais avec sa propre barre.
+
+STEP_CONNECT, STEP_DOWNLOAD, STEP_VERIFY, STEP_BACKUP, STEP_INSTALL = range(5)
+UPDATE_STEPS = (
+    "Connexion à GitHub",
+    "Téléchargement de la nouvelle version",
+    "Vérification : elle vient bien de Brice",
+    "Sauvegarde de vos arbres",
+    "Installation, puis Racines se rouvre tout seul",
+)
+WAITING, RUNNING, DONE, FAILED = "attente", "en-cours", "fait", "echec"
+# temps laissé à la fenêtre une fois l'installateur lancé (lecture du message)
+INSTALL_NOTICE_SECONDS = 3.0
+
+
+def format_megabytes(size: int) -> str:
+    """« 0,4 Mo », « 12 Mo », « 142 Mo » (Mo = million d'octets)."""
+    mb = size / 1_000_000
+    if mb < 10:
+        return f"{mb:.1f} Mo".replace(".", ",")
+    return f"{mb:.0f} Mo"
+
+
+def download_text(done: int, total: int) -> str:
+    if total > 0:
+        pct = min(100, int(done * 100 / total))
+        return f"{format_megabytes(done)} sur {format_megabytes(total)} ({pct} %)"
+    return f"{format_megabytes(done)} téléchargés"
+
+
+class UpdateProgress:
+    """Étapes de la mise à jour ; une « vue » les affiche (fenêtre ou journal).
+
+    Appelée depuis le fil de travail : la vue se charge de repasser par le fil
+    de la fenêtre. ``states`` garde l'état de chaque étape (pour les tests).
+    """
+
+    def __init__(self, view: Any, version: str) -> None:
+        self.view = view
+        self.version = version
+        self.states = [WAITING] * len(UPDATE_STEPS)
+        self._last_pct = -1
+
+    def _set(self, index: int, state: str) -> None:
+        if self.states[index] != state:
+            self.states[index] = state
+            self.view.set_step(index, state)
+
+    def start(self, index: int) -> None:
+        for i in range(index):
+            if self.states[i] in (WAITING, RUNNING):
+                self._set(i, DONE)
+        self._set(index, RUNNING)
+        LOG.info("Mise à jour %s : %s", self.version, UPDATE_STEPS[index])
+        if index == STEP_DOWNLOAD:
+            self.view.set_progress(0.0, "Début du téléchargement…")
+        elif index == STEP_VERIFY:
+            self.view.set_progress(1.0, "Téléchargement terminé")
+        elif index == STEP_BACKUP:
+            self.view.set_progress(None, "Sauvegarde en cours, cela peut prendre une minute…")
+        elif index == STEP_INSTALL:
+            self.view.set_progress(
+                None,
+                "La fenêtre d'installation va s'ouvrir. Racines se rouvrira "
+                "tout seul dans quelques minutes.",
+            )
+
+    def download(self, done: int, total: int) -> None:
+        pct = int(done * 100 / total) if total > 0 else -1
+        if pct == self._last_pct and total > 0:
+            return
+        self._last_pct = pct
+        fraction = min(1.0, done / total) if total > 0 else None
+        self.view.set_progress(fraction, download_text(done, total))
+
+    def fail(self, message: str) -> None:
+        for i, state in enumerate(self.states):
+            if state == RUNNING:
+                self._set(i, FAILED)
+        self.view.set_progress(None, message)
+
+
+class LogProgressView:
+    """Vue sans fenêtre (tests, ou fenêtre impossible) : le journal suffit."""
+
+    def set_step(self, index: int, state: str) -> None:
+        LOG.debug("Étape %s : %s", UPDATE_STEPS[index], state)
+
+    def set_progress(self, fraction: float | None, text: str) -> None:
+        LOG.debug("Progression : %s", text)
+
+    def run(self, worker: Callable[[], None]) -> None:
+        worker()
+
+
+STEP_MARKS = {WAITING: "○", RUNNING: "●", DONE: "✓", FAILED: "✗"}
+STEP_COLORS = {WAITING: "#8a8a8a", RUNNING: "#1a5fb4", DONE: "#26a269", FAILED: "#c01c28"}
+
+
+class GtkProgressView:
+    """Fenêtre « Mise à jour de Racines » (GTK 3, livré avec Gramps)."""
+
+    def __init__(self, version: str) -> None:
+        import gi  # pylint: disable=import-outside-toplevel
+
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import GLib, Gtk  # pylint: disable=import-outside-toplevel
+
+        self.GLib, self.Gtk = GLib, Gtk
+        css = Gtk.CssProvider()
+        css.load_from_data(
+            b"window { font-size: 12pt; }"
+            b" .titre { font-size: 15pt; font-weight: bold; }"
+            b" .note { color: #5e5c64; }"
+            b" progressbar trough, progressbar progress { min-height: 14px; }"
+        )
+        from gi.repository import Gdk  # pylint: disable=import-outside-toplevel
+
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        win = Gtk.Window(title="Mise à jour de Racines")
+        win.set_default_size(560, -1)
+        win.set_position(Gtk.WindowPosition.CENTER)
+        win.set_keep_above(True)
+        win.set_resizable(False)
+        win.set_deletable(False)
+        # pas de fermeture pendant le travail : il continue de toute façon
+        win.connect("delete-event", lambda *_: True)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_border_width(28)
+        title = Gtk.Label(label=f"Racines passe à la version {version}")
+        title.get_style_context().add_class("titre")
+        title.set_xalign(0)
+        box.pack_start(title, False, False, 0)
+        grid = Gtk.Grid(column_spacing=14, row_spacing=10)
+        self.marks: list[Any] = []
+        self.labels: list[Any] = []
+        for i, text in enumerate(UPDATE_STEPS):
+            mark = Gtk.Label()
+            label = Gtk.Label(label=text)
+            label.set_xalign(0)
+            grid.attach(mark, 0, i, 1, 1)
+            grid.attach(label, 1, i, 1, 1)
+            self.marks.append(mark)
+            self.labels.append(label)
+            self._paint(i, WAITING)
+        box.pack_start(grid, False, False, 0)
+        self.bar = Gtk.ProgressBar()
+        box.pack_start(self.bar, False, False, 4)
+        self.detail = Gtk.Label(label="Ne fermez rien : Racines s'occupe de tout.")
+        self.detail.set_xalign(0)
+        self.detail.set_line_wrap(True)
+        self.detail.set_max_width_chars(52)
+        self.detail.get_style_context().add_class("note")
+        box.pack_start(self.detail, False, False, 0)
+        win.add(box)
+        self.window = win
+        self._pulse_id: int | None = None
+
+    def _paint(self, index: int, state: str) -> None:
+        color = STEP_COLORS[state]
+        self.marks[index].set_markup(
+            f'<span foreground="{color}" weight="bold">{STEP_MARKS[state]}</span>'
+        )
+        text = self.GLib.markup_escape_text(UPDATE_STEPS[index])
+        weight = "bold" if state == RUNNING else "normal"
+        fg = "#8a8a8a" if state == WAITING else ("#c01c28" if state == FAILED else "")
+        attrs = f' foreground="{fg}"' if fg else ""
+        self.labels[index].set_markup(f'<span weight="{weight}"{attrs}>{text}</span>')
+
+    def _pulse(self) -> bool:
+        self.bar.pulse()
+        return True
+
+    def _show_progress(self, fraction: float | None, text: str) -> bool:
+        if fraction is None:
+            if self._pulse_id is None:
+                self._pulse_id = self.GLib.timeout_add(120, self._pulse)
+        else:
+            if self._pulse_id is not None:
+                self.GLib.source_remove(self._pulse_id)
+                self._pulse_id = None
+            self.bar.set_fraction(fraction)
+        self.detail.set_text(text)
+        return False
+
+    # appelées depuis le fil de travail
+    def set_step(self, index: int, state: str) -> None:
+        self.GLib.idle_add(self._paint_idle, index, state)
+
+    def _paint_idle(self, index: int, state: str) -> bool:
+        self._paint(index, state)
+        return False
+
+    def set_progress(self, fraction: float | None, text: str) -> None:
+        self.GLib.idle_add(self._show_progress, fraction, text)
+
+    def run(self, worker: Callable[[], None]) -> None:
+        """Montre la fenêtre et fait le travail dans un autre fil."""
+
+        def target() -> None:
+            try:
+                worker()
+            finally:
+                self.GLib.idle_add(self._close)
+
+        self.window.show_all()
+        threading.Thread(target=target, name="mise-a-jour", daemon=True).start()
+        self.Gtk.main()
+
+    def _close(self) -> bool:
+        if self._pulse_id is not None:
+            self.GLib.source_remove(self._pulse_id)
+        self.window.destroy()
+        # laisser GTK effacer la fenêtre avant une éventuelle boîte d'erreur
+        while self.Gtk.events_pending():
+            self.Gtk.main_iteration()
+        self.Gtk.main_quit()
+        return False
+
+
+def make_progress_view(version: str) -> Any:
+    """Fenêtre GTK si possible, sinon le journal seul (jamais d'échec ici)."""
+    try:
+        import gi  # pylint: disable=import-outside-toplevel
+
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk  # pylint: disable=import-outside-toplevel
+
+        if not Gtk.init_check(None)[0]:
+            return LogProgressView()
+        return GtkProgressView(version)
+    except Exception:  # pylint: disable=broad-except
+        LOG.warning("Fenêtre de progression impossible : journal seul", exc_info=True)
+        return LogProgressView()
+
+
+def run_update_steps(
+    client: ApiClient,
+    info: UpdateInfo,
+    token: str | None,
+    paths: Paths,
+    keys: list[tuple[bytes, bytes]],
+    progress: UpdateProgress,
+) -> str | None:
+    """Télécharge, vérifie, sauvegarde, lance l'installateur.
+
+    Renvoie None si l'installateur est lancé, sinon le message à montrer.
+    """
+    progress.start(STEP_DOWNLOAD)
+    try:
+        update = download_update(info, token, paths.cache / "mises-a-jour", keys, progress)
+    except UpdateRejected as exc:
+        LOG.error("Mise à jour %s refusée : %s", info.version, exc)
+        message = (
+            "Cette mise à jour n'a pas pu être vérifiée : elle n'est pas "
+            "installée. Racines va s'ouvrir normalement. Prévenez Brice."
+            f"\n\n({exc})"
+        )
+        progress.fail("Mise à jour refusée : elle n'a pas pu être vérifiée.")
+        return message
+    except (urllib.error.URLError, OSError) as exc:
+        LOG.error("Téléchargement de la mise à jour %s impossible : %s", info.version, exc)
+        progress.fail("Le téléchargement n'a pas abouti.")
+        return (
+            "La mise à jour n'a pas pu être téléchargée. Racines va s'ouvrir "
+            f"normalement.\n\n({exc})"
+        )
+    progress.start(STEP_BACKUP)
+    saved, message = backup_before_update(client)
+    if not saved:
+        progress.fail("La sauvegarde n'a pas pu être faite : mise à jour reportée.")
+        return message or MSG_BACKUP_FAILED_UPDATE
+    progress.start(STEP_INSTALL)
+    try:
+        start_installer(update, paths)
+    except (UpdateRejected, OSError) as exc:
+        LOG.error("Installation de la mise à jour refusée : %s", exc)
+        progress.fail("L'installation n'a pas pu démarrer.")
+        return (
+            "La mise à jour n'a pas pu être lancée. Racines va s'ouvrir "
+            f"normalement.\n\n({exc})"
+        )
+    time.sleep(INSTALL_NOTICE_SECONDS)
+    return None
+
+
 def handle_update(
     client: ApiClient, settings: Settings, paths: Paths, app: Any, current: str
 ) -> bool:
@@ -1366,34 +1698,25 @@ def handle_update(
     )
     if not ask_yes_no(APP_NAME, question):
         return False
-    try:
-        update = download_update(info, token, paths.cache / "mises-a-jour", keys)
-    except UpdateRejected as exc:
-        LOG.error("Mise à jour %s refusée : %s", info.version, exc)
-        show_error(
-            "Cette mise à jour n'a pas pu être vérifiée : elle n'est pas "
-            "installée. Racines va s'ouvrir normalement. Prévenez Brice."
-            f"\n\n({exc})"
-        )
+    view = make_progress_view(info.version)
+    progress = UpdateProgress(view, info.version)
+    # la recherche de la nouvelle version vient de réussir
+    progress.start(STEP_CONNECT)
+    outcome: dict[str, str | None] = {}
+
+    def work() -> None:
+        try:
+            outcome["message"] = run_update_steps(client, info, token, paths, keys, progress)
+        except Exception:  # pylint: disable=broad-except
+            LOG.exception("Mise à jour interrompue")
+            progress.fail("La mise à jour s'est interrompue.")
+
+    view.run(work)
+    if "message" not in outcome:  # erreur imprévue dans le fil de travail
+        show_error("La mise à jour s'est interrompue. Racines va s'ouvrir normalement.")
         return False
-    except (urllib.error.URLError, OSError) as exc:
-        show_error(
-            "La mise à jour n'a pas pu être téléchargée. Racines va s'ouvrir "
-            f"normalement.\n\n({exc})"
-        )
-        return False
-    saved, message = backup_before_update(client)
-    if not saved:
-        show_error(message or MSG_BACKUP_FAILED_UPDATE)
-        return False
-    try:
-        start_installer(update, paths)
-    except (UpdateRejected, OSError) as exc:
-        LOG.error("Installation de la mise à jour refusée : %s", exc)
-        show_error(
-            "La mise à jour n'a pas pu être lancée. Racines va s'ouvrir "
-            f"normalement.\n\n({exc})"
-        )
+    if outcome["message"]:
+        show_error(outcome["message"])
         return False
     return True
 

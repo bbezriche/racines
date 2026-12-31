@@ -168,6 +168,10 @@ def make_release(folder: Path, version: str, secret: dict, signer, installer: Pa
 
 def run_child(args: argparse.Namespace) -> int:
     """Démarre le vrai lanceur avec les trois gestes remplacés ; écrit le bilan."""
+    import faulthandler  # noqa: PLC0415
+
+    # en cas de blocage, l'état de chaque fil est écrit avant le délai du parent
+    faulthandler.dump_traceback_later(float(os.environ.get("RACINES_E2E_BLOCAGE", "240")), exit=True)
     rl = _load("racines_launcher", Path(args.lanceur) / "racines_launcher.py")
     rl.GITHUB_API = args.api
     rl.PUBLIC_KEY_FILE = Path(args.cle) if args.cle else Path(args.data) / "pas-de-cle.pub"
@@ -192,6 +196,23 @@ def run_child(args: argparse.Namespace) -> int:
     def open_window(url, paths):
         report["fenetre"] = True
 
+    real_make_view = rl.make_progress_view
+    report["etapes"] = []
+
+    def make_progress_view(version):
+        # la vraie vue (fenêtre GTK sous Windows), dont on note les étapes
+        view = real_make_view(version)
+        real_set_step = view.set_step
+
+        def set_step(index, state):
+            report["etapes"].append([index, state])
+            real_set_step(index, state)
+
+        view.set_step = set_step
+        report["fenetre_progression"] = type(view).__name__
+        return view
+
+    rl.make_progress_view = make_progress_view
     rl.ask_yes_no = ask_yes_no
     rl.show_error = show_error
     rl.open_window = open_window
@@ -263,7 +284,7 @@ class Epreuve:
         if alterer:
             cmd.append("--alterer")
         env = dict(os.environ, RACINES_UPDATE_TOKEN="")
-        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=600)
+        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=300)
         fake.close()
         if proc.returncode != 0 or not bilan.is_file():
             print(proc.stdout[-3000:], proc.stderr[-3000:])
@@ -281,7 +302,10 @@ class Epreuve:
         self.check(inst is not None, "installateur lancé après « Oui »")
         if inst:
             self.check(inst["sha256"] == r["_sha256"], "c'est bien l'installateur signé (même empreinte)")
-            self.check("/VERYSILENT" in inst["commande"], "installation silencieuse")
+            self.check("/SILENT" in inst["commande"], "installation sans question, avec sa barre")
+        en_cours = [i for i, state in r["etapes"] if state == "en-cours"]
+        self.check(en_cours == [0, 1, 2, 3, 4],
+                   f"les 5 étapes s'affichent dans l'ordre ({r.get('fenetre_progression')})")
         self.check(any("avant-mise-a-jour" in s for s in r["sauvegardes"]),
                    f"arbre sauvegardé avant : {r['sauvegardes']}")
         self.check(not r["fenetre"] and r["code"] == 0, "Racines se ferme pour laisser l'installateur travailler")
@@ -304,6 +328,8 @@ class Epreuve:
         r, _, _ = self.start(signer_secret=self.autre_secret)
         self.check(r["installateur"] is None, "rien n'est installé")
         self.check(any("pas pu être vérifiée" in e for e in r["erreurs"]), "message clair à l'utilisatrice")
+        self.check([2, "echec"] in r["etapes"] or [1, "echec"] in r["etapes"],
+                   "l'étape en cours passe en échec dans la fenêtre")
         self.check(r["fenetre"], "Racines s'ouvre normalement")
 
         print("5. Installateur modifié après sa vérification : refusé")
