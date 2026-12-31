@@ -189,9 +189,16 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         .title {
           display: flex;
           align-items: center;
-          gap: 14px;
+          gap: 8px;
           min-height: 56px;
           padding: 4px 18px 4px 6px;
+        }
+
+        .title md-text-button {
+          --md-text-button-container-height: 44px;
+          --md-text-button-label-text-size: 16px;
+          --md-text-button-with-leading-icon-leading-space: 10px;
+          --md-text-button-with-leading-icon-trailing-space: 12px;
         }
 
         h1 {
@@ -209,7 +216,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         }
 
         .search {
-          width: 290px;
+          width: 264px;
           max-width: 100%;
         }
 
@@ -694,15 +701,14 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         ${this._renderMessage()}
         <div class="top">
           <div class="float title">
-            <md-icon-button
-              id="btn-back"
-              href="/tree"
-              aria-label="${this._('Revenir à l’arbre')}"
+            <md-text-button id="btn-back" href="/tree"
               ><grampsjs-icon
+                slot="icon"
                 path="${mdiArrowLeft}"
                 color="currentColor"
               ></grampsjs-icon
-            ></md-icon-button>
+              >${this._('Arbre')}</md-text-button
+            >
             <grampsjs-tooltip for="btn-back" .appState="${this.appState}"
               >${this._('Revenir à l’arbre')}</grampsjs-tooltip
             >
