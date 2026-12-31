@@ -431,7 +431,9 @@ async function visitTrees(page, record) {
 async function api(page, endpoint) {
   return page.evaluate(async e => {
     const token = localStorage.getItem('access_token')
-    const resp = await fetch(e, {headers: {Authorization: `Bearer ${token}`}})
+    const resp = await fetch(e, {
+      headers: {Authorization: `Bearer ${token}`},
+    })
     return resp.json()
   }, endpoint)
 }
@@ -489,7 +491,10 @@ async function main() {
         allTexts[t] = allTexts[t] || name
         const words = englishWords(t)
         if (words.length) {
-          findings[t] = findings[t] || {mots: [...new Set(words)], ecrans: []}
+          findings[t] = findings[t] || {
+            mots: [...new Set(words)],
+            ecrans: [],
+          }
           if (!findings[t].ecrans.includes(name)) findings[t].ecrans.push(name)
         }
       }
@@ -680,6 +685,33 @@ async function main() {
               await openSelects(page, record, `${name}-options`)
             }
           }
+          // l'arbre entier : panneau d'une personne, puis de plusieurs
+          if (name === 'arbre-complet') {
+            const find = page.getByRole('combobox', {
+              name: 'Trouver une personne',
+            })
+            const visit = async label => {
+              await find.fill('a')
+              await page.waitForTimeout(300)
+              await record(`${name}-recherche`, null)
+              for (let i = 0; i < label.length; i++)
+                await page.keyboard.press('ArrowDown')
+              await page.keyboard.press('Enter')
+              await page.waitForTimeout(900)
+              await record(`${name}-${label}`, `${theme}-${name}-${label}`)
+            }
+            await visit('une')
+            await page
+              .getByText('Choisir plusieurs personnes')
+              .filter({visible: true})
+              .first()
+              .click()
+            await visit('deux')
+            const map = await page.locator('#page').boundingBox()
+            await page.mouse.move(map.x + 30, map.y + map.height / 2)
+            await page.waitForTimeout(300)
+            await record(`${name}-echelle`, `${theme}-${name}-echelle`)
+          }
           // fiches : le mode modification et ses onglets
           if (name.startsWith('fiche-')) {
             if (await clickDeep(page, 'md-fab')) {
@@ -768,7 +800,10 @@ async function main() {
   for (const key of missing) {
     const words = englishWords(key)
     if (words.length && !findings[key])
-      findings[key] = {mots: [...new Set(words)], ecrans: ['(sans traduction)']}
+      findings[key] = {
+        mots: [...new Set(words)],
+        ecrans: ['(sans traduction)'],
+      }
   }
   const list = Object.entries(findings).sort(
     (a, b) => b[1].ecrans.length - a[1].ecrans.length
