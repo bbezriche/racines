@@ -36,6 +36,7 @@ from gramps.gen.lib import (
 from gramps.gen.lib.json_utils import data_to_object, object_to_dict
 from gramps.gen.utils.id import create_id
 
+from ..common import known_name
 from ..duplicates.engine import Veto, almost_same, bare_surname, date_info, date_value
 from ..duplicates.phonetic import normalize
 from ..gedcom import rawstore
@@ -127,7 +128,7 @@ class UnionResult:
 def display_name(person: Person) -> str:
     """« Marie DURAND », ou « Personne sans nom »."""
     name = person.get_primary_name()
-    parts = [name.get_first_name(), name.get_surname().upper()]
+    parts = [known_name(name.get_first_name()), known_name(name.get_surname()).upper()]
     return " ".join(p for p in parts if p) or NAMELESS
 
 
