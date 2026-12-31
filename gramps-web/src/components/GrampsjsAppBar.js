@@ -26,8 +26,9 @@ import './GrampsjsNotificationMenu.js'
 import './GrampsjsSettingsMenu.js'
 import './GrampsjsTooltip.js'
 import './GrampsjsSearchBox.js'
-// RACINES: the « Fichier » menu
+// RACINES: the « Fichier » menu, and the way back to the home page
 import '../RacinesFileMenu.js'
+import '../RacinesHomeButton.js'
 
 import {fireEvent} from '../util.js'
 import {getTreeName} from '../api.js'
@@ -90,6 +91,11 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
 
           header .title {
             margin-right: 4px;
+          }
+
+          /* RACINES: no room left; « Accueil » is the menu's first line */
+          racines-home-button {
+            display: none;
           }
         }
 
@@ -299,13 +305,17 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
       <header class="${classes}">
         ${this.editMode ? this._renderCloseButton() : this._renderMenuButton()}
         ${
-          /* RACINES: the classic « Fichier » menu */
+          /* RACINES: the way out, then the classic « Fichier » menu */
           this.editMode
             ? ''
-            : html`<racines-file-menu
-                .appState="${this.appState}"
-                ?labelled="${!this._small}"
-              ></racines-file-menu>`
+            : html`<racines-home-button
+                  .appState="${this.appState}"
+                  ?labelled="${!this._small}"
+                ></racines-home-button>
+                <racines-file-menu
+                  .appState="${this.appState}"
+                  ?labelled="${!this._small}"
+                ></racines-file-menu>`
         }
         <div id="app-title" class="title">
           ${this.editMode && this.editTitle

@@ -45,6 +45,7 @@ import {
   treeNameFromFile,
 } from '../RacinesTrees.js'
 import {getTreeName} from '../api.js'
+import {goHome} from '../RacinesHomeButton.js'
 
 export const IMPORT_STEPS = [
   'Choisir le fichier',
@@ -258,6 +259,9 @@ export class RacinesViewImport extends GrampsjsView {
   // the address of its report
   updated(changed) {
     super.updated(changed)
+    if (changed.has('active') && !this.reportId && this._abandoned) {
+      this._reset()
+    }
     if (!changed.has('reportId')) return
     if (this.reportId) {
       this._step = 2
@@ -279,6 +283,17 @@ export class RacinesViewImport extends GrampsjsView {
     this._missing = false
     this._question = null
     this._treeName = ''
+  }
+
+  // She left before the end: on her return, the assistant starts afresh
+  get _abandoned() {
+    return this._step < 2 || !!this._question || !!this._error
+  }
+
+  // Entered by mistake: forget the choices and go back to the main page
+  _cancel() {
+    this._reset()
+    goHome(this)
   }
 
   _startAgain() {
@@ -388,6 +403,9 @@ export class RacinesViewImport extends GrampsjsView {
             ? this._('Lecture du fichier…')
             : this._('Continuer')}</md-filled-button
         >
+        <md-text-button @click="${this._cancel}"
+          >${this._('Annuler')}</md-text-button
+        >
       </div>
     `
   }
@@ -474,6 +492,9 @@ export class RacinesViewImport extends GrampsjsView {
         <md-text-button @click="${this._reset}"
           >${this._('Choisir un autre fichier')}</md-text-button
         >
+        <md-text-button @click="${this._cancel}"
+          >${this._('Annuler')}</md-text-button
+        >
       </div>
     `
   }
@@ -481,6 +502,7 @@ export class RacinesViewImport extends GrampsjsView {
   _renderImporting() {
     if (this._missing) return this._renderMissing()
     if (this._question) return this._renderQuestion()
+    if (this._error) return this._renderFailed()
     return html`
       <h2 class="r-h2">
         ${this._opening
@@ -497,9 +519,22 @@ export class RacinesViewImport extends GrampsjsView {
         ?indeterminate="${this._progress <= 0}"
         value="${this._progress}"
       ></md-linear-progress>
-      ${this._error
-        ? html`<p class="error" role="alert">${this._error}</p>`
-        : ''}
+    `
+  }
+
+  // It stopped on an error: say why, and leave a way out
+  _renderFailed() {
+    return html`
+      <h2 class="r-h2">${this._('Quelque chose n’a pas marché')}</h2>
+      <p class="error" role="alert">${this._error}</p>
+      <div class="r-actions">
+        <md-filled-button @click="${this._startAgain}"
+          >${this._('Choisir un autre fichier')}</md-filled-button
+        >
+        <md-text-button @click="${this._cancel}"
+          >${this._('Annuler')}</md-text-button
+        >
+      </div>
     `
   }
 
@@ -554,7 +589,7 @@ export class RacinesViewImport extends GrampsjsView {
                 >${label}</md-outlined-button
               >`
         )}
-        <md-text-button @click="${this._reset}"
+        <md-text-button @click="${this._cancel}"
           >${this._('Annuler')}</md-text-button
         >
       </div>

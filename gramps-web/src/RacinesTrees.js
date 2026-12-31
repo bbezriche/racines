@@ -54,6 +54,9 @@ export function treeNameFromFile(name) {
 
 // --- Closed tree -----------------------------------------------------------
 
+// The pages that need no open tree
+export const CLOSED_PAGES = ['ouvrir', 'reunir']
+
 export function isTreeClosed() {
   try {
     return (
