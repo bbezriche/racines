@@ -13,7 +13,12 @@ import {
 import {formatChartName} from '../../src/charts/util.js'
 import {chartNameDisplayFormat} from '../../src/util.js'
 
-const GRAMPS_WEB = {surnameFirst: false, upperSurname: false, comma: true}
+const GRAMPS_WEB = {
+  surnameFirst: false,
+  upperSurname: false,
+  comma: true,
+  unknown: '',
+}
 
 describe('Racines naming convention (« DUPONT Jean »)', () => {
   afterEach(() => setNameConvention(GRAMPS_WEB))
@@ -38,6 +43,28 @@ describe('Racines naming convention (« DUPONT Jean »)', () => {
     expect(leadingSurname('')).toBe('…')
     expect(personProfileName({name_given: 'Jean'})).toBe('… Jean')
     expect(personProfileName({})).toBe('…')
+  })
+
+  it('says that a name is unknown instead of showing signs', () => {
+    const name = (given, surname) =>
+      personProfileName({name_given: given, name_surname: surname})
+    expect(name('N', ',')).toBe('N ,')
+    applyRacinesFormats()
+    for (const [given, surname] of [
+      ['N', ','],
+      ['?', '?'],
+      ['..', '..'],
+      [';', ','],
+      ['?', ''],
+      ['', ','],
+      ['N.', ''],
+    ]) {
+      expect(name(given, surname)).toBe('Nom inconnu')
+    }
+    expect(name('?', 'Morel')).toBe('MOREL …')
+    expect(name('Marie', '?')).toBe('… Marie')
+    expect(name('N', 'Morel')).toBe('MOREL N')
+    expect(displaySurname(',')).toBe('')
   })
 
   it('speaks French by default', () => {

@@ -6,13 +6,20 @@ slider and the big buttons zoom; a drag moves the page. A click on a person
 lights up their ancestors and descendants and opens a panel with their close
 relatives, from which one can go to the next person: with the search field,
 that also makes the whole tree reachable with the keyboard alone.
+
+Several people can be chosen together, with the button at the top, with Ctrl
+and a click or with Shift and a drag: their lines light up together, with the
+way that unites each one to the first. On the sides, a scale gives the years
+of birth of each row (see RacinesFullTreeTime.js).
 */
 
 import {html, css} from 'lit'
 import '@material/web/button/filled-button.js'
 import '@material/web/button/filled-tonal-button.js'
+import '@material/web/button/text-button.js'
 import '@material/web/iconbutton/icon-button.js'
 import {
+  mdiAccountMultipleCheckOutline,
   mdiArrowLeft,
   mdiClose,
   mdiFitToScreenOutline,
@@ -28,7 +35,6 @@ import '../components/GrampsjsIcon.js'
 import '../components/GrampsjsTooltip.js'
 import {formatNumber, racinesGet, showTreePhotos} from '../RacinesApi.js'
 import {
-  bloodline,
   closeRelatives,
   layoutFullTree,
   readTree,
@@ -36,74 +42,48 @@ import {
 import {
   FULL_SIZE,
   FullTreeCanvas,
+  MAX_BADGES,
   MAX_ZOOM,
   readPalette,
 } from '../RacinesFullTreeCanvas.js'
+import {
+  eventText,
+  lifeFacts,
+  lifeYears,
+  marriageOf,
+  searchPeople,
+} from '../RacinesFullTreePeople.js'
+import {rowText, timeScales} from '../RacinesFullTreeTime.js'
+import {
+  commonAncestors,
+  kinshipText,
+  lineage,
+  linkBetween,
+  stepText,
+} from '../RacinesKinship.js'
 import {chartTransitionDuration, getImageUrl} from '../charts/util.js'
 import {displaySurname, personProfileName} from '../personName.js'
+import {RACINES_NAME_CONVENTION} from '../RacinesFormats.js'
 import {isKeyEventInInput} from '../util.js'
 
 const ZOOM_STEP = 1.5
 const PAN_STEP = 120
 const MOVE_MS = 250
 const TRAVEL_MS = 600
-const MAX_RESULTS = 8
 // The panel of a person and the space next to it, in pixels
 const PANEL_WIDTH = 324
 // The largest share of the height it takes on a narrow screen
 const PANEL_SHARE = 0.4
 const SLIDER_STEPS = 100
-
-// « 1819 – 1901 », « né en 1819 », « † 1901 »: the years of a person's life
-export function lifeYears(person) {
-  const birth = person?.birth?.year
-  const death = person?.death?.year
-  if (birth && death) return `${birth} – ${death}`
-  if (birth) return `${person.sex === 'F' ? 'née' : 'né'} en ${birth}`
-  if (death) return `† ${death}`
-  return ''
-}
-
-// « LEFÈVRE » and « lefevre » are the same name when one searches
-export function plainText(text) {
-  return (text ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/œ/g, 'oe')
-    .replace(/æ/g, 'ae')
-}
-
-// The numbers of the people whose name has all the words of `query`, those
-// whose surname or given name starts with them first
-export function searchPeople(people, query, limit = MAX_RESULTS) {
-  const words = plainText(query)
-    .split(/[\s,]+/)
-    .filter(Boolean)
-  if (!words.length) return {found: [], total: 0}
-  const matches = []
-  people.forEach((person, id) => {
-    const parts = plainText(
-      `${person.name_surname ?? ''} ${person.name_given ?? ''} ${
-        person.birth?.year ?? ''
-      } ${person.death?.year ?? ''} ${person.gramps_id ?? ''}`
-    )
-      .split(/[\s'’-]+/)
-      .filter(Boolean)
-    const text = parts.join(' ')
-    if (words.every(word => text.includes(word))) {
-      const starts = words.filter(word =>
-        parts.some(part => part.startsWith(word))
-      ).length
-      matches.push({id, starts})
-    }
-  })
-  matches.sort((a, b) => b.starts - a.starts || a.id - b.id)
-  return {
-    found: matches.slice(0, limit).map(match => match.id),
-    total: matches.length,
-  }
-}
+// What stands for the name of someone nobody knows the name of
+const UNKNOWN = RACINES_NAME_CONVENTION.unknown
+// The scale of time on each side; only on the left of a narrow screen
+const GUTTER = 64
+const NARROW = '(max-width: 900px)'
+// The card shown under the mouse: its width, and the wait before it
+// covers cards that can already be read
+const TIP_WIDTH = 310
+const TIP_WAIT = 350
 
 // The slider goes from the whole page to the largest zoom in even steps for
 // the eye: each step multiplies the zoom by the same factor
@@ -116,6 +96,25 @@ export function zoomToSlider(k, smallest) {
 
 export function sliderToZoom(value, smallest) {
   return smallest * (MAX_ZOOM / smallest) ** (value / SLIDER_STEPS)
+}
+
+// Where a card of `width` × `height` goes near a person who is between `left`
+// and `right`, `top` and `bottom`, in a view that is `from` to `to` wide
+export function tipPlace(
+  {left, right, top, bottom, from, to},
+  {width, height},
+  viewHeight
+) {
+  const clamp = (value, min, max) =>
+    Math.round(Math.max(min, Math.min(max, value)))
+  const centre = clamp((left + right - width) / 2, from, to - width)
+  const lowest = viewHeight - height - 8
+  if (top - height >= 8) return {x: centre, y: Math.round(top - height)}
+  if (bottom <= lowest) return {x: centre, y: Math.round(bottom)}
+  const y = clamp((top + bottom - height) / 2, 8, lowest)
+  if (right + width <= to) return {x: Math.round(right), y}
+  if (left - width >= from) return {x: Math.round(left - width), y}
+  return {x: centre, y: top > viewHeight - bottom ? 8 : Math.max(8, lowest)}
 }
 
 export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
@@ -170,12 +169,15 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           position: absolute;
           z-index: 2;
           top: 16px;
-          left: 16px;
+          left: calc(16px + var(--left, 0px));
           display: flex;
           align-items: flex-start;
           gap: 12px;
           flex-wrap: wrap;
-          max-width: calc(100% - 32px);
+          max-width: calc(
+            100% - 32px - var(--left, 0px) - var(--right, 0px) -
+              var(--panel, 0px)
+          );
           pointer-events: none;
         }
 
@@ -207,7 +209,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         }
 
         .search {
-          width: 330px;
+          width: 290px;
           max-width: 100%;
         }
 
@@ -292,7 +294,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         }
 
         .zoom {
-          right: 16px;
+          right: calc(16px + var(--right, 0px));
           bottom: 16px;
           display: flex;
           align-items: center;
@@ -325,7 +327,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         }
 
         .map {
-          left: 16px;
+          left: calc(16px + var(--left, 0px));
           bottom: 16px;
           width: 232px;
           height: 140px;
@@ -346,7 +348,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
 
         .panel {
           top: 16px;
-          right: 16px;
+          right: calc(16px + var(--right, 0px));
           z-index: 3;
           width: 320px;
           max-width: calc(100% - 32px);
@@ -423,26 +425,146 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           outline-offset: -3px;
         }
 
-        .tip {
-          position: absolute;
-          z-index: 1;
-          transform: translate(-50%, -100%);
-          max-width: 320px;
-          padding: 6px 12px;
-          border-radius: 10px;
-          background-color: var(--md-sys-color-on-surface);
-          color: var(--md-sys-color-surface);
-          font-size: 15px;
-          line-height: 1.35;
-          text-align: center;
-          pointer-events: none;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
+        .several {
+          padding: 6px;
         }
 
-        .tip.below {
-          transform: translate(-50%, 0);
+        .several md-text-button {
+          --md-text-button-container-height: 42px;
+          --md-text-button-label-text-size: 16px;
+          --md-text-button-label-text-color: var(--md-sys-color-on-surface);
+        }
+
+        .several[data-on] {
+          background-color: var(--grampsjs-tonal-color);
+        }
+
+        .several[data-on] md-text-button {
+          --md-text-button-label-text-color: var(--grampsjs-on-tonal-color);
+        }
+
+        .panel .actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px 8px;
+          margin: 12px 0 4px 0;
+        }
+
+        .panel .actions md-filled-button {
+          flex: 1 0 auto;
+          width: auto;
+          margin: 0;
+        }
+
+        .chosen li {
+          display: grid;
+          grid-template-columns: 34px 1fr 44px;
+          align-items: start;
+          margin: 2px 0;
+        }
+
+        .chosen li button.name {
+          width: 100%;
+          margin: 0;
+        }
+
+        .number {
+          margin-top: 9px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 26px;
+          height: 26px;
+          border-radius: 13px;
+          background-color: var(--md-sys-color-primary);
+          color: var(--md-sys-color-on-primary);
+          font-size: 15px;
+          font-weight: 600;
+        }
+
+        .chosen md-icon-button {
+          margin: 0;
+        }
+
+        .kin {
+          display: block;
+          margin: 0 10px 6px 10px;
+          color: var(--md-sys-color-primary);
+          font-size: 15px;
+          line-height: 1.35;
+        }
+
+        .way li {
+          border-left: 3px solid var(--md-sys-color-primary);
+          margin-left: 6px;
+          padding-left: 16px;
+        }
+
+        .step {
+          display: block;
+          font-size: 15px;
+          color: var(--racines-muted-color);
+        }
+
+        .tip {
+          position: absolute;
+          z-index: 2;
+          box-sizing: border-box;
+          width: ${TIP_WIDTH}px;
+          max-width: calc(100% - 16px);
+          padding: 12px 16px 14px 16px;
+          border: 1px solid var(--racines-card-border);
+          border-radius: 14px;
+          background-color: var(--racines-card-color);
+          color: var(--md-sys-color-on-surface);
+          box-shadow: var(--racines-shadow-2);
+          font-size: 15px;
+          line-height: 1.4;
+          pointer-events: none;
+          overflow-wrap: anywhere;
+        }
+
+        .tip.scale {
+          width: max-content;
+          max-width: 300px;
+          transform: translate(0, -50%);
+        }
+
+        .tip.scale.right {
+          transform: translate(-100%, -50%);
+        }
+
+        .tip p {
+          margin: 3px 0 0 0;
+        }
+
+        .tip header {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+
+        .tip header img {
+          flex: none;
+          width: 56px;
+          height: 56px;
+          border-radius: 28px;
+          object-fit: cover;
+        }
+
+        .tip strong {
+          font-size: 17px;
+          line-height: 1.3;
+          font-weight: var(--grampsjs-font-weight-heading);
+        }
+
+        .tip .kin {
+          margin: 6px 0 0 0;
+        }
+
+        .tip .what {
+          color: var(--racines-muted-color);
         }
 
         .message {
@@ -496,8 +618,11 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       homePersonGrampsId: {type: String},
       _state: {state: true},
       _layout: {state: true},
-      _selected: {state: true},
+      _chosen: {state: true},
+      _several: {state: true},
       _tip: {state: true},
+      _row: {state: true},
+      _gutters: {state: true},
       _slider: {state: true},
       _whole: {state: true},
       _query: {state: true},
@@ -513,8 +638,13 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     this._state = 'loading'
     this._tree = readTree()
     this._layout = null
-    this._selected = -1
+    // The people chosen, and whether a click adds one to the others
+    this._chosen = []
+    this._several = false
     this._tip = null
+    this._row = null
+    this._scales = []
+    this._gutters = {left: 0, right: 0}
     this._slider = 0
     this._whole = true
     this._query = ''
@@ -530,15 +660,31 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
   }
 
   disconnectedCallback() {
+    clearTimeout(this._tipTimer)
     window.removeEventListener('keydown', this._handleKey)
     super.disconnectedCallback()
+  }
+
+  // The width the panel takes from the page, if it is open at the side
+  _panelWidth() {
+    const open = this._several || this._chosen.length > 0
+    return open && !window.matchMedia(NARROW).matches ? PANEL_WIDTH : 0
+  }
+
+  // The only person chosen, or the first one
+  get _selected() {
+    return this._chosen[0] ?? -1
   }
 
   // --- The page
 
   renderContent() {
     return html`
-      <div class="stage">
+      <div
+        class="stage"
+        style="--left: ${this._gutters.left}px; --right: ${this._gutters
+          .right}px; --panel: ${this._panelWidth()}px"
+      >
         <canvas
           id="page"
           tabindex="0"
@@ -565,7 +711,9 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
               ${this._layout ? html`<p>${this._countText()}</p>` : ''}
             </div>
           </div>
-          ${this._state === 'ready' ? this._renderSearch() : ''}
+          ${this._state === 'ready'
+            ? html`${this._renderSearch()} ${this._renderSeveral()}`
+            : ''}
         </div>
         ${this._state === 'ready' ? this._renderZoom() : ''}
         <div class="float map" ?hidden="${this._whole || !this._layout}">
@@ -576,7 +724,8 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
             @pointermove="${this._handleMap}"
           ></canvas>
         </div>
-        ${this._renderTip()} ${this._renderPanel()}
+        ${this._renderTip()} ${this._renderRow()}
+        ${this._several ? this._renderGroup() : this._renderPanel()}
       </div>
     `
   }
@@ -592,9 +741,21 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
 
   _pageLabel() {
     if (!this._layout) return this._('Tout l’arbre')
-    return `${this._('Tout l’arbre')} : ${this._countText()}. ${this._(
+    const {from, to} = this._period()
+    const period = from ? ` ${this._('Naissances de %s à %s.', from, to)}` : ''
+    return `${this._('Tout l’arbre')} : ${this._countText()}.${period} ${this._(
       'Pour trouver une personne au clavier, utilisez le champ « Trouver une personne ».'
     )}`
+  }
+
+  // The first and last years of birth known
+  _period() {
+    const rows = this._scales.flatMap(scale => scale.rows).filter(r => r.known)
+    if (!rows.length) return {}
+    return {
+      from: Math.min(...rows.map(row => row.from)),
+      to: Math.max(...rows.map(row => row.to)),
+    }
   }
 
   _renderMessage() {
@@ -691,6 +852,25 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     `
   }
 
+  _renderSeveral() {
+    return html`
+      <div class="float several" ?data-on="${this._several}">
+        <md-text-button
+          id="btn-several"
+          aria-pressed="${this._several ? 'true' : 'false'}"
+          @click="${this._toggleSeveral}"
+        >
+          <grampsjs-icon
+            slot="icon"
+            path="${mdiAccountMultipleCheckOutline}"
+            color="currentColor"
+          ></grampsjs-icon>
+          ${this._('Choisir plusieurs personnes')}
+        </md-text-button>
+      </div>
+    `
+  }
+
   _renderZoom() {
     const button = (id, icon, label, onClick, disabled = false) => html`
       <md-icon-button
@@ -716,7 +896,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
               'btn-home',
               mdiHomeAccount,
               this._('Aller à la personne de départ'),
-              () => this._choose(home)
+              () => (this._several ? this._visit(home) : this._choose(home))
             )
           : ''}
         ${button(
@@ -756,15 +936,72 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
 
   _renderTip() {
     if (!this._tip) return ''
-    const {id, x, y, below} = this._tip
-    const years = lifeYears(this._tree.people[id])
+    const {id} = this._tip
+    const person = this._tree.people[id]
+    const {parents, partners, children} = closeRelatives(this._tree, id)
+    const line = (label, text) =>
+      html`<p><span class="what">${label} :</span> ${text}</p>`
+    const names = ids => ids.map(p => this._name(p)).join(', ')
+    const photo = this._photo(id)
+    const first = this._selected
+    const count = children.length
+    return html`<div id="tip" class="tip" aria-hidden="true">
+      <header>
+        ${photo ? html`<img src="${photo}" alt="" />` : ''}
+        <strong>${this._name(id)}</strong>
+      </header>
+      ${lifeFacts(person).map(({label, text}) => line(this._(label), text))}
+      ${parents.length ? line(this._('Parents'), names(parents)) : ''}
+      ${partners.length
+        ? line(
+            this._(partners.length > 1 ? 'Conjoints' : 'Conjoint'),
+            partners
+              .map(p => {
+                const year = marriageOf(this._tree, id, p)?.year
+                return `${this._name(p)}${year ? ` (mariage en ${year})` : ''}`
+              })
+              .join(', ')
+          )
+        : ''}
+      ${count
+        ? line(
+            this._('Enfants'),
+            count > 3 ? formatNumber(count) : names(children)
+          )
+        : ''}
+      ${first >= 0 && first !== id
+        ? html`<p class="kin">${this._linkText(first, id)}</p>`
+        : ''}
+    </div>`
+  }
+
+  // What the scale of time tells of the row under the mouse
+  _renderRow() {
+    if (!this._row) return ''
+    const {row, side, x, y} = this._row
+    const [title, ...lines] = rowText(row)
     return html`<div
-      class="tip ${below ? 'below' : ''}"
+      class="tip scale ${side}"
       style="left: ${x}px; top: ${y}px"
       aria-hidden="true"
     >
-      ${this._name(id)}${years ? html`<br />${years}` : ''}
+      <strong>${title}</strong>
+      ${lines.map(line => html`<p>${line}</p>`)}
     </div>`
+  }
+
+  // « Pour Marie : son oncle »
+  _linkText(from, to, link) {
+    const {name_given: given} = this._tree.people[from]
+    const name = this._name(from)
+    // The first of the given names is enough, if the name has one
+    const short = name.endsWith(given || '…')
+      ? given?.split(/[\s,]+/)[0] || name
+      : name
+    const text = kinshipText(this._tree, from, to, link)
+    return name === UNKNOWN
+      ? this._('Pour la première personne choisie : %s', text)
+      : this._('Pour %s : %s', short, text)
   }
 
   _renderPanel() {
@@ -774,7 +1011,15 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       this._tree,
       this._selected
     )
-    const list = (title, ids) =>
+    const wedding = id => {
+      const marriage = marriageOf(this._tree, this._selected, id)
+      return marriage
+        ? html`<span class="step"
+            >${this._('Mariage')} : ${eventText(marriage)}</span
+          >`
+        : ''
+    }
+    const list = (title, ids, more = () => '') =>
       ids.length
         ? html`<h3>${title}</h3>
             <ul>
@@ -785,12 +1030,13 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
                     <span class="years"
                       >${lifeYears(this._tree.people[id])}</span
                     >
+                    ${more(id)}
                   </button>
                 </li>`
               )}
             </ul>`
         : ''
-    const count = (n, one, many) => `${n} ${n > 1 ? many : one}`
+    const count = (n, one, many) => `${formatNumber(n)} ${n > 1 ? many : one}`
     const {ancestors, descendants} = this._line
     return html`
       <section
@@ -809,12 +1055,9 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
             ></grampsjs-icon
           ></md-icon-button>
         </header>
-        ${person.birth
-          ? html`<p>${this._('Naissance')} : ${person.birth.date}</p>`
-          : ''}
-        ${person.death
-          ? html`<p>${this._('Décès')} : ${person.death.date}</p>`
-          : ''}
+        ${lifeFacts(person).map(
+          ({label, text}) => html`<p>${this._(label)} : ${text}</p>`
+        )}
         <p class="years">
           ${count(ancestors.size - 1, 'ancêtre', 'ancêtres')},
           ${count(descendants.size - 1, 'descendant', 'descendants')}
@@ -825,7 +1068,8 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         ${list(this._('Parents'), parents)}
         ${list(
           partners.length > 1 ? this._('Conjoints') : this._('Conjoint'),
-          partners
+          partners,
+          wedding
         )}
         ${list(
           children.length > 1 ? this._('Enfants') : this._('Enfant'),
@@ -835,8 +1079,132 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     `
   }
 
+  // The panel of several people: who they are, and what unites them
+  _renderGroup() {
+    const chosen = this._chosen
+    const [first] = chosen
+    const shown = chosen.slice(0, MAX_BADGES)
+    const common = this._common
+    const way = chosen.length === 2 && this._links[1]?.steps
+    const go = id => html`<button
+      class="name"
+      @click="${() => this._visit(id)}"
+    >
+      ${this._name(id)}
+      <span class="years">${lifeYears(this._tree.people[id])}</span>
+    </button>`
+    return html`
+      <section
+        class="float panel"
+        aria-labelledby="panel-name"
+        @keydown="${e => e.key === 'Escape' && this._close()}"
+      >
+        <header>
+          <h2 id="panel-name" tabindex="-1">
+            ${chosen.length
+              ? `${formatNumber(chosen.length)} ${
+                  chosen.length > 1 ? 'personnes choisies' : 'personne choisie'
+                }`
+              : this._('Choisir plusieurs personnes')}
+          </h2>
+          <md-icon-button
+            aria-label="${this._('Fermer')}"
+            @click="${this._close}"
+            ><grampsjs-icon
+              path="${mdiClose}"
+              color="currentColor"
+            ></grampsjs-icon
+          ></md-icon-button>
+        </header>
+        ${chosen.length < 2
+          ? html`<p>
+              ${this._(
+                chosen.length
+                  ? 'Cliquez sur une autre personne dans l’arbre, ou tapez son nom en haut.'
+                  : 'Cliquez sur les personnes dans l’arbre, ou tapez leur nom en haut.'
+              )}
+            </p>`
+          : html`<div class="actions">
+              <md-filled-button @click="${this._showChosen}"
+                >${this._('Les voir ensemble')}</md-filled-button
+              >
+              <md-text-button @click="${() => this._select([])}"
+                >${this._('Tout enlever')}</md-text-button
+              >
+            </div>`}
+        <ul class="chosen">
+          ${shown.map(
+            (id, i) => html`<li>
+              <span class="number">${i + 1}</span>
+              <div>
+                ${go(id)}
+                ${i && this._links.length
+                  ? html`<span class="kin"
+                      >${this._linkText(first, id, this._links[i])}</span
+                    >`
+                  : ''}
+              </div>
+              <md-icon-button
+                aria-label="${this._('Enlever %s', this._name(id))}"
+                @click="${() => this._select(chosen.filter(c => c !== id))}"
+                ><grampsjs-icon
+                  path="${mdiClose}"
+                  color="currentColor"
+                ></grampsjs-icon
+              ></md-icon-button>
+            </li>`
+          )}
+        </ul>
+        ${chosen.length > MAX_BADGES
+          ? html`<p class="years">
+              ${this._(
+                'Et %s autres. Au-delà de %s personnes, seules leurs lignées sont montrées, sans les liens.',
+                formatNumber(chosen.length - MAX_BADGES),
+                MAX_BADGES
+              )}
+            </p>`
+          : ''}
+        ${common.length && !common.some(id => chosen.includes(id))
+          ? html`<h3>
+                ${this._(
+                  common.length > 1
+                    ? 'Leurs ancêtres communs les plus proches'
+                    : 'Leur ancêtre commun le plus proche'
+                )}
+              </h3>
+              <ul>
+                ${common.map(id => html`<li>${go(id)}</li>`)}
+              </ul>`
+          : ''}
+        ${way && way.length > 2
+          ? html`<h3>${this._('Le chemin qui les relie')}</h3>
+              <ul class="way">
+                ${way.map(
+                  ({id, by}) => html`<li>
+                    ${by
+                      ? html`<span class="step"
+                          >${stepText(this._tree.people[id], by)}</span
+                        >`
+                      : ''}
+                    ${go(id)}
+                  </li>`
+                )}
+              </ul>`
+          : ''}
+      </section>
+    `
+  }
+
   _name(id) {
-    return personProfileName(this._tree.people[id])
+    return personProfileName(this._tree.people[id], {unnamed: UNKNOWN})
+  }
+
+  // The address of a person's photo, or an empty string
+  _photo(id) {
+    const {media} = this._tree.people[id]
+    return media && showTreePhotos(this.appState.settings)
+      ? getImageUrl({media_list: [media]}, 200)
+      : ''
   }
 
   // --- The people
@@ -847,20 +1215,18 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     this._chart = new FullTreeCanvas(canvas, {
       texts: id => {
         const person = this._tree.people[id]
+        const years = lifeYears(person)
+        const name = this._name(id)
         const surname = displaySurname(person.name_surname)
-        return {
-          surname: surname || person.name_given || '…',
-          given: surname ? person.name_given || '…' : '',
-          years: lifeYears(person),
+        // « Nom inconnu » takes the place of the surname
+        if (!surname || !name.startsWith(surname)) {
+          return {surname: name.replace(/^… /, ''), given: '', years}
         }
+        return {surname, given: name.slice(surname.length + 1), years}
       },
       sex: id => this._tree.people[id]?.sex,
-      photo: id => {
-        const {media} = this._tree.people[id]
-        return media && showTreePhotos(this.appState.settings)
-          ? getImageUrl({media_list: [media]}, 200)
-          : ''
-      },
+      photo: id => this._photo(id),
+      birthYear: id => this._tree.people[id]?.birth?.year,
       titles: ({kind, count}) =>
         kind === 'others'
           ? `${this._('Autres familles')} (${formatNumber(count)})`
@@ -869,13 +1235,17 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
             )})`,
       onZoom: () => this._handleZoom(),
       onHover: (id, place) => this._handleHover(id, place),
-      onPick: id => this._pick(id),
+      onScale: (row, place) => this._handleRow(row, place),
+      onPick: (id, options) => this._pick(id, options),
+      onArea: ids => this._addAll(ids),
     })
     this._chart.setPalette(readPalette(canvas))
     this._chart.setOverview(this.renderRoot.getElementById('map'))
     const stage = this.renderRoot.querySelector('.stage')
-    const resize = () =>
+    const resize = () => {
+      this._updateGutters()
       this._chart.resize(stage.clientWidth, stage.clientHeight)
+    }
     resize()
     new ResizeObserver(resize).observe(stage)
     // The theme and the colours of the tree are set on the document
@@ -910,13 +1280,16 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       if (!this._layout) this._state = 'error'
       return
     }
-    // The selected person keeps their place after a change
-    const selected = this._tree.people[this._selected]?.handle
+    // The people chosen are still so after a change
+    const chosen = this._chosen.map(id => this._tree.people[id].handle)
     this._tree = readTree(data)
     this._results = null
     if (!data.people.length) {
       this._layout = null
-      this._selected = -1
+      this._scales = []
+      this._chosen = []
+      this._several = false
+      this._updateGutters()
       this._state = 'empty'
       return
     }
@@ -927,9 +1300,26 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     const layout = layoutFullTree(this._tree)
     this._layout = layout
     this._state = 'ready'
-    this._chart.setLayout(layout)
+    this._scales = timeScales(this._tree.people, layout)
+    this._updateGutters()
+    this._chart.setLayout(layout, this._scales)
     this._chart.setHome(this._homeId())
-    this._select(this._tree.index.get(selected) ?? -1)
+    this._select(
+      chosen
+        .map(handle => this._tree.index.get(handle))
+        .filter(id => id !== undefined)
+    )
+  }
+
+  // Room for the scale of time, if there are dates to show
+  _updateGutters() {
+    const dated = this._scales.some(scale => scale.points.length)
+    const narrow = window.matchMedia(NARROW).matches
+    const left = dated ? GUTTER : 0
+    const right = dated && !narrow ? GUTTER : 0
+    if (left === this._gutters.left && right === this._gutters.right) return
+    this._gutters = {left, right}
+    this._chart.setGutters(this._gutters)
   }
 
   _homeId() {
@@ -945,36 +1335,94 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       this._chart.setHome(this._homeId())
     }
     if (changed.has('appState')) this._chart?.draw()
+    if (changed.has('_tip') && this._tip) this._placeTip()
+  }
+
+  // Puts the card shown under the mouse above the person if it fits there,
+  // or else below, or at the side, and always whole in the view
+  _placeTip() {
+    const element = this.renderRoot.getElementById('tip')
+    const {clientHeight} = this.renderRoot.querySelector('.stage')
+    const {offsetWidth: width, offsetHeight: height} = element
+    const {x, y} = tipPlace(this._tip, {width, height}, clientHeight)
+    element.style.left = `${x}px`
+    element.style.top = `${y}px`
   }
 
   // --- Selecting
 
-  _select(id) {
-    this._selected = id
-    this._tip = null
-    this._line = id >= 0 ? bloodline(this._tree, id) : null
+  _select(ids) {
+    this._chosen = ids
+    this._hideTip()
+    this._row = null
+    this._line = ids.length ? lineage(this._tree, ids) : null
+    // The way from the first person to each of the others
+    const linked = this._several && ids.length <= MAX_BADGES
+    this._links =
+      linked && ids.length > 1
+        ? ids.map((id, i) => i && linkBetween(this._tree, ids[0], id))
+        : []
+    this._common =
+      linked && ids.length > 1 ? commonAncestors(this._tree, ids) : []
     // On a narrow screen, the panel is at the bottom (see the styles)
-    const narrow = window.matchMedia('(max-width: 900px)').matches
     const {clientHeight} = this.renderRoot.querySelector('.stage')
-    const panel = narrow
+    const panel = window.matchMedia(NARROW).matches
       ? {bottom: Math.round(clientHeight * PANEL_SHARE)}
       : {right: PANEL_WIDTH}
-    this._chart.setCovered(id >= 0 ? panel : {}, this._move(MOVE_MS))
+    const open = ids.length || this._several
+    this._chart.setCovered(open ? panel : {}, this._move(MOVE_MS))
     this._chart.select(
-      id,
+      ids,
       this._line &&
         new Set([
           ...this._line.ancestors,
           ...this._line.descendants,
           ...this._line.partners,
-        ])
+        ]),
+      this._links.filter(Boolean).map(link => link.steps)
     )
   }
 
-  // A click on the page
-  _pick(id) {
+  // A click on the page. With `add` or once several people can be chosen, it
+  // adds a person or takes them away; a click beside the people does nothing.
+  _pick(id, {add = false} = {}) {
     this._results = null
-    this._select(id === this._selected ? -1 : id)
+    if (add && id >= 0) this._several = true
+    if (!this._several) {
+      this._select(id < 0 || id === this._selected ? [] : [id])
+    } else if (id >= 0) {
+      this._select(
+        this._chosen.includes(id)
+          ? this._chosen.filter(chosen => chosen !== id)
+          : [...this._chosen, id]
+      )
+    }
+  }
+
+  // The people in the frame drawn on the page
+  _addAll(ids) {
+    if (!ids.length) return
+    this._several = true
+    this._select([...new Set([...this._chosen, ...ids])])
+  }
+
+  _toggleSeveral() {
+    this._several = !this._several
+    // Only one person can stay when it ends
+    this._select(this._several ? this._chosen : this._chosen.slice(0, 1))
+  }
+
+  _showChosen() {
+    const way = this._links.flatMap(link => link?.steps ?? [])
+    this._chart.showPeople(
+      [...this._chosen, ...way.map(step => step.id)],
+      this._move(TRAVEL_MS)
+    )
+  }
+
+  // Goes to a person without choosing them
+  _visit(id) {
+    this._chart.showPerson(id, this._move(TRAVEL_MS))
   }
 
   // A choice in the search results or among the relatives: goes there
@@ -982,14 +1430,15 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     this._results = null
     this._query = ''
     this._option = -1
-    this._select(id)
+    this._select(this._several ? [...new Set([...this._chosen, id])] : [id])
     this._chart.showPerson(id, this._move(TRAVEL_MS))
     await this.updateComplete
     this.renderRoot.getElementById('panel-name')?.focus()
   }
 
   _close() {
-    this._select(-1)
+    this._several = false
+    this._select([])
     this.renderRoot.getElementById('page').focus()
   }
 
@@ -1044,18 +1493,52 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     )
   }
 
+  _hideTip() {
+    clearTimeout(this._tipTimer)
+    this._tip = null
+  }
+
   _handleHover(id, place) {
-    // A card that can be read needs no label
-    if (id < 0 || place.k >= FULL_SIZE * 0.7 || id === this._selected) {
-      this._tip = null
+    this._hideTip()
+    if (id < 0 || (!this._several && id === this._selected)) return
+    const {clientWidth} = this.renderRoot.querySelector('.stage')
+    const tip = {
+      id,
+      left: place.left - 12,
+      right: place.right + 12,
+      top: place.top - 12,
+      bottom: place.bottom + 12,
+      // What the card must not go over: the scale and the panel
+      from: this._gutters.left + 8,
+      to: clientWidth - this._gutters.right - this._panelWidth() - 8,
+    }
+    // A card that can be read needs no help at once
+    const wait = place.k >= FULL_SIZE * 0.7 ? TIP_WAIT : 0
+    if (wait) {
+      this._tipTimer = setTimeout(() => {
+        this._tip = tip
+      }, wait)
+    } else {
+      this._tip = tip
+    }
+  }
+
+  _handleRow(row, place) {
+    if (!row) {
+      this._row = null
       return
     }
-    const below = place.top < 80
-    this._tip = {
-      id,
-      x: Math.round(place.x),
-      y: Math.round(below ? place.bottom + 10 : place.top - 10),
-      below,
+    const {clientWidth, clientHeight} = this.renderRoot.querySelector('.stage')
+    const {side, top, bottom} = place
+    const middle = (Math.max(0, top) + Math.min(clientHeight, bottom)) / 2
+    this._row = {
+      row,
+      side,
+      x:
+        side === 'left'
+          ? this._gutters.left + 10
+          : clientWidth - this._gutters.right - 10,
+      y: Math.round(Math.max(70, Math.min(clientHeight - 70, middle))),
     }
   }
 
@@ -1090,7 +1573,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       ArrowRight: () => chart.panBy(-PAN_STEP, 0, quick),
       ArrowUp: () => chart.panBy(0, PAN_STEP, quick),
       ArrowDown: () => chart.panBy(0, -PAN_STEP, quick),
-      Escape: () => this._selected >= 0 && this._close(),
+      Escape: () => (this._several || this._chosen.length > 0) && this._close(),
     }
     if (actions[e.key]) {
       e.preventDefault()
