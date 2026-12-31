@@ -367,7 +367,7 @@ async function main() {
 
     await step(page, 'fusion-faite', async () => {
       await page
-        .locator('md-filled-tonal-button')
+        .locator('md-filled-tonal-button', {hasText: 'Garder «'})
         .filter({visible: true})
         .first()
         .click()
@@ -447,7 +447,8 @@ async function main() {
       check(body.includes('mettrait toutes les personnes en double'), 'raison expliquée')
       check(body.includes('Remplacer') && body.includes('Annuler'), 'deux choix')
       await visibleButton(page, 'Annuler').click()
-      await waitForText(page, '1. Choisissez le fichier de votre arbre')
+      await waitForText(page, 'Votre arbre «')
+      check(new URL(page.url()).pathname === '/', 'retour à l’accueil')
       const status = await api(page, 'GET', '/api/racines/status')
       check(status.data.people_count === 9, `toujours 9 personnes (${status.data.people_count})`)
     })
