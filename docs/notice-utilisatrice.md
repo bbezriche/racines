@@ -51,7 +51,7 @@ Les noms s'écrivent « LEFÈVRE Pierre » : le nom de famille en capitales, pui
 
 5. Posez la souris sur une personne, sans cliquer : une petite fiche s'ouvre avec ses dates, ses lieux, l'âge à son décès, son métier, ses parents, son conjoint et ses enfants. Les traits qui mènent à sa famille s'épaississent.
 
-Vous êtes perdue ? Cliquez sur **Tout voir** : l'arbre entier revient à l'écran.
+Vous êtes perdue ? Cliquez sur **Tout voir** : l'arbre entier revient à l'écran. Pour quitter cette vue, cliquez sur **← Arbre**.
 
 ### Lire les années sur les côtés
 À gauche et à droite, une échelle donne les années de naissance, les plus anciennes en haut. Chaque ligne de l'arbre est une génération : les années indiquées sont donc celles du milieu de la ligne, pas celles de chacun. Quand la souris est sur une personne, son année de naissance exacte s'affiche sur l'échelle. Quand elle est sur l'échelle, Racines dit de quelle année à quelle année vont les naissances de cette ligne, et combien sont connues.

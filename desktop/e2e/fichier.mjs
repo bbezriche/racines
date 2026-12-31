@@ -419,6 +419,10 @@ async function main() {
         await page.waitForURL(`${launcher.base}/`)
         await home.waitFor({state: 'detached'})
       }
+      // « Tout l'arbre » a aussi son propre retour, vers l'arbre
+      await page.goto(`${launcher.base}/arbre-complet`)
+      await page.locator('#btn-back').click()
+      await page.waitForURL(`${launcher.base}/tree/**`)
     })
 
     await step(page, 'petit-ecran', async () => {
