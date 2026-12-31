@@ -35,7 +35,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             python3-gi gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 libgirepository1.0-dev \
-            libcairo2-dev pkg-config gettext
+            libcairo2-dev pkg-config gettext xvfb
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -72,6 +72,8 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
         run: python desktop/e2e/mise_a_jour.py
+      - name: Fenêtre « Mise à jour de Racines » (étapes, barre, captures)
+        run: xvfb-run -a -s "-screen 0 1280x800x24" python desktop/e2e/fenetre_mise_a_jour.py --captures docs/captures/mise-a-jour
       - name: Scénario de bout en bout (vrai lanceur, Chromium)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
@@ -289,6 +291,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if (-not (Test-Path "$cle\cle-mise-a-jour.pub")) { throw "Clé publique non créée" }
 
+      - name: Fenêtre « Mise à jour de Racines » (s'ouvre bien sous Windows, captures)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $root = "${{ github.workspace }}\build\Racines"
+          & "$root\runtime\bin\python.exe" desktop\e2e\fenetre_mise_a_jour.py --lanceur "$root\app" `
+              --version "${{ steps.version.outputs.version }}" --captures "$env:RUNNER_TEMP\captures-mise-a-jour"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Captures de la fenêtre de mise à jour (Windows)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-mise-a-jour-windows
+          path: ${{ runner.temp }}/captures-mise-a-jour
+          if-no-files-found: ignore
       - name: Test de l'installateur (installation silencieuse, démarrage, désinstallation)
         shell: pwsh
         timeout-minutes: 30
