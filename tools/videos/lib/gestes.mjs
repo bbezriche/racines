@@ -53,3 +53,20 @@ export const boutonCroix = page =>
 // Le triangle qui déplie les parents ou les enfants dans l'arbre
 export const triangle = (page, nom) =>
   visible(page.locator(`g.chart-button[aria-label="${nom}"]`))
+
+// Le menu « Fichier », en haut : le bouton, puis une ligne
+export const fichier = page => bouton(page, 'Fichier')
+export const ligneFichier = (page, t) =>
+  page.locator('racines-file-menu md-menu-item').filter({hasText: t}).first()
+
+// Ouvre un second arbre sans le filmer
+export async function ouvrirArbre(page, chemin, nom) {
+  await fichier(page).click()
+  await page.waitForTimeout(400)
+  await ligneFichier(page, 'Ouvrir un fichier').click()
+  await page.locator('input[type="file"]').filter({visible: true}).first().setInputFiles(chemin)
+  await bouton(page, 'Continuer').click()
+  await page.locator('#tree-name input').filter({visible: true}).fill(nom)
+  await bouton(page, 'Ouvrir cet arbre').click()
+  await texte(page, '4. Rapport de migration').waitFor({timeout: 60000})
+}

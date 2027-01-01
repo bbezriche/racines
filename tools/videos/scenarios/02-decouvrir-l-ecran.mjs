@@ -16,6 +16,7 @@ export default {
     await v.etape('« Sauvegarde » protège votre travail', 'Et Sauvegarde protège votre travail.', () => v.montrer(menu(page, 'backup'), {zoom: 1.5}), {compte: false})
     await v.etape('Au milieu, les grands boutons', 'Au milieu, les grands boutons servent aux actions les plus courantes : voir l’arbre, ajouter une personne, ajouter une photo.', () =>
       v.entourer(tour('home-actions'), {zoom: 1.25}), {compte: false})
+    await v.etape('En haut : « Fichier »', 'En haut, Fichier sert à changer d’arbre, ou à ouvrir celui de quelqu’un d’autre.', () => v.montrer(bouton(page, 'Fichier'), {zoom: 1.5}), {compte: false})
     await v.etape('Un doute ? Cliquez sur « Aide »', 'Un doute sur un écran ? Cliquez sur Aide, en haut à droite. Une petite explication s’affiche.', () =>
       v.clic(tour('help-button')), {compte: false})
     await v.etape('Puis sur « J’ai compris »', 'Quand vous avez lu, cliquez sur : J’ai compris.', () => v.clic(page.locator('md-filled-button', {hasText: 'compris'}).filter({visible: true}).first()), {compte: false})
@@ -23,14 +24,14 @@ export default {
       v.clic(page.locator('racines-theme-toggle').filter({visible: true}).first(), {zoom: 1.3}), {compte: false})
     await v.etape('Un autre clic, et il redevient clair', 'Cliquez de nouveau, et il redevient clair.', () =>
       v.clic(page.locator('racines-theme-toggle').filter({visible: true}).first(), {zoom: 1.3}), {compte: false})
-    await v.etape('Perdu ? Cliquez sur « Accueil »', 'Et si vous êtes perdu, cliquez sur Accueil, en haut à gauche. Vous revenez toujours ici.', async () => {
+    await v.etape('Perdu ? Cliquez sur « ← Accueil »', 'Et si vous êtes perdu, cliquez sur Accueil, en haut à gauche. Ce bouton est sur tous les écrans, et vous ramène ici.', async () => {
       await v.voir(() => menu(page, 'more').click())
-      await v.clic(menu(page, 'home'))
+      await v.clic(page.locator('#button-back-home').filter({visible: true}).first())
     }, {compte: false})
     v.retenir('À retenir. Le menu est à gauche. L’aide est en haut à droite. Et le bouton Accueil vous ramène toujours au début.', [
       'Le menu est à gauche',
       '« Aide » est en haut à droite',
-      '« Accueil » ramène toujours au début',
+      '« ← Accueil » ramène toujours au début',
     ])
   },
 }

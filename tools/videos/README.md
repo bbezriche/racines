@@ -31,7 +31,7 @@ await v.etape('Cliquez sur « Arbre »', 'Dans le menu de gauche, cliquez sur Ar
 
 Le premier texte s'affiche sous l'écran, le second est dit et sous-titré. Le geste dure autant que la phrase.
 
-- `v.clic`, `v.taper`, `v.entourer`, `v.attendre`, `v.defilerVers` : les gestes (`lib/tournage.mjs`).
+- `v.clic`, `v.taper`, `v.survoler`, `v.entourer`, `v.attendre`, `v.defilerVers` : les gestes (`lib/tournage.mjs`).
 - `v.schema` : un arbre dessiné et animé, pour expliquer une idée sans l'écran.
 - `v.retenir` : la carte finale. Ses lignes sont reprises sous la vidéo dans la page.
 - `arbre` : `{vide}`, `{doublon}`, `{sansPhotos}`… choisit l'arbre de départ.

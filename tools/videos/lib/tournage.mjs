@@ -159,6 +159,17 @@ export class Tournage {
   }
 
   // Un clic montré, mais pas joué : il ouvrirait une fenêtre de Windows
+  // Pose la souris sur un point de l'écran, sans cliquer
+  async survoler(x, y, {zoom = 1.3, attente = 900} = {}) {
+    this.scene.actions.push({type: 'curseur', point: [x, y], duree: 0.9})
+    await this.page.mouse.move(x - 3, y, {steps: 6})
+    await this.page.mouse.move(x, y)
+    await pause(attente)
+    await this.stable()
+    await this.capturer(0.25, 0.4)
+    if (zoom) this.scene.actions.push({type: 'zoom', centre: [x, y], zoom})
+  }
+
   async clicSansEffet(cible, options = {}) {
     await this.pointer(cible, options)
     this.scene.actions.push(

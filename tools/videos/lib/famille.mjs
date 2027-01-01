@@ -36,25 +36,49 @@ const FAMILLES = [
 // Un doublon volontaire, pour la vidéo « Réunir deux fiches »
 const DOUBLON = ['I20', 'Émile', 'Valombre', 'M', '1889', '1962', LIEU2, '']
 
-export function gedcom({doublon = false} = {}) {
+// L'arbre d'un cousin, du côté de Jeanne : elle et Lucien sont dans les deux
+const TILLEUX = [
+  ['T1', 'Gaston', 'Tilleux', 'M', '11 JAN 1896', '8 MAR 1971', LIEU, 'Cheminot'],
+  ['T2', 'Louise', 'Cerneuil', 'F', '2 OCT 1899', '19 DEC 1980', LIEU, ''],
+  ['T3', 'Jeanne', 'Tilleux', 'F', '14 JUL 1925', '3 MAY 2009', LIEU, 'Infirmière'],
+  ['T4', 'Lucien', 'Valombre', 'M', '1921', '', LIEU, ''],
+  ['T5', 'Paul', 'Tilleux', 'M', '6 JUN 1928', '14 AUG 2001', LIEU, 'Boulanger'],
+  ['T6', 'Simone', 'Arvigne', 'F', '25 FEB 1931', '9 NOV 2015', LIEU, ''],
+  ['T7', 'Bernard', 'Tilleux', 'M', '17 SEP 1957', '', LIEU, ''],
+  // noté seul, sans famille : Racines demandera si c'est le même Émile
+  ['T8', 'Émile', 'Valombre', 'M', '1890', '', LIEU2, ''],
+]
+const FAMILLES_TILLEUX = [
+  ['G1', 'T1', 'T2', '9 JUN 1923', ['T3', 'T5']],
+  ['G2', 'T4', 'T3', '1947', []],
+  ['G3', 'T5', 'T6', '5 MAY 1955', ['T7']],
+]
+export const gedcomCousin = () => gedcom({personnes: TILLEUX, familles: FAMILLES_TILLEUX, depart: 'T3'})
+
+export function gedcom({
+  doublon = false,
+  personnes = doublon ? [...PERSONNES, DOUBLON] : PERSONNES,
+  familles = FAMILLES,
+  depart = 'I11',
+} = {}) {
   const l = [
     '0 HEAD', '1 SOUR ELIE', '2 VERS 6.2', '2 NAME ELIE', '1 GEDC',
     '2 VERS 5.5.1', '2 FORM LINEAGE-LINKED', '1 CHAR UTF-8', '1 LANG French',
     '1 SUBM @SUB1@', '0 @SUB1@ SUBM', '1 NAME Claire Valombre',
   ]
-  for (const p of doublon ? [...PERSONNES, DOUBLON] : PERSONNES) {
+  for (const p of personnes) {
     const [id, prenom, nom, sexe, ne, mort, lieu, metier] = p
     l.push(`0 @${id}@ INDI`, `1 NAME ${prenom} /${nom}/`, `1 SEX ${sexe}`)
-    if (id === 'I11') l.push('1 _SOSA 1')
+    if (id === depart) l.push('1 _SOSA 1')
     l.push('1 BIRT', `2 DATE ${ne}`, `2 PLAC ${lieu}`)
     if (metier) l.push(`1 OCCU ${metier}`)
     if (mort) l.push('1 DEAT', `2 DATE ${mort}`, `2 PLAC ${lieu}`)
-    for (const [f, h, w, , enfants] of FAMILLES) {
+    for (const [f, h, w, , enfants] of familles) {
       if (h === id || w === id) l.push(`1 FAMS @${f}@`)
       if (enfants.includes(id)) l.push(`1 FAMC @${f}@`)
     }
   }
-  for (const [f, h, w, date, enfants] of FAMILLES) {
+  for (const [f, h, w, date, enfants] of familles) {
     l.push(`0 @${f}@ FAM`, `1 HUSB @${h}@`, `1 WIFE @${w}@`)
     l.push(...enfants.map(e => `1 CHIL @${e}@`))
     l.push('1 MARR', `2 DATE ${date}`, `2 PLAC ${LIEU}`)

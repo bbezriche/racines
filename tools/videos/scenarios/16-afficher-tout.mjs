@@ -20,7 +20,15 @@ export default {
     await v.etape('Cliquez sur « Arbre »', 'Dans le menu de gauche, cliquez sur Arbre.', () => v.clic(menu(page, 'tree')))
     await v.etape('Cliquez sur « Afficher tout »', 'Cliquez sur le bouton vert : Afficher tout.', () => v.clic(texte(page, 'Afficher tout'), {apres: () => page.waitForTimeout(2500)}))
     await v.etape('Voici toutes les personnes de votre arbre', 'Voici toutes les personnes de votre arbre. Les plus anciennes sont en haut, les plus jeunes sont en bas.', async () => v.attendre(1.5), {compte: false})
+    await v.etape('Sur les côtés : les années', 'Sur les côtés, vous lisez les années de naissance de chaque génération.', async () => {
+      v.scene.actions.push({type: 'zoom', centre: [420, 330], zoom: 1.4})
+      v.attendre(1.5)
+    }, {compte: false})
+    await v.etape('Posez la souris sur une personne', 'Posez la souris sur une personne, sans cliquer. Une petite fiche s’ouvre, avec ses dates, son métier et sa famille.', async () => {
+      await v.survoler(935, 347, {zoom: 1.35})
+    })
     await v.etape('Pour agrandir, tournez la molette', 'Pour agrandir, placez la souris sur un endroit, et tournez la molette.', async () => {
+      v.scene.actions.push({type: 'zoom', centre: [640, 360], zoom: 1})
       await page.mouse.move(700, 330)
       v.scene.actions.push({type: 'curseur', point: [700, 330], duree: 0.8})
       await film(9, -1)

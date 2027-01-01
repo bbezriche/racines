@@ -10,11 +10,11 @@ import path from 'node:path'
 
 // Dans l'ordre où l'on apprend
 const PARTIES = [
-  ['Pour commencer', ['01', '02', '03', '16', '07']],
+  ['Pour commencer', ['01', '02', '03', '16', '20', '07']],
   ['Compléter l’arbre', ['04', '05', '06', '08', '09', '15']],
   ['Mettre l’arbre à l’abri', ['10', '11']],
   ['Imprimer et partager', ['17', '14']],
-  ['Reprendre et ranger', ['12', '13']],
+  ['Reprendre et ranger', ['12', '18', '19', '13']],
 ]
 
 export function ordonner(ids) {
