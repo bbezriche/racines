@@ -112,6 +112,23 @@ Dans le **Graphique relationnel**, où les parents sont au-dessus, le **+** des 
 ## Modifier la fiche d'une personne depuis l'arbre
 Cliquez sur le **crayon**, puis sur le gros **+** dans le coin de la personne, et enfin sur **Modifier la fiche**. Ce **+** permet aussi d'ajouter n'importe quel proche.
 
+## Changer la couleur ou le contenu d'une bulle
+Dans l'arbre, faites un **clic droit** sur la bulle d'une personne (le bouton de droite de la souris). Un menu s'ouvre :
+
+- **Couleur de la bulle** : cliquez sur une couleur, la bulle la prend aussitôt. **D'origine** la retire. La couleur des fiches certifiées n'est pas proposée, pour ne pas les confondre.
+- **Modifier ce que dit la bulle** : le prénom, le nom, la naissance et le décès, sans quitter l'arbre. **Petit texte sur la bulle** ajoute une ligne de votre choix, par exemple « Mamie Jeanne ». Cliquez sur **Enregistrer**.
+- **Choisir ce que les bulles affichent** : cochez les dates, les lieux, la profession… Ce choix vaut pour toutes les bulles ; un exemple montre le résultat. Il est aussi dans **Personnaliser**.
+- **Ouvrir la fiche complète** : tout le reste de la fiche.
+
+Le clic droit marche dans l'arbre des ascendants, celui des descendants, le sablier, le graphique relationnel et **Tout l'arbre** (où le bouton **Modifier**, à droite, ouvre le même menu). La **Roue** et les **Durées de vie** n'ont pas de bulles. La couleur est reprise quand vous imprimez une branche.
+
+## Supprimer une personne
+1. Dans l'arbre, faites un **clic droit** sur sa bulle, puis **Supprimer cette personne**. Ou ouvrez sa fiche et cliquez sur **Supprimer cette personne**, en rouge.
+2. Racines vous dit ce qui va se passer : ses événements sont effacés, ses proches restent mais ne lui sont plus reliés, et combien de personnes ne seront plus reliées au reste de l'arbre.
+3. Cliquez sur **Supprimer**, ou sur **Annuler** pour ne rien changer.
+
+**Une erreur ?** Tout de suite après, un message apparaît en bas pendant une demi-minute : cliquez sur **Annuler**, et tout revient. Plus tard, la sauvegarde « Avant la suppression d'une personne » est dans **Sauvegardes**.
+
 ## Certifier une fiche
 Quand vous êtes sûre à 100 % de tout ce que dit une fiche, donnez-lui le badge **Certifié** :
 
