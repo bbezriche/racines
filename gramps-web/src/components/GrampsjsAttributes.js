@@ -8,6 +8,8 @@ import './GrampsjsIcon.js'
 import './GrampsjsRefDetails.js'
 
 import {fireEvent, linkUrls} from '../util.js'
+// RACINES: shown as a badge on the page
+import {CERTIFIED_ATTRIBUTE} from '../RacinesCertification.js'
 import {renderPrivacyIcon, rowPrivacy} from '../objectRender.js'
 
 export class GrampsjsAttributes extends GrampsjsEditableList {
@@ -48,6 +50,7 @@ export class GrampsjsAttributes extends GrampsjsEditableList {
       <md-list-item
         type="${this.edit ? 'button' : 'text'}"
         class="${classMap({selected: i === this._selectedIndex})}"
+        style="${obj.type === CERTIFIED_ATTRIBUTE ? 'display: none' : ''}"
         @click="${() => {
           if (this.edit) {
             this._handleSelected(i)

@@ -103,6 +103,18 @@ Dans le **Graphique relationnel**, où les parents sont au-dessus, le **+** des 
 ## Modifier la fiche d'une personne depuis l'arbre
 Cliquez sur le **crayon**, puis sur le gros **+** dans le coin de la personne, et enfin sur **Modifier la fiche**. Ce **+** permet aussi d'ajouter n'importe quel proche.
 
+## Certifier une fiche
+Quand vous êtes sûre à 100 % de tout ce que dit une fiche, donnez-lui le badge **Certifié** :
+
+1. Ouvrez la fiche de la personne.
+2. Sous sa naissance et son décès, cliquez sur **Certifier cette fiche**.
+
+Un **sceau doré** apparaît sur la fiche, et la carte de la personne devient **dorée** dans l'arbre et dans **Tout l'arbre**. Pour enlever le badge, cliquez sur **Retirer le badge**.
+
+**Si vous changez ensuite une information importante** (nom, dates, lieux, parents, mariage…), la carte redevient blanche, avec un **point d'interrogation** dans le sceau. La fiche vous dit ce qui a changé. Cliquez sur **Tout est sûr** pour la certifier à nouveau, ou sur **Retirer le badge**. Ajouter une photo, une note ou un enfant ne change rien au badge.
+
+Le badge est gardé dans vos sauvegardes et dans les fichiers que vous exportez. Dans un fichier où les personnes vivantes sont masquées, le leur n'apparaît pas.
+
 ## Ajouter une photo à une personne
 - **En créant la personne** : avant de cliquer sur **Ajouter**, descendez jusqu'à **Photos**, cliquez sur **Ajouter une photo ou un document**, puis **Sélectionner un fichier**. Choisissez la photo, cliquez sur **Enregistrer**, puis sur **Ajouter**.
 - **Pour une photo seule** : sur l'accueil, cliquez sur **Ajouter une photo**.

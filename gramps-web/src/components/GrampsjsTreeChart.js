@@ -13,6 +13,10 @@ import {getSymbols} from '../symbols.js'
 // RACINES: photos setting
 import {showTreePhotos} from '../RacinesApi.js'
 import {addButtonLabels} from '../RacinesAddRelative.js'
+import {
+  CertificationController,
+  certificationState,
+} from '../RacinesCertification.js'
 
 // Properties that change the layout of the chart
 const layoutProperties = [
@@ -53,6 +57,7 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
     // The handles of the people who show one more generation
     this.expanded = new Set()
     this._chart = new TreeChart()
+    this._certifications = new CertificationController(this) // RACINES
   }
 
   render() {
@@ -153,6 +158,7 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
       ...getSymbols(this.appState.settings, s => this._(s)),
       canEdit: this.canEdit,
       addLabels: addButtonLabels((...args) => this._(...args)),
+      certification: d => certificationState(d.handle),
       duration: chartTransitionDuration(),
     }
   }

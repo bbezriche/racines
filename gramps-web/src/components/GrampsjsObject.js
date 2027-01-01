@@ -3,6 +3,8 @@
 import {LitElement, css, html} from 'lit'
 // RACINES: notes techniques de l'ancien logiciel masquées
 import {isRawNote} from '../RacinesRawNotes.js'
+// RACINES: shown as a badge, not in the list of attributes
+import {CERTIFIED_ATTRIBUTE} from '../RacinesCertification.js'
 
 import {mdiTableOfContents, mdiPencil} from '@mdi/js'
 
@@ -45,6 +47,10 @@ import {getMediaUrl} from '../api.js'
 Define all tabs in the object view, their details, and when to display them
 (we do not display empty tabs)
 */
+
+// RACINES: the attributes that the lists show
+const listedAttributes = data =>
+  (data?.attribute_list ?? []).filter(attr => attr.type !== CERTIFIED_ATTRIBUTE)
 
 const _allTabs = {
   relationships: {
@@ -139,7 +145,7 @@ const _allTabs = {
   metadata: {
     title: 'Metadata',
     condition: data =>
-      data?.attribute_list?.length > 0 ||
+      listedAttributes(data).length > 0 ||
       data?.urls?.length > 0 ||
       data?.address_list?.length > 0,
     conditionEdit: data =>
@@ -854,7 +860,7 @@ export class GrampsjsObject extends GrampsjsAppStateMixin(LitElement) {
         ></grampsjs-gallery>`
       case 'metadata':
         return html`
-          ${this.data.attribute_list?.length > 0 ||
+          ${listedAttributes(this.data).length > 0 ||
           (this.edit && 'attribute_list' in this.data)
             ? html` <h4>${this._('Attributes')}</h4>
                 <grampsjs-attributes

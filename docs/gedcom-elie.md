@@ -14,7 +14,7 @@ Les exemples ci-dessous sont inventés.
 | Notes | Selon l'export, texte simple ou code RTF entier (`{\rtf1\ansi…`), découpé en `CONC` et `CONT`, aussi dans `OCCU` | Le RTF redevient du texte ; le rapport d'import dit combien de textes sont concernés |
 | Dates républicaines | `@#DFRENCH R@ 29 FRIM An VI`, l'année en chiffres romains, hors norme | Lue comme l'an 6 |
 | Parents inconnus | Une fiche `? /?/`, `.. /../` ou `; /,/`, parfois une seule pour plusieurs couples | Gardée, affichée « Nom inconnu » (de même `N /,/`) ; à la réunion de deux arbres, elle cède la place au parent que l'autre arbre nomme, couple par couple |
-| Noms annotés | `MOREL OK` (fiche vérifiée par l'utilisatrice), `GALYS OU GALIS` | Gardés tels quels ; la recherche des doublons ignore « OK » et essaie chaque écriture |
+| Noms annotés | `MOREL OK` (fiche vérifiée par l'utilisatrice), `GALYS OU GALIS` | Gardés tels quels ; la recherche des doublons ignore « OK » et essaie chaque écriture ; la certification aussi (ADR 0020) |
 | Prénoms | Séparés par des virgules : `Jean, Baptiste` | Gardés tels quels |
 | Âges | `2 HUSB` / `3 AGE` et `2 WIFE` / `3 AGE` sous le mariage | Repris |
 
