@@ -64,6 +64,11 @@ export const RACINES_EXTRA = {
     '--racines-warning-container': '#fbefd9',
     '--racines-danger-color': '#b3261e',
     '--racines-danger-container': '#fbe4e2',
+    // Certified people, see RacinesSeal.js
+    '--racines-certified-card': '#fdf0c4',
+    '--racines-certified-border': '#d3a933',
+    '--racines-certified-seal': '#a87400',
+    '--racines-certified-mark': '#ffffff',
     '--racines-shadow-1':
       '0 1px 2px rgba(28, 32, 30, 0.06), 0 1px 3px rgba(28, 32, 30, 0.05)',
     '--racines-shadow-2':
@@ -94,6 +99,10 @@ export const RACINES_EXTRA = {
     '--racines-warning-container': '#3b2c10',
     '--racines-danger-color': '#ffb4ab',
     '--racines-danger-container': '#4a1714',
+    '--racines-certified-card': '#453813',
+    '--racines-certified-border': '#a88a35',
+    '--racines-certified-seal': '#f0c350',
+    '--racines-certified-mark': '#2b2100',
     '--racines-shadow-1': '0 1px 2px rgba(0, 0, 0, 0.4)',
     '--racines-shadow-2': '0 4px 16px rgba(0, 0, 0, 0.35)',
     '--racines-shadow-3': '0 12px 40px rgba(0, 0, 0, 0.5)',

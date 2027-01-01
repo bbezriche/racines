@@ -7,6 +7,10 @@ import {getSymbols} from '../symbols.js'
 // RACINES: photos setting
 import {showTreePhotos} from '../RacinesApi.js'
 import {addButtonLabels} from '../RacinesAddRelative.js'
+import {
+  CertificationController,
+  certificationState,
+} from '../RacinesCertification.js'
 
 class GrampsjsRelationshipChart extends GrampsjsChartBase {
   static get properties() {
@@ -25,6 +29,7 @@ class GrampsjsRelationshipChart extends GrampsjsChartBase {
     this.grampsId = ''
     this.connectedId = ''
     this._chart = new RelationshipChart()
+    this._certifications = new CertificationController(this) // RACINES
   }
 
   render() {
@@ -75,6 +80,7 @@ class GrampsjsRelationshipChart extends GrampsjsChartBase {
       ...getSymbols(this.appState.settings, s => this._(s)),
       canEdit: this.canEdit,
       addLabels: addButtonLabels((...args) => this._(...args)),
+      certification: d => certificationState(d.handle),
       duration: chartTransitionDuration(),
       bboxWidth: this.containerWidth,
       bboxHeight: this.containerHeight,
