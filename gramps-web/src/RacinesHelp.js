@@ -30,7 +30,7 @@ export const HELP_TEXTS = {
   ],
   tree: [
     'Arbre',
-    'Cliquez sur une personne pour centrer l’arbre sur elle ; « Afficher tout » montre tout le monde sur une seule page, et « Personnaliser » change les couleurs, les photos et le nombre de générations ; un clic droit sur une bulle change sa couleur ou ce qu’elle dit, ou supprime la personne. Pour modifier l’arbre, cliquez sur le crayon en bas à droite, puis sur un petit « + » : un enfant à gauche de la personne, un parent à droite, un frère, une sœur ou un conjoint en haut ; le « + » du coin ouvre aussi sa fiche ; les cartes en couleur avec un sceau sont les fiches certifiées.',
+    'Cliquez sur une personne pour centrer l’arbre sur elle ; « Afficher tout » montre tout le monde sur une seule page, et « Personnaliser » change les couleurs, les photos et le nombre de générations ; un clic droit sur une bulle change sa couleur, celle de toutes les bulles certifiées ou non certifiées, ou ce qu’elle dit, ou supprime la personne. Pour modifier l’arbre, cliquez sur le crayon en bas à droite, puis sur un petit « + » : un enfant à gauche de la personne, un parent à droite, un frère, une sœur ou un conjoint en haut ; le « + » du coin ouvre aussi sa fiche ; les cartes en couleur avec un sceau sont les fiches certifiées.',
   ],
   'arbre-complet': [
     'Tout l’arbre',

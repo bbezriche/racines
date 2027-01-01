@@ -10,7 +10,7 @@ import {showTreePhotos} from './RacinesApi.js'
 import {getSymbols} from './symbols.js'
 import {
   BubbleController,
-  bubbleColor,
+  cardColor,
   bubbleContent,
   bubbleHeight,
   bubbleLines,
@@ -65,7 +65,7 @@ export class BubbleCards {
   get options() {
     return {
       lines: d => this.lines(d.person),
-      color: d => bubbleColor(d.handle),
+      color: d => cardColor(d.handle, this._host.appState.settings),
     }
   }
 }

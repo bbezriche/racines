@@ -5,6 +5,8 @@ import {
   applyCertifiedColor,
   bubbleVariables,
   certifiedColor,
+  groupChoices,
+  plainColor,
 } from '../../src/RacinesBubbleColors.js'
 import '../../src/RacinesCertifiedColor.js'
 import '../../src/RacinesTreeStyle.js'
@@ -44,6 +46,27 @@ describe('the colours of the cards', () => {
         expect(text).toContain(`${name}: ${value};`)
       }
     }
+  })
+})
+
+describe('the colour of all the others', () => {
+  it('is none unless one is chosen', () => {
+    expect(plainColor({racinesPlainColor: 'bleu'})).toBe('bleu')
+    for (const key of [undefined, '', 'toString', 'fuchsia']) {
+      expect(plainColor({racinesPlainColor: key})).toBe('')
+    }
+    expect(plainColor(undefined)).toBe('')
+  })
+
+  it('is never that of the certified people', () => {
+    expect(plainColor({racinesPlainColor: 'or'})).toBe('')
+    const settings = {racinesPlainColor: 'bleu', racinesCertifiedColor: 'vert'}
+    const keys = group => groupChoices(group, settings).map(([key]) => key)
+    expect(keys('certified')).not.toContain('bleu')
+    expect(keys('certified')).toContain('vert')
+    expect(keys('plain')).not.toContain('vert')
+    expect(keys('plain').slice(0, 2)).toEqual(['', 'or'])
+    expect(keys('plain')).toHaveLength(8)
   })
 })
 
@@ -103,6 +126,19 @@ describe('the colour of certified people', () => {
     expect(choice.selected).toBe('bleu')
     press('Tab')
     expect(choice.selected).toBe('bleu')
+  })
+
+  it('has next to it that of the others', async () => {
+    const {appState, choices} = await show('racines-plain-color')
+    const button = key =>
+      choices[0].renderRoot.querySelector(`[data-key="${key}"]`)
+    expect(button('').getAttribute('aria-checked')).toBe('true')
+    expect(button('').textContent).toContain('Sans couleur')
+    expect(button('or')).toBeNull()
+    button('bleu').click()
+    expect(appState.updateSettings).toHaveBeenLastCalledWith({
+      racinesPlainColor: 'bleu',
+    })
   })
 
   it('is next to the colours of the tree', async () => {

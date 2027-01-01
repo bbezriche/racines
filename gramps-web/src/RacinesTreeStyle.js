@@ -34,6 +34,7 @@ class RacinesTreeStyle extends GrampsjsAppStateMixin(LitElement) {
 
         racines-color-choice,
         racines-certified-color,
+        racines-plain-color,
         racines-bubble-content {
           margin-bottom: 22px;
         }
@@ -91,10 +92,12 @@ class RacinesTreeStyle extends GrampsjsAppStateMixin(LitElement) {
         selected="${this._selected()}"
         @choose="${e => this._choose(e.detail.key)}"
       ></racines-color-choice>
-      <h3>${this._('Fiches certifiées')}</h3>
+      <h3>${this._('Toutes les bulles certifiées')}</h3>
       <racines-certified-color
         .appState="${this.appState}"
       ></racines-certified-color>
+      <h3>${this._('Toutes les bulles non certifiées')}</h3>
+      <racines-plain-color .appState="${this.appState}"></racines-plain-color>
       ${this.bubbles
         ? html`<h3>${this._('Ce que les bulles affichent')}</h3>
             <racines-bubble-content

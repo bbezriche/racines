@@ -8,6 +8,11 @@ printer therefore only draw what they are given, in the same font.
 */
 
 import {__APIHOST__} from './api.js'
+import {
+  DEFAULT_CERTIFIED_COLOR,
+  certifiedColor,
+  plainColor,
+} from './RacinesBubbleColors.js'
 import {printAtFullSize} from './RacinesZoom.js'
 
 export const PRINT_FONT = 'Racines Impression'
@@ -84,7 +89,17 @@ export function initialChoices(settings) {
   }
 }
 
-export function printQuery(person, choices) {
+// On paper, the bubbles have the colours chosen for the certified people and for
+// the others as soon as one of the two is chosen; else they stay white
+function groupColors(settings) {
+  const certified = certifiedColor(settings)
+  const plain = plainColor(settings)
+  return plain || certified !== DEFAULT_CERTIFIED_COLOR
+    ? {certified_color: certified, plain_color: plain}
+    : {}
+}
+
+export function printQuery(person, choices, settings = {}) {
   const flag = value => (value ? '1' : '0')
   return new URLSearchParams({
     person,
@@ -100,6 +115,7 @@ export function printQuery(person, choices) {
     photos: flag(choices.photos),
     numbers: flag(choices.numbers),
     title: choices.title.trim(),
+    ...groupColors(settings),
   }).toString()
 }
 

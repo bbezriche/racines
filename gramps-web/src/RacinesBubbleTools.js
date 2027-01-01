@@ -1,7 +1,8 @@
 /*
 The menu of a bubble, opened with a right click (or the menu key of the
-keyboard, or a long press): its colour, what it says of the person, what all
-the bubbles show, and the deletion of the person. See docs/adr/0023.
+keyboard, or a long press): its colour, that of all the certified people and
+of all the others, what it says of the person, what all the bubbles show, and
+the deletion of the person. See docs/adr/0023.
 
 A screen with bubbles has one <racines-bubble-tools> and gives it the
 `racines:bubble-menu` events of its charts. `people` are those of the charts,
@@ -21,7 +22,16 @@ import {
 import {GrampsjsAppStateMixin} from './mixins/GrampsjsAppStateMixin.js'
 import {sharedStyles} from './SharedStyles.js'
 import './components/GrampsjsIcon.js'
-import {BUBBLE_COLORS, certifiedColor} from './RacinesBubbleColors.js'
+import {
+  BUBBLE_COLORS,
+  COLOR_GROUPS,
+  certifiedColor,
+  chooseGroupColor,
+  groupChoices,
+  plainColor,
+} from './RacinesBubbleColors.js'
+import {CERTIFIED, certificationState} from './RacinesCertification.js'
+import {renderSeal} from './RacinesSeal.js'
 import {
   BubbleController,
   bubbleColor,
@@ -78,18 +88,44 @@ class RacinesBubbleTools extends GrampsjsAppStateMixin(LitElement) {
         }
 
         .title {
-          margin: 0 8px 6px;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 20px;
+          margin: 0 8px 4px;
           font-size: 14px;
           color: var(--racines-muted-color);
+        }
+
+        .title b {
+          margin-left: auto;
+          font-weight: var(--grampsjs-font-weight-medium);
+          color: var(--md-sys-color-on-surface);
         }
 
         .colors {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 2px;
-          margin-bottom: 8px;
-          padding-bottom: 8px;
+          margin-bottom: 6px;
+          padding-bottom: 6px;
           border-bottom: 1px solid var(--md-sys-color-outline-variant);
+        }
+
+        .group {
+          grid-template-columns: repeat(8, minmax(0, 1fr));
+        }
+
+        .group button {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 44px;
+          padding: 0;
+        }
+
+        .group .swatch {
+          width: 34px;
         }
 
         button {
@@ -118,6 +154,7 @@ class RacinesBubbleTools extends GrampsjsAppStateMixin(LitElement) {
           min-height: 62px;
           padding: 6px 2px;
           font-size: 13px;
+          line-height: 1.2;
         }
 
         .swatch {
@@ -276,16 +313,15 @@ class RacinesBubbleTools extends GrampsjsAppStateMixin(LitElement) {
         @contextmenu="${e => e.preventDefault()}"
       >
         <p class="name">${name}</p>
+        ${this._canEdit ? this._renderColors() : ''}
+        ${this._renderGroup('certified')} ${this._renderGroup('plain')}
         ${this._canEdit
-          ? html`
-              ${this._renderColors()}
-              ${this._renderItem(
-                'edit',
-                mdiPencil,
-                this._('Modifier ce que dit la bulle'),
-                () => this._edit()
-              )}
-            `
+          ? this._renderItem(
+              'edit',
+              mdiPencil,
+              this._('Modifier ce que dit la bulle'),
+              () => this._edit()
+            )
           : ''}
         ${this.people
           ? this._renderItem(
@@ -315,32 +351,45 @@ class RacinesBubbleTools extends GrampsjsAppStateMixin(LitElement) {
     `
   }
 
+  _renderSwatch(key, selected) {
+    const [card, border] = key
+      ? [`racines-bubble-${key}-card`, `racines-bubble-${key}-border`]
+      : ['grampsjs-chart-person-box', 'md-sys-color-outline']
+    return html`<span
+      class="swatch"
+      style="background:var(--${card});border-color:var(--${border})"
+      >${selected
+        ? html`<grampsjs-icon
+            path="${mdiCheck}"
+            color="var(--md-sys-color-on-surface)"
+            height="20"
+            width="20"
+          ></grampsjs-icon>`
+        : ''}</span
+    >`
+  }
+
+  // The colour of this bubble alone
   _renderColors() {
-    const selected = bubbleColor(this._target.handle)
+    const {handle} = this._target
+    const settings = this.appState?.settings
+    const selected = bubbleColor(handle)
     // The colour of the certified people is not offered: a bubble would pass
     // for certified
-    const taken = certifiedColor(this.appState?.settings)
+    const taken = certifiedColor(settings)
+    const common =
+      certificationState(handle) === CERTIFIED ? taken : plainColor(settings)
     const choices = [
-      [
-        '',
-        this._('D’origine'),
-        'grampsjs-chart-person-box',
-        'md-sys-color-outline',
-      ],
+      ['', this._('Comme les autres'), common],
       ...Object.entries(BUBBLE_COLORS)
         .filter(([key]) => key !== taken || key === selected)
-        .map(([key, {label}]) => [
-          key,
-          this._(label),
-          `racines-bubble-${key}-card`,
-          `racines-bubble-${key}-border`,
-        ]),
+        .map(([key, {label}]) => [key, this._(label), key]),
     ]
     return html`
-      <p class="title" id="color-title">${this._('Couleur de la bulle')}</p>
+      <p class="title" id="color-title">${this._('Cette bulle seulement')}</p>
       <div class="colors" role="group" aria-labelledby="color-title">
         ${choices.map(
-          ([key, label, card, border]) => html`<button
+          ([key, label, shown]) => html`<button
             class="color"
             role="menuitemradio"
             tabindex="-1"
@@ -348,19 +397,42 @@ class RacinesBubbleTools extends GrampsjsAppStateMixin(LitElement) {
             data-color="${key}"
             @click="${() => this._color(key)}"
           >
-            <span
-              class="swatch"
-              style="background:var(--${card});border-color:var(--${border})"
-              >${key === selected
-                ? html`<grampsjs-icon
-                    path="${mdiCheck}"
-                    color="var(--md-sys-color-on-surface)"
-                    height="20"
-                    width="20"
-                  ></grampsjs-icon>`
-                : ''}</span
-            >
-            ${label}
+            ${this._renderSwatch(shown, key === selected)} ${label}
+          </button>`
+        )}
+      </div>
+    `
+  }
+
+  // The colour of all the certified people, or of all the others
+  _renderGroup(group) {
+    const settings = this.appState?.settings
+    const {label, selected} = COLOR_GROUPS[group]
+    const current = selected(settings)
+    const choices = groupChoices(group, settings)
+    return html`
+      <p class="title" id="${group}-title">
+        ${group === 'certified' ? renderSeal(CERTIFIED, 20) : ''}
+        <span>${this._(label)}</span>
+        <b>${this._(choices.find(([key]) => key === current)[1])}</b>
+      </p>
+      <div
+        class="colors group"
+        id="${group}"
+        role="group"
+        aria-labelledby="${group}-title"
+      >
+        ${choices.map(
+          ([key, name]) => html`<button
+            role="menuitemradio"
+            tabindex="-1"
+            aria-checked="${key === current ? 'true' : 'false'}"
+            aria-label="${this._(name)}"
+            title="${this._(name)}"
+            data-key="${key}"
+            @click="${() => this._groupColor(group, key)}"
+          >
+            ${this._renderSwatch(key, key === current)}
           </button>`
         )}
       </div>
@@ -420,10 +492,6 @@ class RacinesBubbleTools extends GrampsjsAppStateMixin(LitElement) {
   // --- The keyboard, as in any menu
 
   _handleKey(e) {
-    const items = [
-      ...this.renderRoot.querySelectorAll('#menu .color, #menu .item'),
-    ]
-    const at = items.indexOf(this.renderRoot.activeElement)
     if (e.key === 'Escape' || e.key === 'Tab') {
       e.preventDefault()
       e.stopPropagation()
@@ -432,22 +500,30 @@ class RacinesBubbleTools extends GrampsjsAppStateMixin(LitElement) {
       opener?.focus?.()
       return
     }
-    const last = items.length - 1
-    // The colours are in rows of four
-    const colors = items.filter(item => item.matches('.color')).length
-    const down = () => {
-      if (at < 0) return 0
-      if (at >= colors) return at === last ? 0 : at + 1
-      return Math.min(at + 4, colors)
+    // The rows of the menu: four colours or eight, or one line
+    const rows = []
+    for (const block of this.renderRoot.querySelectorAll('.colors, .item')) {
+      const buttons = block.matches('.item') ? [block] : [...block.children]
+      const size = block.matches('.group') ? 8 : 4
+      for (let i = 0; i < buttons.length; i += size) {
+        rows.push(buttons.slice(i, i + size))
+      }
     }
-    const up = () => {
-      if (at <= 0) return last
-      return at < colors ? (at < 4 ? last : at - 4) : at - 1
+    const items = rows.flat()
+    const {activeElement} = this.renderRoot
+    const at = items.indexOf(activeElement)
+    const last = items.length - 1
+    // The same place in the row above or below, and around the ends
+    const row = rows.findIndex(r => r.includes(activeElement))
+    const column = Math.max(0, rows[row]?.indexOf(activeElement) ?? 0)
+    const inRow = to => {
+      const next = rows[(to + rows.length) % rows.length]
+      return items.indexOf(next[Math.min(column, next.length - 1)])
     }
     const moves = {
-      ArrowDown: down,
-      ArrowUp: up,
-      ArrowRight: () => (at < 0 || at === last ? 0 : at + 1),
+      ArrowDown: () => inRow(row + 1),
+      ArrowUp: () => inRow(row < 0 ? -1 : row - 1),
+      ArrowRight: () => (at === last ? 0 : at + 1),
       ArrowLeft: () => (at <= 0 ? last : at - 1),
       Home: () => 0,
       End: () => last,
@@ -466,6 +542,11 @@ class RacinesBubbleTools extends GrampsjsAppStateMixin(LitElement) {
     this.close()
     const {error} = await setBubbleColor(this.appState, handle, key)
     if (error) fireEvent(this, 'grampsjs:error', {message: error})
+  }
+
+  _groupColor(group, key) {
+    this.close()
+    chooseGroupColor(this.appState, group, key)
   }
 
   _edit() {

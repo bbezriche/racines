@@ -8,7 +8,8 @@ gramps_webapi/racines/bulles.py). The server gives them once for the charts and
 are a setting of the program. See docs/adr/0023.
 */
 
-import {BUBBLE_COLORS} from './RacinesBubbleColors.js'
+import {BUBBLE_COLORS, plainColor} from './RacinesBubbleColors.js'
+import {CERTIFIED, certificationState} from './RacinesCertification.js'
 import {racinesGet, racinesPut} from './RacinesApi.js'
 import {chartNameDisplayFormat, fireEvent} from './util.js'
 import {displaySurname, leadingSurname} from './personName.js'
@@ -49,6 +50,16 @@ export function bubbleOf(handle) {
 export function bubbleColor(handle) {
   const {color} = bubbleOf(handle)
   return color && Object.hasOwn(BUBBLE_COLORS, color) ? color : ''
+}
+
+// The key of the colour of a card: the one given to the person, else that of all
+// the people who are not certified. '' for a certified person without a colour
+// of their own: the charts know how to draw them.
+export function cardColor(handle, settings) {
+  return (
+    bubbleColor(handle) ||
+    (certificationState(handle) === CERTIFIED ? '' : plainColor(settings))
+  )
 }
 
 // Asks the screen around `target` for the menu of a bubble. A screen that has

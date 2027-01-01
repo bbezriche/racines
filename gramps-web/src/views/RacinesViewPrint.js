@@ -494,7 +494,7 @@ export class RacinesViewPrint extends GrampsjsStaleDataMixin(GrampsjsView) {
   }
 
   get _query() {
-    return printQuery(this.grampsId, this._choices)
+    return printQuery(this.grampsId, this._choices, this.appState?.settings)
   }
 
   _choose(change, delay) {

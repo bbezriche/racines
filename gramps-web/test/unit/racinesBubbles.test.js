@@ -10,6 +10,7 @@ import {
   bubbleHeight,
   bubbleLines,
   bubbleOf,
+  cardColor,
   openBubbleMenu,
   resetBubbles,
   setBubbleColor,
@@ -315,6 +316,16 @@ describe('a card', () => {
   })
 })
 
+describe('the colour of a card', () => {
+  it('is its own, else that of all the others', async () => {
+    await use(makeState())
+    const settings = {racinesPlainColor: 'vert'}
+    expect(cardColor('claire', settings)).toBe('bleu')
+    expect(cardColor('paul', settings)).toBe('vert')
+    expect(cardColor('paul', {})).toBe('')
+  })
+})
+
 describe('the menu', () => {
   const open = async (changes, props) => {
     const state = makeState(changes)
@@ -372,6 +383,33 @@ describe('the menu', () => {
     expect($('#menu')).toBeNull()
   })
 
+  it('colours all the certified bubbles, or all the others', async () => {
+    const {state, tools, $} = await open()
+    expect($('#certified [aria-checked="true"]').dataset.key).toBe('or')
+    expect($('#certified-title').textContent).toContain('Doré')
+    expect($('#plain [aria-checked="true"]').dataset.key).toBe('')
+    expect($('#plain-title').textContent).toContain('Sans couleur')
+    expect($('#plain [data-key="or"]')).toBeNull()
+    expect($('#plain [data-key="vert"]').getAttribute('aria-label')).toBe(
+      'Vert'
+    )
+    $('#plain [data-key="vert"]').click()
+    expect(state.updateSettings).toHaveBeenLastCalledWith({
+      racinesPlainColor: 'vert',
+    })
+    await tools.updateComplete
+    expect($('#menu')).toBeNull()
+    expect(state.apiPut).not.toHaveBeenCalled()
+  })
+
+  it('shows what a bubble without its own colour looks like', async () => {
+    const {$} = await open({settings: {racinesPlainColor: 'vert'}})
+    expect($('[data-color=""] .swatch').getAttribute('style')).toContain(
+      '--racines-bubble-vert-card'
+    )
+    expect($('#certified [data-key="vert"]')).toBeNull()
+  })
+
   it('says when the colour was not saved', async () => {
     const {tools, $} = await open({
       apiPut: vi.fn(async () => ({error: 'Disque plein'})),
@@ -385,15 +423,16 @@ describe('the menu', () => {
   it('only shows what can be done without the right to change', async () => {
     const {tools} = await open({permissions: {canEdit: false}}, {people: null})
     expect(
-      [...tools.renderRoot.querySelectorAll('#menu button')].map(b => b.id)
+      [...tools.renderRoot.querySelectorAll('#menu .item')].map(b => b.id)
     ).toEqual(['page'])
+    expect(tools.renderRoot.querySelector('.color')).toBeNull()
   })
 
   it('is used with the keyboard', async () => {
     const {tools, $} = await open()
     const at = () => {
       const {activeElement: el} = tools.renderRoot
-      return el.id || el.dataset.color
+      return el.id || (el.dataset.color ?? el.dataset.key)
     }
     press('ArrowDown')
     expect(at()).toBe('')
@@ -402,11 +441,18 @@ describe('the menu', () => {
     press('ArrowDown')
     expect(at()).toBe('turquoise')
     press('ArrowDown')
+    expect(at()).toBe('corail')
+    expect($('#certified').contains(tools.renderRoot.activeElement)).toBe(true)
+    press('End')
+    press('Home')
+    press('ArrowRight')
+    press('ArrowRight')
+    press('ArrowRight')
+    expect(at()).toBe('violet')
+    for (let i = 0; i < 4; i += 1) press('ArrowDown')
     expect(at()).toBe('edit')
     press('ArrowUp')
-    expect(at()).toBe('gris')
-    press('ArrowUp')
-    expect(at()).toBe('violet')
+    expect($('#plain').contains(tools.renderRoot.activeElement)).toBe(true)
     press('End')
     expect(at()).toBe('remove')
     press('ArrowDown')

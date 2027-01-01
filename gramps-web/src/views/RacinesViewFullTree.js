@@ -83,7 +83,7 @@ import {renderSeal, sealLabel, sealLineStyles} from '../RacinesSeal.js'
 import '../RacinesBubbleTools.js'
 import {
   BubbleController,
-  bubbleColor,
+  cardColor,
   bubbleOf,
   openBubbleMenu,
 } from '../RacinesBubbles.js'
@@ -1503,7 +1503,8 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       sex: id => this._tree.people[id]?.sex,
       photo: id => this._photo(id),
       certification: id => certificationState(this._tree.people[id]?.handle),
-      bubble: id => bubbleColor(this._tree.people[id]?.handle),
+      bubble: id =>
+        cardColor(this._tree.people[id]?.handle, this.appState.settings),
       birthYear: id => this._tree.people[id]?.birth?.year,
       titles: ({kind, count}) =>
         kind === 'others'
