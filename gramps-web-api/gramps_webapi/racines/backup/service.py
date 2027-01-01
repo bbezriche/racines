@@ -9,7 +9,8 @@ contient :
 - ``arbre.gramps`` : l'arbre complet au format Gramps XML (export existant de
   Gramps, sans filtre) — c'est lui qui sert à la restauration ;
 - ``arbre-gedcom7.ged`` : le même arbre en GEDCOM 7, lisible par les autres
-  logiciels de généalogie.
+  logiciels de généalogie ;
+- ``origines.json``, pour un arbre réuni : de quel arbre vient chacun.
 
 Les photos et documents ne sont pas recopiés dans chaque ZIP : ils sont rangés
 une seule fois, par empreinte, dans le dossier ``racines-medias`` à côté des
@@ -55,6 +56,7 @@ from ...api.resources.restore import (
 )
 from ...const import GRAMPS_OBJECT_PLURAL, VERSION
 from ..common import get_tree_data_dir, read_json, write_json_atomic
+from ..reunion import origins
 from ..trees.store import is_empty, signature
 from . import drives
 
@@ -65,6 +67,7 @@ FORMAT_VERSION = 2
 MANIFEST_NAME = "manifeste.json"
 DATA_NAME = "arbre.gramps"
 GEDCOM_NAME = "arbre-gedcom7.ged"
+ORIGINS_NAME = "origines.json"
 MEDIA_PREFIX = "medias/"  # format 1 : médias dans le ZIP
 MEDIA_STORE = "racines-medias"  # format 2 : médias partagés, par empreinte
 EXTERNAL_FOLDER = "Racines-sauvegardes"
@@ -913,6 +916,12 @@ def run_backup(
                 "La copie au format GEDCOM 7 n'a pas pu être faite ; "
                 "l'arbre complet est bien sauvegardé."
             )
+        origins_path = origins.origins_path(tree)
+        if os.path.isfile(origins_path):
+            # copie : une fusion peut le réécrire pendant la sauvegarde
+            members.append(
+                (shutil.copy(origins_path, os.path.join(tmp, ORIGINS_NAME)), ORIGINS_NAME)
+            )
         _check_space(local_dir, sum(os.path.getsize(p) for p, _ in members))
         media_info: dict[str, Any] = {"included": settings["include_media"]}
         if settings["include_media"]:
@@ -1250,6 +1259,22 @@ def _media_base_dir(db: DbReadBase, tree: str) -> str | None:
     return os.path.abspath(handler.base_dir)
 
 
+def _restore_origins(archive_path: str, tree: str) -> None:
+    """Put back where each person comes from, for a tree made by a union.
+
+    Only a help for one screen: a failure here never spoils a restore.
+    """
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            if ORIGINS_NAME not in archive.namelist():
+                return
+            data = origins.clean(json.loads(archive.read(ORIGINS_NAME)))
+        if data:
+            write_json_atomic(origins.origins_path(tree), data)
+    except (OSError, ValueError):
+        _LOG.warning("Origins of the people not restored", exc_info=True)
+
+
 def restore_backup(
     db_write: DbReadBase,
     tree: str,
@@ -1307,6 +1332,7 @@ def restore_backup(
                 apply_reset_changeset(db_write, changeset)
         finally:
             backup_db.close()
+        _restore_origins(copy, tree)
         for media_target, writer, digest in plan:
 
             def check(partial: str, digest: str | None = digest) -> None:

@@ -30,11 +30,11 @@ export const HELP_TEXTS = {
   ],
   tree: [
     'Arbre',
-    'Cliquez sur une personne pour centrer l’arbre sur elle ; « Afficher tout » montre tout le monde sur une seule page, et « Personnaliser » change les couleurs, les photos et le nombre de générations. Pour modifier l’arbre, cliquez sur le crayon en bas à droite, puis sur un petit « + » : un enfant à gauche de la personne, un parent à droite, un frère, une sœur ou un conjoint en haut ; le « + » du coin ouvre aussi sa fiche ; les cartes dorées avec un sceau sont les fiches certifiées.',
+    'Cliquez sur une personne pour centrer l’arbre sur elle ; « Afficher tout » montre tout le monde sur une seule page, et « Personnaliser » change les couleurs, les photos et le nombre de générations. Pour modifier l’arbre, cliquez sur le crayon en bas à droite, puis sur un petit « + » : un enfant à gauche de la personne, un parent à droite, un frère, une sœur ou un conjoint en haut ; le « + » du coin ouvre aussi sa fiche ; les cartes en couleur avec un sceau sont les fiches certifiées.',
   ],
   'arbre-complet': [
     'Tout l’arbre',
-    'Toutes les personnes de votre arbre sont sur cette page. Pour agrandir, tournez la molette de la souris ou cliquez sur « + » ; pour vous déplacer, faites glisser la page. Posez la souris sur une personne pour lire l’essentiel de sa vie ; cliquez dessus pour voir ses ancêtres et ses descendants en couleur. Sur les côtés, l’échelle donne les années de naissance de chaque ligne. « Choisir plusieurs personnes » montre leurs liens de parenté. Les cartes dorées sont les fiches certifiées. « Tout voir » remet l’arbre entier à l’écran.',
+    'Toutes les personnes de votre arbre sont sur cette page. Pour agrandir, tournez la molette de la souris ou cliquez sur « + » ; pour vous déplacer, faites glisser la page. Posez la souris sur une personne pour lire l’essentiel de sa vie ; cliquez dessus pour voir ses ancêtres et ses descendants en couleur. Sur les côtés, l’échelle donne les années de naissance de chaque ligne. « Choisir plusieurs personnes » montre leurs liens de parenté. Les cartes en couleur avec un sceau sont les fiches certifiées. La flèche en haut d’une fiche la replie, pour mieux voir l’arbre. Si votre arbre vient de deux arbres réunis, décochez le nom de l’un d’eux, en bas, pour le griser et ne voir que l’autre. « Tout voir » remet l’arbre entier à l’écran.',
   ],
   people: [
     'Personnes',
@@ -42,7 +42,7 @@ export const HELP_TEXTS = {
   ],
   person: [
     'Fiche d’une personne',
-    'Vous y trouvez tout ce que vous savez d’une personne : dates, lieux, famille, photos et sources. Le crayon en bas à droite permet de modifier la fiche ; « Certifier cette fiche » lui donne un sceau doré quand tout est sûr à 100 %.',
+    'Vous y trouvez tout ce que vous savez d’une personne : dates, lieux, famille, photos et sources. Le crayon en bas à droite permet de modifier la fiche ; « Certifier cette fiche » lui donne un sceau quand tout est sûr à 100 %.',
   ],
   search: [
     'Recherche',
@@ -83,6 +83,10 @@ export const HELP_TEXTS = {
   doublons: [
     'Doublons possibles',
     'Racines repère les personnes saisies deux fois. Pour chaque paire, dites si c’est la même personne : Racines réunit alors les deux fiches, après une sauvegarde.',
+  ],
+  certifiees: [
+    'Fiches certifiées',
+    'Une fiche certifiée porte un sceau : vous êtes sûre de tout ce qu’elle dit. Ici, certifiez d’un coup les fiches que vous aviez notées « OK », retrouvez celles à revérifier et choisissez la couleur des cartes certifiées.',
   ],
   imprimer: [
     'Imprimer une branche',

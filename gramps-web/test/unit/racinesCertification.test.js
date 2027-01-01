@@ -15,11 +15,7 @@ import '../../src/RacinesCertificationBadge.js'
 import '../../src/components/GrampsjsAttributes.js'
 import {drawChangedCards} from '../../src/charts/personCard.js'
 import {chartPalette, exportPalette} from '../../src/charts/palette.js'
-import {
-  RACINES_EXTRA,
-  RACINES_SURFACES,
-  contrastRatio,
-} from '../../src/RacinesTheme.js'
+import '../../src/views/RacinesViewCertified.js'
 
 const PEOPLE = {
   claire: {date: '2027-01-01', changed: []},
@@ -253,20 +249,110 @@ describe('the cards of the charts', () => {
   })
 })
 
-describe('the colours', () => {
-  it.each(['light', 'dark'])('can be read in the %s theme', theme => {
-    const extra = RACINES_EXTRA[theme]
-    const card = extra['--racines-certified-card']
-    const seal = extra['--racines-certified-seal']
-    const text = RACINES_SURFACES[theme]['on-surface']
-    expect(contrastRatio(text, card)).toBeGreaterThan(7)
-    expect(contrastRatio(extra['--racines-muted-color'], card)).toBeGreaterThan(
-      4.5
+describe('the page « Fiches certifiées »', () => {
+  const claire = {
+    handle: 'c',
+    gramps_id: 'I1',
+    name: 'Claire VALOMBRE OK',
+    sex: 'F',
+    birth: {year: 1850},
+    death: {},
+  }
+  const paul = {
+    ...claire,
+    handle: 'p',
+    gramps_id: 'I2',
+    name: 'Paul V',
+    sex: 'M',
+  }
+  const show = async (review, state = makeState()) => {
+    state.apiGet = vi.fn(async url =>
+      url.endsWith('/review') ? {data: review} : {data: {people: {}}}
     )
-    expect(contrastRatio(seal, card)).toBeGreaterThan(3)
-    expect(
-      contrastRatio(extra['--racines-certified-mark'], seal)
-    ).toBeGreaterThan(3)
+    state.apiPost = vi.fn(async (url, {handles}) => ({
+      data: {count: handles.length},
+    }))
+    const view = document.createElement('racines-view-certified')
+    Object.assign(view, {appState: state, active: true})
+    document.body.append(view)
+    await flush()
+    return {
+      view,
+      state,
+      text: () => view.renderRoot.textContent.replace(/\s+/g, ' '),
+      click: async id => {
+        view.renderRoot.getElementById(id).click()
+        await flush()
+      },
+    }
+  }
+
+  it('certifies the people marked « OK » at once, and undoes it', async () => {
+    const review = {certified: 2, to_check: [], marked_ok: [claire, paul]}
+    const {state, text, click} = await show(review)
+    expect(text()).toContain('2 fiches certifiées')
+    expect(text()).toContain('2 fiches notées « OK »')
+    expect(text()).toContain('née en 1850')
+    await click('certify-all')
+    expect(state.apiPost).not.toHaveBeenCalled()
+    await click('confirm-all')
+    const post = (handles, certified) => [
+      '/api/racines/certifications',
+      {handles, certified},
+      {dbChanged: false},
+    ]
+    expect(state.apiPost).toHaveBeenLastCalledWith(...post(['c', 'p'], true))
+    expect(text()).toContain('2 fiches certifiées.')
+    await click('undo')
+    expect(state.apiPost).toHaveBeenLastCalledWith(...post(['c', 'p'], false))
+    expect(text()).toContain('C’est annulé')
+  })
+
+  it('lists what has to be checked again', async () => {
+    const {view, text} = await show({
+      certified: 0,
+      to_check: [{...paul, changed: ['naissance']}],
+      marked_ok: [],
+    })
+    expect(text()).toContain('1 fiche à revérifier')
+    expect(text()).toContain('a changé : la naissance')
+    expect(text()).toContain('Aucune fiche certifiée')
+    expect(view.renderRoot.querySelector('li a').getAttribute('href')).toBe(
+      '/person/I2'
+    )
+    expect(view.renderRoot.getElementById('certify-all')).toBe(null)
+  })
+
+  it('shows a long list step by step', async () => {
+    const marked = Array.from({length: 30}, (_, i) => ({
+      ...claire,
+      handle: `h${i}`,
+    }))
+    const {view} = await show({certified: 0, to_check: [], marked_ok: marked})
+    const items = () => view.renderRoot.querySelectorAll('li').length
+    expect(items()).toBe(20)
+    view.renderRoot.querySelector('section md-outlined-button').click()
+    await view.updateComplete
+    expect(items()).toBe(30)
+  })
+
+  it('tells an error, and offers nothing to undo', async () => {
+    const review = {certified: 0, to_check: [], marked_ok: [claire]}
+    const {view, state, click} = await show(review)
+    const failed = vi.fn()
+    view.addEventListener('grampsjs:error', failed)
+    state.apiPost.mockResolvedValue({error: 'refusé'})
+    await click('certify-all')
+    await click('confirm-all')
+    expect(failed.mock.calls[0][0].detail.message).toBe('refusé')
+    expect(view.renderRoot.getElementById('undo')).toBe(null)
+  })
+
+  it('does not offer to certify to those who cannot edit', async () => {
+    const state = {...makeState(), permissions: {canEdit: false}}
+    const review = {certified: 0, to_check: [], marked_ok: [claire]}
+    const {view} = await show(review, state)
+    expect(view.renderRoot.getElementById('certify-all')).toBe(null)
   })
 })
 

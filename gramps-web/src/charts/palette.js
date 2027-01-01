@@ -1,4 +1,6 @@
 import {sexColor} from '../util.js'
+// RACINES
+import {BUBBLE_COLORS, DEFAULT_CERTIFIED_COLOR} from '../RacinesBubbleColors.js'
 
 // Colours of chart content. The values are CSS variables, so charts follow
 // the app theme.
@@ -63,11 +65,6 @@ export const exportPalette = {
   fanNoValue: '#dcdcdc',
   fanText: '#4d4d4d',
   legendText: '#333333',
-  // RACINES
-  certified: {
-    card: '#fdf0c4',
-    border: '#d3a933',
-    seal: '#a87400',
-    mark: '#ffffff',
-  },
+  // RACINES: the default, see svgExport.js
+  certified: BUBBLE_COLORS[DEFAULT_CERTIFIED_COLOR].light,
 }

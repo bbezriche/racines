@@ -95,7 +95,7 @@ export const sealPalette = {
 }
 
 // The seal as an image of `size` pixels, for the pages
-export function renderSeal(state, size = 24) {
+export function renderSeal(state, size = 24, palette = sealPalette) {
   return svg`<svg
     class="seal"
     width="${size}"
@@ -104,7 +104,7 @@ export function renderSeal(state, size = 24) {
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
-  >${sealShapes(state, sealPalette).map(
+  >${sealShapes(state, palette).map(
     ({d, fill, stroke, width}) =>
       svg`<path
         d="${d}"

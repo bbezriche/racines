@@ -405,6 +405,119 @@ async function main() {
       check(/FONTAINE,? Claire/.test(body), 'Claire est au départ de l’arbre')
     })
 
+    // « Tout l'arbre » de l'arbre réuni : un arbre en couleur, l'autre en gris
+    const fullTree = () =>
+      page.evaluate(() => {
+        let view = null
+        const walk = root => {
+          for (const el of root.querySelectorAll('*')) {
+            if (el.localName === 'racines-view-full-tree') view = el
+            if (el.shadowRoot) walk(el.shadowRoot)
+          }
+        }
+        walk(document)
+        const {_chart: chart, _tree: tree} = view
+        const given = id => tree.people[id].name_given
+        return {
+          all: tree.people.map(p => p.name_given),
+          grey: chart._shown
+            ? tree.people.map((_, id) => id).filter(id => !chart._shown.has(id)).map(given)
+            : [],
+          chosen: view._chosen.map(given),
+          k: chart.transform.k,
+          covered: chart._covered.right,
+        }
+      })
+    const box = name => page.getByRole('checkbox', {name}).filter({visible: true})
+    const checked = async () => [
+      await box(/Côté père/).isChecked(),
+      await box(/Côté mère/).isChecked(),
+    ].join()
+
+    await step(page, 'un-arbre-ou-l-autre', async () => {
+      await page.goto(`${launcher.base}/arbre-complet`)
+      await waitForText(page, '17 personnes, ')
+      check((await checked()) === 'true,true', 'les deux arbres sont cochés')
+      check((await fullTree()).grey.length === 0, 'tout est en couleur')
+      const shot = name => page.screenshot({path: path.join(SHOTS, `${name}.png`)})
+      await shot('22a-les-deux-arbres')
+
+      await box(/Côté mère/).click()
+      let {grey, all} = await fullTree()
+      check(grey.length === 7, `7 personnes du côté mère en gris (${grey})`)
+      check(!grey.includes('Claire'), 'Claire est dans les deux arbres')
+      check(!grey.includes('Henri'), 'le côté père reste en couleur')
+      await page.waitForTimeout(400)
+      await shot('22b-cote-pere')
+
+      // décocher le dernier montre l'autre : jamais une page toute grise
+      await box(/Côté père/).click()
+      check((await checked()) === 'false,true', 'l’autre arbre prend le relais')
+      grey = (await fullTree()).grey
+      check(grey.length === 6, `6 personnes du côté père en gris (${grey})`)
+      check(grey.includes('Henri') && !grey.includes('Claire'), `${grey}`)
+      check(all.length === 17, 'personne n’a disparu')
+    })
+
+    await step(page, 'un-arbre-au-clavier', async () => {
+      await box(/Côté père/).focus()
+      await page.keyboard.press('Space')
+      check((await checked()) === 'true,true', 'les deux arbres à nouveau')
+      check((await fullTree()).grey.length === 0, 'tout est en couleur')
+    })
+
+    await step(page, 'replier-la-carte', async () => {
+      const search = page.getByRole('combobox', {name: 'Trouver une personne'})
+      await search.fill('Claire')
+      await page.waitForTimeout(200)
+      await page.keyboard.press('Enter')
+      await waitForText(page, 'Voir la fiche')
+      check(
+        (await pageText(page)).includes('Vient de : Côté père et Côté mère'),
+        'la fiche dit d’où vient Claire'
+      )
+      await button(page, 'Tout voir').click()
+      await page.waitForTimeout(600)
+      const open = await fullTree()
+      check(open.covered > 0, 'la carte cache une partie de l’arbre')
+      await page.screenshot({path: path.join(SHOTS, '24a-carte-ouverte.png')})
+      await button(page, 'Replier la carte').click()
+      await page.waitForTimeout(400)
+      const body = await pageText(page)
+      check(!body.includes('Voir la fiche'), 'le détail est replié')
+      check(/FONTAINE,? Claire/.test(body), 'le nom reste')
+      const folded = await fullTree()
+      check(folded.chosen.join() === 'Claire', 'Claire est toujours choisie')
+      check(folded.covered === 0, 'l’arbre a toute la place')
+      check(folded.k >= open.k, 'l’arbre n’est pas plus petit')
+    })
+
+    await step(page, 'deplier-la-carte', async () => {
+      await button(page, 'Déplier la carte').focus()
+      await page.keyboard.press('Enter')
+      await waitForText(page, 'Voir la fiche')
+      // repliée, elle le reste d'une personne à l'autre
+      await button(page, 'Replier la carte').click()
+      await page.getByRole('combobox', {name: 'Trouver une personne'}).fill('Joseph')
+      await page.waitForTimeout(200)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(800)
+      check((await fullTree()).chosen.join() === 'Joseph', 'Joseph est choisi')
+      check(!(await pageText(page)).includes('Voir la fiche'), 'toujours repliée')
+      await button(page, 'Déplier la carte').click()
+      await waitForText(page, 'Voir la fiche')
+    })
+
+    await step(page, 'petit-ecran-tout-l-arbre', async () => {
+      await page.setViewportSize({width: 600, height: 800})
+      await page.waitForTimeout(600)
+      await box(/Côté mère/).click()
+      check((await fullTree()).grey.length === 7, 'les cases restent utilisables')
+      await button(page, 'Replier la carte').click()
+      await box(/Côté mère/).click()
+      await page.setViewportSize({width: 1366, height: 820})
+    })
+
     await step(page, 'sortir-de-chaque-ecran', async () => {
       const wide = () =>
         page.evaluate(

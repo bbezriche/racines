@@ -13,7 +13,10 @@ rien garder d'autre. Elle ne contient que ce qui se lit de la même façon aprè
 un aller-retour par un fichier GEDCOM. Voir ``docs/adr/0020-certification.md``.
 
 - ``GET /api/racines/certifications`` : toutes les personnes certifiées ;
-- ``PUT`` et ``DELETE /api/racines/people/<handle>/certification``.
+- ``PUT`` et ``DELETE /api/racines/people/<handle>/certification`` ;
+- ``GET /api/racines/certifications/review`` : les fiches à revérifier, et
+  celles que l'utilisatrice avait marquées « OK » dans son ancien logiciel ;
+- ``POST /api/racines/certifications`` : certifier plusieurs fiches d'un coup.
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from dataclasses import dataclass
 from datetime import date as calendar_date
 from typing import Any, Iterator
 
-from flask import jsonify
+from flask import jsonify, request
 from flask_jwt_extended import get_jwt_identity
 from gramps.gen.db import DbTxn
 from gramps.gen.db.base import DbReadBase
@@ -33,10 +36,12 @@ from gramps.gen.lib import (
     Attribute,
     AttributeType,
     Date,
+    Event,
     EventRoleType,
     EventType,
     Person,
 )
+from gramps.gen.utils.db import get_birth_or_fallback, get_death_or_fallback
 
 from ..api.resources.util import transaction_to_json
 from ..api.tasks import run_task, update_search_indices_from_transaction
@@ -44,9 +49,10 @@ from ..api.util import abort_with_message, get_db_handle, get_tree_from_jwt_or_f
 from ..auth.const import PERM_EDIT_OBJ, PERM_VIEW_PRIVATE
 from . import racines_bp
 from .common import require
-from .duplicates.engine import bare_surname
+from .duplicates.engine import bare_surname, is_marked_ok
 from .duplicates.phonetic import normalize
 from .printing.data import short_place
+from .reunion.union import display_name
 
 ATTRIBUTE = "Certifié"
 VERSION = "v1"
@@ -289,18 +295,14 @@ def get_certifications():
     return jsonify({"people": people})
 
 
-def _save(handle: str, certified: bool) -> dict[str, Any] | None:
-    db = get_db_handle(readonly=False)
-    try:
-        person = db.get_person_from_handle(handle)
-    except HandleError:
-        abort_with_message(404, "Cette personne n'est plus dans l'arbre.")
-    certification = (
-        certify(db, person, calendar_date.today().isoformat()) if certified else None
-    )
-    set_certification(person, certification)
+def _save(db: Any, people: list[Person], certified: bool) -> list[Certification | None]:
+    """Certifie ou non plusieurs personnes, en une seule modification."""
+    day = calendar_date.today().isoformat()
+    saved = [certify(db, person, day) if certified else None for person in people]
     with DbTxn("Racines : certification", db) as trans:
-        db.commit_person(person, trans)
+        for person, certification in zip(people, saved):
+            set_certification(person, certification)
+            db.commit_person(person, trans)
         trans_dict = transaction_to_json(trans)
     run_task(
         update_search_indices_from_transaction,
@@ -308,6 +310,16 @@ def _save(handle: str, certified: bool) -> dict[str, Any] | None:
         tree=get_tree_from_jwt_or_fail(),
         user_id=get_jwt_identity(),
     )
+    return saved
+
+
+def _save_one(handle: str, certified: bool) -> dict[str, Any] | None:
+    db = get_db_handle(readonly=False)
+    try:
+        person = db.get_person_from_handle(handle)
+    except HandleError:
+        abort_with_message(404, "Cette personne n'est plus dans l'arbre.")
+    (certification,) = _save(db, [person], certified)
     return _as_json(db, person, certification) if certification else None
 
 
@@ -316,7 +328,7 @@ def _save(handle: str, certified: bool) -> dict[str, Any] | None:
 @require([PERM_VIEW_PRIVATE, PERM_EDIT_OBJ])
 def put_certification(handle: str):
     """Certify a person as they are today, for the first time or again."""
-    return jsonify({"certification": _save(handle, True)})
+    return jsonify({"certification": _save_one(handle, True)})
 
 
 @racines_bp.route("/people/<string:handle>/certification", methods=["DELETE"])
@@ -324,4 +336,84 @@ def put_certification(handle: str):
 @require([PERM_VIEW_PRIVATE, PERM_EDIT_OBJ])
 def delete_certification(handle: str):
     """Take the certification of a person away."""
-    return jsonify({"certification": _save(handle, False)})
+    return jsonify({"certification": _save_one(handle, False)})
+
+
+def _year(event: Event | None) -> dict[str, int]:
+    year = event.get_date_object().get_year() if event else 0
+    return {"year": year} if year else {}
+
+
+_SEXES = {Person.FEMALE: "F", Person.MALE: "M", Person.OTHER: "X"}
+
+
+def _identity(db: DbReadBase, person: Person) -> dict[str, Any]:
+    """De quoi reconnaître une personne dans une liste."""
+    return {
+        "handle": person.handle,
+        "gramps_id": person.gramps_id,
+        "name": display_name(person),
+        "sex": _SEXES.get(person.get_gender(), "U"),
+        "birth": _year(get_birth_or_fallback(db, person)),
+        "death": _year(get_death_or_fallback(db, person)),
+    }
+
+
+def _order(person: Person) -> tuple[str, str, str]:
+    name = person.get_primary_name()
+    return (
+        bare_surname(name.get_surname()),
+        normalize(name.get_first_name()),
+        person.gramps_id,
+    )
+
+
+@racines_bp.route("/certifications/review", methods=["GET"])
+@racines_bp.doc(operationId="get_racines_certifications_review")
+@require([PERM_VIEW_PRIVATE])
+def get_certifications_review():
+    """Return the people to check again, and those marked « OK » in ELIE.
+
+    ``marked_ok`` leaves out those who already have a certification.
+    """
+    db = get_db_handle()
+    certified = 0
+    to_check, marked = [], []
+    # par nom de famille, comme dans la liste des personnes
+    for person in sorted(db.iter_people(), key=_order):
+        certification = certification_of(person)
+        if certification is None:
+            if is_marked_ok(person.get_primary_name()):
+                marked.append(_identity(db, person))
+        elif changed := changes(db, person, certification):
+            to_check.append({**_identity(db, person), "changed": changed})
+        else:
+            certified += 1
+    return jsonify({"certified": certified, "to_check": to_check, "marked_ok": marked})
+
+
+@racines_bp.route("/certifications", methods=["POST"])
+@racines_bp.doc(operationId="post_racines_certifications")
+@require([PERM_VIEW_PRIVATE, PERM_EDIT_OBJ])
+def post_certifications():
+    """Certify several people at once, or take their certification away."""
+    body = request.get_json(silent=True)
+    body = body if isinstance(body, dict) else {}
+    handles, certified = body.get("handles"), body.get("certified", True)
+    if (
+        not isinstance(handles, list)
+        or not handles
+        or not all(isinstance(handle, str) for handle in handles)
+        or not isinstance(certified, bool)
+    ):
+        abort_with_message(422, "Dites quelles fiches certifier.")
+    db = get_db_handle(readonly=False)
+    # une personne supprimée entre-temps n'empêche pas de certifier les autres
+    people = [
+        db.get_person_from_handle(handle)
+        for handle in dict.fromkeys(handles)
+        if db.has_person_handle(handle)
+    ]
+    if people:
+        _save(db, people, certified)
+    return jsonify({"count": len(people)})

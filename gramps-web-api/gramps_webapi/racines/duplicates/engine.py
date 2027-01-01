@@ -34,7 +34,7 @@ from typing import Iterable
 from gramps.gen.db.base import DbReadBase
 from gramps.gen.display.place import displayer as place_displayer
 from gramps.gen.errors import HandleError
-from gramps.gen.lib import Date, Person
+from gramps.gen.lib import Date, Name, Person
 
 from .phonetic import normalize, phonetic_fr
 
@@ -234,6 +234,12 @@ def bare_surname(surname: str) -> str:
     while len(words) > 1 and words[-1] == "OK":
         words.pop()
     return " ".join(words)
+
+
+def is_marked_ok(name: Name) -> bool:
+    """Whether the surname ends with the « OK » of a checked fiche."""
+    written = normalize(" ".join(s.get_surname() for s in name.get_surname_list()))
+    return bool(written) and written != bare_surname(written)
 
 
 def surname_spellings(surname_norm: str) -> tuple[tuple[str, str], ...]:

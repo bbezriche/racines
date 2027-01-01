@@ -176,9 +176,75 @@ def test_rights():
         assert shared.client.get(URL, headers=member).status_code == 200
         assert shared.client.put(path, headers=member).status_code == 403
         assert shared.client.delete(path, headers=member).status_code == 403
+        body = {"handles": ["jean"]}
+        assert shared.client.post(URL, json=body, headers=member).status_code == 403
         assert shared.client.get(URL, headers=member).json == {"people": {}}
     finally:
         shared.close()
+
+
+# --- Plusieurs fiches d'un coup ------------------------------------------------
+
+
+def _mark_ok(app, *names) -> None:
+    """« VALOMBRE OK » : vérifiée, dans l'ancien logiciel."""
+    for name in names:
+        person = _by_name(app)[name]
+        primary = person["primary_name"]
+        (surname,) = primary["surname_list"]
+        surname = {**surname, "surname": f"{surname['surname']} OK"}
+        _put(app, "people", person, primary_name={**primary, "surname_list": [surname]})
+
+
+def test_people_marked_ok_are_certified_at_once(app):
+    _mark_ok(app, "Claire", "Julien", "Paul")
+    _certify(app, "Paul")
+    found = app.get(f"{URL}/review")
+    assert found["certified"] == 1 and found["to_check"] == []
+    julien, claire = found["marked_ok"]
+    assert julien["name"] == "Julien MONTBRUME OK"
+    assert claire["name"] == "Claire VALOMBRE OK"
+    assert (claire["sex"], claire["birth"], claire["death"]) == (
+        "F",
+        {"year": 1850},
+        {"year": 1912},
+    )
+    assert julien["birth"] == {}
+    handles = [claire["handle"], julien["handle"]]
+    # une personne supprimée entre-temps n'empêche rien
+    rv = app.call("POST", URL, json={"handles": [*handles, "disparue"]})
+    assert (rv.status_code, rv.json) == (200, {"count": 2})
+    people = app.get(URL)["people"]
+    assert all(people[handle]["changed"] == [] for handle in handles)
+    assert app.get(f"{URL}/review") == {"certified": 3, "to_check": [], "marked_ok": []}
+    # annuler : seules ces fiches perdent le badge
+    rv = app.call("POST", URL, json={"handles": handles, "certified": False})
+    assert rv.json == {"count": 2}
+    assert list(app.get(URL)["people"]) == [_by_name(app)["Paul"]["handle"]]
+    assert len(app.get(f"{URL}/review")["marked_ok"]) == 2
+
+
+def test_review_lists_what_changed(app):
+    _certify(app, "Claire", "Paul")
+    _put(app, "events", _event(app, _by_name(app)["Claire"], "Birth"), place="")
+    found = app.get(f"{URL}/review")
+    assert found["certified"] == 1
+    assert [(p["name"], p["changed"]) for p in found["to_check"]] == [
+        ("Claire VALOMBRE", ["naissance"])
+    ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [None, [], {}, {"handles": []}, {"handles": "a"}, {"handles": [1]},
+     {"handles": ["a"], "certified": "non"}],
+)  # fmt: skip
+def test_post_needs_people(app, body):
+    assert app.call("POST", URL, json=body).status_code == 422
+
+
+def test_post_of_unknown_people_changes_nothing(app):
+    assert app.call("POST", URL, json={"handles": ["disparue"]}).json == {"count": 0}
 
 
 # --- Ce qui a changé ------------------------------------------------------------

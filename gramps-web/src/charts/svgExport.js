@@ -1,4 +1,7 @@
 import {exportPalette} from './palette.js'
+// RACINES: the chosen colour of certified people
+import {BUBBLE_COLORS, certifiedColor} from '../RacinesBubbleColors.js'
+import {getSettings} from '../api.js'
 
 // Space around the chart in an exported SVG, in pixels
 const exportMargin = 20
@@ -58,7 +61,10 @@ export async function chartSvgDocument(
   chart.update(layout, {
     ...options,
     interactive: false,
-    palette: exportPalette,
+    palette: {
+      ...exportPalette,
+      certified: BUBBLE_COLORS[certifiedColor(getSettings())].light, // RACINES
+    },
     getImageUrl: node => dataUris.get(urls.get(node)) ?? '',
     duration: 0,
     bboxWidth: 0,

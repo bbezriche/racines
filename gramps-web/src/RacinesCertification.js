@@ -7,7 +7,7 @@ charts, « Tout l'arbre » and the person's page, and asked again after each
 change of the tree. See docs/adr/0020.
 */
 
-import {racinesGet, racinesResult} from './RacinesApi.js'
+import {racinesGet, racinesPost, racinesResult} from './RacinesApi.js'
 import {fireEvent} from './util.js'
 
 // The attribute that holds the certification, hidden from the lists: the page
@@ -70,6 +70,23 @@ export async function setCertified(state, handle, certified) {
   request += 1
   fireEvent(window, CHANGED_EVENT)
   // The page of the person holds a copy of the fiche: it has to be read again
+  fireEvent(window, 'db:changed')
+  return result
+}
+
+// Certifies several people at once, or takes their certification away.
+// Resolves to {data: {count}} or {error}.
+export async function setAllCertified(state, handles, certified) {
+  const result = await racinesPost(
+    state,
+    '/api/racines/certifications',
+    {handles, certified},
+    {dbChanged: false}
+  )
+  if (!result.data) {
+    return {error: result.error || 'Les fiches n’ont pas été enregistrées.'}
+  }
+  // The charts, the pages and the certifications kept here are read again
   fireEvent(window, 'db:changed')
   return result
 }
