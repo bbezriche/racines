@@ -70,6 +70,15 @@ Voir `docs/adr/0011-plusieurs-arbres.md`. Code : `gramps_webapi/racines/trees/`.
 - `POST /api/racines/backup/restore` avec la sauvegarde d'un autre arbre : 409 `other_tree` si l'arbre ouvert n'est pas vide ; `"as_new_tree": true` la rouvre à part et renvoie `tree` et `tokens`.
 - Le fichier d'un export (`/api/exporters/…/file/processed/…`) porte le nom de l'arbre.
 
+## Lieux sur la carte
+Voir l'ADR 0022. Permissions : modifier les fiches et voir les fiches privées. Les positions viennent d'une liste embarquée, rien ne part sur Internet.
+- `POST /api/racines/places/locate` : place tous les lieux sûrs. → `{"placed": 12, "to_check": 2}`. Sans effet ni écriture si l'arbre n'a pas changé. Appelé par l'écran de la carte et, côté serveur, après un import, une ouverture ou une réunion.
+- `GET /api/racines/places/location` → `{"check": […], "placed": […], "left": […], "areas": […], "own": 3}`. Chaque lieu : `{"handle", "gramps_id", "name", "events", "people": ["Jean MOREL"], "people_total"}`. Dans `check` s'ajoute `options: [{"label", "lat", "long"}]` (vide si le nom est inconnu) ; dans `placed`, `lat`, `long`, `label` et `how` (`name`, `family`, `spelling`, `parent`, `chosen`). `areas` : régions et pays ; `own` : nombre de positions venues du fichier ou saisies à la main.
+- `PUT /api/racines/places/location/<handle>` `{"lat", "long", "label"}` : pose le lieu à l'endroit choisi.
+- `DELETE /api/racines/places/location/<handle>` : retire le lieu de la carte, et ne plus le demander.
+- `POST /api/racines/places/location/<handle>/again` : redemander où est un lieu laissé de côté.
+- `GET /api/racines/places/directory?q=wormh` → `[{"label": "Wormhout (Nord)", "lat", "long"}]`, les plus proches de l'arbre d'abord à nom égal.
+
 ## Réunir deux arbres
 Voir `docs/adr/0012-reunir-des-arbres.md`. Code : `gramps_webapi/racines/reunion/`.
 - `POST /api/racines/trees/merge/preview` `{"first","second"}` → `{"first","second","suggested_name","pairs":[{"first","second","score","sure","reasons_fr":[…]}]}`. Une personne : `{"handle","gramps_id","name","sex","birth","death","parents","partners"}` (un parent ou conjoint sans nom, « ? ? », n'est pas listé). Rien n'est écrit.

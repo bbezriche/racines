@@ -148,6 +148,19 @@ jobs:
           name: captures-proches
           path: docs/captures/proches
           if-no-files-found: ignore
+      - name: Les lieux se placent seuls sur la carte
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          node desktop/e2e/lieux.mjs --python python
+      - name: Captures des lieux sur la carte
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-lieux
+          path: docs/captures/lieux
+          if-no-files-found: ignore
       - name: Mise à jour depuis la 0.2.0 (arbre, photos et sauvegardes conservés)
         run: |
           git fetch --depth 1 origin refs/tags/v0.2.0:refs/tags/v0.2.0

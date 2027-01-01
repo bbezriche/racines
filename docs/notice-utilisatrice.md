@@ -76,6 +76,15 @@ Vous êtes perdue ? Cliquez sur **Tout voir** : l'arbre entier revient à l'écr
 
 Pour aller plus vite : gardez la touche **Ctrl** appuyée et cliquez sur plusieurs personnes, ou gardez **Maj** appuyée et entourez-les avec la souris.
 
+## Voir les villes et villages sur la carte
+Vous n'avez rien à saisir : les villes et villages de votre arbre se placent tout seuls sur la carte.
+1. Cliquez sur **Plus d'outils**, puis sur **Carte**.
+2. Cliquez sur un point pour lire ce qui s'y est passé.
+3. Si le bouton **lieux à vérifier** s'affiche en haut à droite, cliquez dessus : Racines hésite sur un nom. Cliquez sur le bon endroit.
+4. Si aucun ne convient, cliquez sur **Chercher un autre endroit** et tapez le nom de la commune. Si vous ne savez pas, cliquez sur **Je ne sais pas**.
+
+Les noms que vous avez écrits ne changent jamais. Pour corriger un point mal placé, ouvrez **Placés sur la carte** en bas de ce même écran, puis cliquez sur **Changer**. Le dessin de la carte vient d'Internet : sans connexion, les points sont enregistrés mais le fond reste vide.
+
 ## Ajouter une personne
 1. À gauche, cliquez sur **Ajouter une personne**.
 2. Remplissez **Prénom** et **Nom**. Le reste est facultatif.
