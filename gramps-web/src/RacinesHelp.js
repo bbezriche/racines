@@ -136,6 +136,13 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
           --md-text-button-label-text-size: 16px;
         }
 
+        /* the icon alone, in the middle of a round button */
+        :host([compact]) md-text-button {
+          --md-text-button-with-leading-icon-leading-space: 13px;
+          --md-text-button-with-leading-icon-trailing-space: 5px;
+          min-width: 44px;
+        }
+
         md-dialog {
           max-width: 520px;
           max-height: min(720px, calc(100% - 32px));
@@ -201,12 +208,14 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
 
   static get properties() {
     return {
+      compact: {type: Boolean, reflect: true},
       _open: {state: true},
     }
   }
 
   constructor() {
     super()
+    this.compact = false
     this._open = false
   }
 
@@ -219,6 +228,7 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
       <md-text-button
         data-tour="help-button"
         aria-haspopup="dialog"
+        aria-label="${this._('Aide')}"
         @click="${() => {
           this._open = true
         }}"
@@ -228,7 +238,7 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
           path="${mdiHelpCircleOutline}"
           color="currentColor"
         ></grampsjs-icon>
-        ${this._('Aide')}
+        ${this.compact ? '' : this._('Aide')}
       </md-text-button>
       <md-dialog
         ?open="${this._open}"

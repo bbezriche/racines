@@ -27,19 +27,22 @@ export function arg(name, fallback) {
   return i > -1 ? process.argv[i + 1] : fallback
 }
 
-export async function startLauncher(dataDir, python) {
+// appDir : dossier « app » assemblé, sinon le lanceur et l'interface du dépôt
+export async function startLauncher(dataDir, python, appDir) {
   const serverFile = path.join(dataDir, 'cache', 'run', 'serveur.json')
   fs.rmSync(serverFile, {force: true})
   const proc = spawn(
     python,
     [
-      path.join(ROOT, 'desktop', 'racines_launcher.py'),
+      path.join(appDir ?? path.join(ROOT, 'desktop'), 'racines_launcher.py'),
       '--headless',
       '--no-update-check',
       '--data-dir',
       dataDir,
       '--frontend-dir',
-      path.join(ROOT, 'gramps-web', 'dist'),
+      appDir
+        ? path.join(appDir, 'frontend')
+        : path.join(ROOT, 'gramps-web', 'dist'),
       '--port',
       '0',
     ],

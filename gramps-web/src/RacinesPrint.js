@@ -8,6 +8,7 @@ printer therefore only draw what they are given, in the same font.
 */
 
 import {__APIHOST__} from './api.js'
+import {printAtFullSize} from './RacinesZoom.js'
 
 export const PRINT_FONT = 'Racines Impression'
 const SVG = 'http://www.w3.org/2000/svg'
@@ -278,7 +279,7 @@ export async function printSheets(doc) {
     )
   )
   frame.contentWindow.focus()
-  frame.contentWindow.print()
+  printAtFullSize(frame.contentWindow)
 }
 
 // The PDF file as {blob, fileName}, or {error}

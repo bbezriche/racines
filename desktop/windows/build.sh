@@ -142,6 +142,7 @@ COMPILE=("$PY" -m compileall -q -j 0 -f --invalidation-mode unchecked-hash)
 # Application
 cp "$REPO_ROOT/desktop/racines_launcher.py" "$REPO_ROOT/desktop/racines_demarrage.py" \
   "$REPO_ROOT/desktop/racines_paquet.py" "$REPO_ROOT/desktop/chargement.html" \
+  "$REPO_ROOT/desktop/fenetre.html" \
   "$REPO_ROOT/desktop/smoke_test.py" "$DEST/app/"
 mkdir -p "$DEST/app/tests/data"
 cp "$REPO_ROOT/desktop/tests/data/petit.ged" "$DEST/app/tests/data/"
