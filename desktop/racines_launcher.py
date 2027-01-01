@@ -1912,7 +1912,7 @@ WINDOW = WindowFocus()
 
 
 def window_url(server_url: str) -> str:
-    """Adresse de la fenêtre : le cadre qui porte le zoom (ADR 0019)."""
+    """Adresse de la fenêtre : le cadre qui porte le zoom (ADR 0021)."""
     return server_url.rstrip("/") + demarrage.WINDOW_PATH
 
 
@@ -1922,7 +1922,7 @@ ZOOM_MIN, ZOOM_MAX = 50, 200
 def take_edge_zoom(profile: Path, host: str = HOST) -> int | None:
     """Retire le zoom qu'Edge a retenu pour Racines et le renvoie, en %.
 
-    Avant le bouton « 100 % » (ADR 0019), Ctrl + molette réglait le zoom
+    Avant le bouton « 100 % » (ADR 0021), Ctrl + molette réglait le zoom
     d'Edge. Laissé en place, il s'ajouterait à celui de Racines et le bouton
     afficherait un chiffre faux. Au moindre doute, rien n'est touché.
     """

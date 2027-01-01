@@ -34,7 +34,7 @@ LOG = logging.getLogger("racines.demarrage")
 
 HERE = Path(__file__).resolve().parent
 LOADING_PAGE = HERE / "chargement.html"
-# la fenêtre : un cadre dont Racines règle le zoom (ADR 0019)
+# la fenêtre : un cadre dont Racines règle le zoom (ADR 0021)
 WINDOW_PAGE = HERE / "fenetre.html"
 WINDOW_PATH = "/fenetre"
 STATUS_PATH = "/racines/demarrage"

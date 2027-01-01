@@ -7,7 +7,7 @@ of the frame. Edge treats it as its own zoom: the app simply sees a smaller or
 a larger window, so its layout, its menus and its drawings all follow. The
 button of the bar (RacinesZoomButton.js), Ctrl + wheel and Ctrl + « + », « − »
 and « 0 » all lead here. Opened in an ordinary browser, the app has no frame
-and leaves the zoom to the browser. See docs/adr/0019.
+and leaves the zoom to the browser. See docs/adr/0021.
 */
 
 import {getSettings, updateSettings} from './api.js'

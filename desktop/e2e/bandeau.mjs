@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
-Le bandeau du haut dans la vraie fenêtre (le cadre de /fenetre, ADR 0019) :
+Le bandeau du haut dans la vraie fenêtre (le cadre de /fenetre, ADR 0021) :
 « ‹ » et « › », puis le zoom par le curseur, la molette et le clavier.
 
   node desktop/e2e/bandeau.mjs [--python python3] [--lanceur dossier]

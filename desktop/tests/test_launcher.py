@@ -120,7 +120,7 @@ def test_injector_passes_other_requests(frontend, path):
 
 
 def test_window_page_holds_the_application(frontend):
-    """La fenêtre est un cadre dont Racines règle le zoom (ADR 0019)."""
+    """La fenêtre est un cadre dont Racines règle le zoom (ADR 0021)."""
     app = rl.IndexInjector(_inner, frontend, {"secret": "s"})
     status, body = _call(app, "/fenetre")
     assert status == "200 OK"

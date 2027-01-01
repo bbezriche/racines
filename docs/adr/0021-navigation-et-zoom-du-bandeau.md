@@ -1,4 +1,4 @@
-# ADR 0019 : « ‹ », « › » et « 100 % » dans le bandeau
+# ADR 0021 : « ‹ », « › » et « 100 % » dans le bandeau
 
 Date : 01/01/2027. Statut : accepté. Complète les ADR 0014 et 0016.
 
