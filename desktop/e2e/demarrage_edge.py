@@ -94,6 +94,8 @@ def main() -> int:
     args = parser.parse_args()
     if sys.platform != "win32":
         raise SystemExit("Essai réservé à Windows (fenêtre Edge)")
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     sys.path.insert(0, args.lanceur)
     import racines_launcher as launcher
 

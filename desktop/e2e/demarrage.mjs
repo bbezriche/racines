@@ -75,7 +75,15 @@ async function launchEarly(dataDir) {
       const text = fs.readFileSync(file, 'utf-8')
       if (text.trim().endsWith('}')) {
         const base = JSON.parse(text).url.replace(/\/$/, '')
-        return {proc, base, start, log: () => log}
+        // le fichier, et non la console : elle n'est pas en UTF-8 sous Windows
+        const journal = path.join(dataDir, 'journaux', 'racines.log')
+        return {
+          proc,
+          base,
+          start,
+          log: () => log,
+          journal: () => fs.readFileSync(journal, 'utf-8'),
+        }
       }
     }
     check(proc.exitCode === null, `le lanceur s'est arrêté :\n${log}`)
@@ -145,7 +153,7 @@ async function realStart(browser, dataDir, {label, goTo = '/'}) {
     const text = await pageText(page)
     await page.waitForTimeout(500)
     check(
-      /Accueil affiché : [\d.]+ s après le clic/.test(launcher.log()),
+      /Accueil affiché : [\d.]+ s après le clic/.test(launcher.journal()),
       'le journal doit dire quand l’accueil est apparu'
     )
     check(loads === 1, `la page s'est chargée ${loads} fois au lieu d'une`)
