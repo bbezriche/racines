@@ -15,6 +15,7 @@ export const RACINES_PAGES = {
   sauvegardes: 'Sauvegardes',
   'plus-outils': "Plus d'outils",
   imprimer: 'Imprimer une branche',
+  apprendre: 'Vidéos',
 }
 
 // --- Settings --------------------------------------------------------------

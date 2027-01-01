@@ -147,12 +147,25 @@ jobs:
           name: captures-fichier
           path: docs/captures/fichier
           if-no-files-found: ignore
-      - name: Relief des boutons (22 écrans, clair et sombre)
+      - name: Vidéos tutoriels (bouton « Aide », lecture sans Internet)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          node desktop/e2e/videos.mjs --python python --captures "$RUNNER_TEMP/captures-videos"
+      - name: Captures des vidéos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-videos
+          path: ${{ runner.temp }}/captures-videos
+          if-no-files-found: ignore
+      - name: Relief des boutons (23 écrans, clair et sombre)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
         run: node desktop/e2e/relief.mjs --python python --captures "$RUNNER_TEMP/captures-relief"
-      - name: 100 % français, thèmes clair et sombre (58 écrans)
+      - name: 100 % français, thèmes clair et sombre (59 écrans)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
@@ -385,7 +398,7 @@ jobs:
           Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force
           Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
           $app = "$env:LOCALAPPDATA\Programs\Racines"
-          foreach ($f in @("runtime\bin\pythonw.exe", "app\racines_launcher.py", "app\frontend\index.html")) {
+          foreach ($f in @("runtime\bin\pythonw.exe", "app\racines_launcher.py", "app\frontend\index.html", "app\frontend\videos\index.html", "app\frontend\videos\04-ajouter-un-enfant.mp4")) {
             if (-not (Test-Path "$app\$f")) { throw "Fichier manquant après installation : $f" }
           }
           if (-not (Test-Path "$env:USERPROFILE\Desktop\Racines.lnk") -and -not (Test-Path "$env:PUBLIC\Desktop\Racines.lnk")) {

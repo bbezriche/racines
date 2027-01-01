@@ -26,6 +26,7 @@ import {
   mdiMapMarkerPath,
   mdiViewDashboardOutline,
   mdiPrinterOutline,
+  mdiPlayCircleOutline,
 } from '@mdi/js'
 import {GrampsjsView} from './GrampsjsView.js'
 import {racinesStyles} from '../RacinesStyles.js'
@@ -128,6 +129,12 @@ export const MORE_TOOLS = [
   {
     title: 'Réglages et aide',
     items: [
+      [
+        '/apprendre',
+        mdiPlayCircleOutline,
+        'Apprendre en vidéo',
+        'Une minute par opération',
+      ],
       [
         '/settings/user',
         mdiCogOutline,

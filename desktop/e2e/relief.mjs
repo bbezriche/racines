@@ -63,6 +63,7 @@ const SCREENS = {
   'nouvelle-personne': '/new_person',
   sauvegardes: '/sauvegardes',
   'plus-outils': '/plus-outils',
+  videos: '/apprendre',
   doublons: '/doublons',
   reunir: '/reunir',
   importer: '/importer',

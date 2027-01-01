@@ -34,6 +34,7 @@ import './components/GrampsjsTooltip.js'
 // The pages under « Plus d'outils »
 export const MORE_TOOLS_PAGES = [
   'plus-outils',
+  'apprendre',
   'doublons',
   'importer',
   'arbres',

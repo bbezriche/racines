@@ -6,7 +6,13 @@ Double-cliquez sur l'icône **Racines** du bureau. La fenêtre s'ouvre avec une 
 Vous êtes entrée quelque part par erreur ? Cliquez sur **← Accueil**, tout en haut à gauche : ce bouton est sur tous les écrans. Quand aucun arbre n'est ouvert, il ramène à la liste de vos arbres. Les assistants (ouvrir, importer, réunir) ont aussi un bouton **Annuler**.
 
 ## Apprendre en vidéo
-Chaque opération a sa petite vidéo d'une minute environ : ouvrez la page **Apprendre Racines en vidéo** et cliquez sur celle qui vous intéresse.
+Chaque opération a sa petite vidéo d'une minute environ. Elles se lisent dans Racines, même sans Internet.
+
+1. En haut à droite, cliquez sur **Aide**.
+2. Cliquez sur la vidéo proposée pour l'écran où vous êtes, ou sur **Toutes les vidéos**.
+3. La vidéo démarre. **Voir en grand** la met sur tout l'écran ; la touche **Échap**, en haut à gauche du clavier, en fait sortir.
+
+Pour revenir à votre arbre, cliquez sur **← Accueil** : la vidéo s'arrête.
 
 ## Écran clair ou écran sombre
 En haut à droite, à côté de **Aide**, un petit bouton montre un soleil et une lune. Cliquez dessus pour passer en écran sombre (plus doux le soir) ; cliquez encore pour revenir à l'écran clair. Racines se souvient de votre choix.

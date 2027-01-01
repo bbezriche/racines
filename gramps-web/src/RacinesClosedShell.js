@@ -16,6 +16,7 @@ import './RacinesHelp.js'
 import './RacinesTreeList.js'
 import './views/RacinesViewImport.js'
 import './views/RacinesViewMerge.js'
+import './views/RacinesViewVideos.js'
 
 export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -84,6 +85,11 @@ export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
           box-shadow: var(--racines-page-shadow, none);
         }
 
+        racines-view-videos {
+          display: block;
+          margin: -24px -32px;
+        }
+
         .r-page {
           max-width: 860px;
         }
@@ -99,6 +105,10 @@ export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
 
           main {
             padding: 16px;
+          }
+
+          racines-view-videos {
+            margin: -16px;
           }
         }
       `,
@@ -149,6 +159,13 @@ export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
         pageId="${pageId}"
         .appState="${this.appState}"
       ></racines-view-merge>`
+    }
+    if (page === 'apprendre') {
+      return html`<racines-view-videos
+        active
+        pageId="${pageId ?? ''}"
+        .appState="${this.appState}"
+      ></racines-view-videos>`
     }
     return html`
       <div class="r-page">

@@ -9,6 +9,14 @@ node tools/videos/fabriquer.mjs 04 --apercu # une planche d'images, sans vidéo 
 node tools/videos/fabriquer.mjs --page      # seulement la page
 ```
 
+Pour livrer les vidéos dans Racines, copiez ensuite `sortie/` (sans les `.vtt`) dans `gramps-web/videos/` :
+
+```sh
+rsync -a --delete --exclude '*.vtt' tools/videos/sortie/ gramps-web/videos/
+```
+
+Racines les montre dans son bouton « Aide » ([ADR 0017](../../docs/adr/0017-videos-dans-l-aide.md)). La liste des titres et des écrans est dans `gramps-web/src/RacinesVideos.js`. Ne versionnez une vidéo que si elle a vraiment changé : le dépôt garde toutes les anciennes.
+
 Résultat dans `sortie/` : `index.html` (à ouvrir d'un double-clic, sans Internet), une vidéo `.mp4` et ses sous-titres `.vtt` par scénario. `sortie/` et `travail/` ne sont pas versionnés. Comptez environ 15 minutes pour tout refaire sur 4 cœurs.
 
 ## Préparer la machine

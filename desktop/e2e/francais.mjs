@@ -613,6 +613,7 @@ async function main() {
       ['notifications', '/notifications'],
       ['tableau-de-bord', '/dashboard'],
       ['plus-outils', '/plus-outils'],
+      ['videos', '/apprendre'],
       ['sauvegardes', '/sauvegardes'],
       ['doublons', '/doublons'],
       ['imprimer', `/imprimer/${ids.person}/les-deux`],

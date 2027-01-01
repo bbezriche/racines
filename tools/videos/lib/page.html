@@ -36,7 +36,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;text-align:left}
 .liste b{display:block;font-weight:600;line-height:1.25}
 .liste small{color:var(--doux);font-size:15px}
 .vue::before{content:"✓ ";color:var(--vert);font-weight:700}
-@media(min-width:1000px){.page{grid-template-columns:minmax(0,1fr) 400px;gap:44px}.lecteur{position:sticky;top:24px;align-self:start}.liste{max-height:none}}
+@media(min-width:900px) and (max-width:1299px){.page{grid-template-columns:minmax(0,1fr) 290px!important;gap:24px!important;padding-inline:20px}.liste button{grid-template-columns:84px minmax(0,1fr);gap:10px}.liste b{font-size:16px}.sous button{padding:0 18px}}
+@media(min-width:900px){.page{grid-template-columns:minmax(0,1fr) 400px;gap:44px}.lecteur{position:sticky;top:24px;align-self:start}.liste{max-height:none}}
 </style>
 </head>
 <body>
@@ -47,6 +48,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;text-align:left}
   <video id="video" controls playsinline preload="metadata"></video>
   <div class="sous">
     <button id="suivante"></button>
+    <button id="grand" class="clair">Voir en grand</button>
     <button id="revoir" class="clair">Revoir depuis le début</button>
   </div>
   <section class="retenir" id="retenir"><h2>À retenir</h2><ol id="points"></ol></section>
@@ -110,6 +112,8 @@ for (const p of PARTIES) {
   }))))
 }
 $('suivante').onclick = () => choisir(VIDEOS[VIDEOS.indexOf(courante) + 1], true)
+$('grand').hidden = !video.requestFullscreen
+$('grand').onclick = () => { video.requestFullscreen(); video.play().catch(() => {}) }
 $('revoir').onclick = () => { video.currentTime = 0; video.play().catch(() => {}) }
 video.addEventListener('ended', () => {
   if (!vues.includes(courante.id)) vues.push(courante.id)
@@ -117,8 +121,9 @@ video.addEventListener('ended', () => {
   marquer()
 })
 const demandee = () => VIDEOS.find(v => `#${v.id}` === location.hash)
-addEventListener('hashchange', () => demandee() && demandee() !== courante && choisir(demandee()))
-choisir(demandee() ?? VIDEOS[0])
+addEventListener('hashchange', () => demandee() && demandee() !== courante && choisir(demandee(), true))
+// une vidéo demandée par l'adresse (le bouton « Aide » de Racines) démarre seule
+choisir(demandee() ?? VIDEOS[0], Boolean(demandee()))
 }
 </script>
 </body>
