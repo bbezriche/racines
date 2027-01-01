@@ -1,6 +1,8 @@
 import '@material/web/progress/linear-progress.js'
 // RACINES: before any button is on screen
 import './RacinesRelief.js'
+// RACINES: Ctrl + wheel and the size of the whole window
+import './RacinesZoom.js'
 import './dialogBackdrop.js'
 import '@material/web/button/filled-button.js'
 import {mdiLogout} from '@mdi/js'

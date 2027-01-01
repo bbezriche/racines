@@ -186,6 +186,18 @@ jobs:
           name: captures-fichier
           path: docs/captures/fichier
           if-no-files-found: ignore
+      - name: Bandeau du haut (page précédente et suivante, zoom)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node desktop/e2e/bandeau.mjs --python python --captures "$RUNNER_TEMP/captures-bandeau"
+      - name: Captures du bandeau
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-bandeau
+          path: ${{ runner.temp }}/captures-bandeau
+          if-no-files-found: ignore
       - name: Relief des boutons (22 écrans, clair et sombre)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
@@ -315,6 +327,22 @@ jobs:
           Write-Host "--- Vraie fenêtre Edge"
           & $py desktop\e2e\demarrage_edge.py --lanceur "$root\app"
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Bandeau du haut dans le vrai Edge (page précédente et suivante, zoom)
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"
+          $root = "${{ github.workspace }}\build\Racines"
+          node desktop/e2e/bandeau.mjs --python "$root\runtime\bin\python.exe" --lanceur "$root\app" `
+            --navigateur msedge --captures "$env:RUNNER_TEMP\captures-bandeau"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Captures du bandeau (Windows)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-bandeau-windows
+          path: ${{ runner.temp }}/captures-bandeau
+          if-no-files-found: ignore
       - name: Captures du démarrage (Windows)
         if: always()
         uses: actions/upload-artifact@v4

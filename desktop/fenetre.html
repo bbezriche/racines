@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<!--
+La fenêtre de Racines (ADR 0021) : un cadre, et l'application dedans.
+
+Une page ne peut pas régler le zoom du navigateur. Elle peut en revanche régler
+celui d'un cadre, et Edge le traite alors comme son propre zoom : textes,
+icônes, menus et mises en page s'adaptent ensemble. Le bouton « 100 % » et
+Ctrl + molette (RacinesZoom.js) agissent sur ce cadre.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/images/favicon.ico" sizes="any">
+<link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+<title>Racines</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#faf7f4}
+html[data-theme=sombre],html[data-theme=sombre] body{background:#171311}
+html.papier,html.papier body{height:auto;overflow:visible;background:none}
+iframe{display:block;width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<script>
+;(function () {
+  var REGLAGES = 'grampsjs_settings'
+  var PAGE = 'racines_page'
+  var reglages = {}
+  try { reglages = JSON.parse(localStorage.getItem(REGLAGES)) || {} } catch (e) {}
+
+  // zoom repris d'Edge par le lanceur (versions sans le bouton), une seule fois
+  var repris = Number(new URLSearchParams(location.search).get('zoom'))
+  if (!reglages.racinesZoom && repris >= 50 && repris <= 200) {
+    reglages.racinesZoom = Math.round(repris / 10) * 10
+    try { localStorage.setItem(REGLAGES, JSON.stringify(reglages)) } catch (e) {}
+  }
+  var zoom = Number(reglages.racinesZoom)
+  if (!(zoom >= 50 && zoom <= 200)) zoom = 100
+
+  var sombre = reglages.theme === 'dark' ||
+    (reglages.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+  if (sombre) document.documentElement.dataset.theme = 'sombre'
+
+  // F5 : la même page de l'application, pas l'accueil
+  var page = '/'
+  var arrivee = performance.getEntriesByType('navigation')[0]
+  try {
+    if (arrivee && arrivee.type !== 'navigate') page = sessionStorage.getItem(PAGE) || '/'
+  } catch (e) {}
+  if (!/^\/(?![\/\\])/.test(page)) page = '/'
+
+  var cadre = document.createElement('iframe')
+  cadre.id = 'racines-cadre'
+  cadre.title = 'Racines'
+  cadre.allow = 'fullscreen; clipboard-read; clipboard-write'
+  cadre.style.zoom = zoom / 100
+  cadre.src = page
+
+  function suivre() {
+    var app = cadre.contentDocument
+    if (!app || !app.head) return
+    // titre et couleur de la fenêtre : ceux de l'application
+    function recopier() {
+      if (app.title) document.title = app.title
+      var couleur = app.querySelector('meta[name=theme-color]')
+      if (couleur) document.querySelector('meta[name=theme-color]').content = couleur.content
+    }
+    recopier()
+    new MutationObserver(recopier).observe(app.head, {
+      subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['content']
+    })
+    cadre.contentWindow.addEventListener('pagehide', retenir)
+    viser()
+  }
+  function retenir() {
+    try {
+      var l = cadre.contentWindow.location
+      if (l.protocol !== 'about:') sessionStorage.setItem(PAGE, l.pathname + l.search + l.hash)
+    } catch (e) {}
+  }
+  // le clavier va à l'application, jamais au cadre
+  function viser() {
+    if (document.hasFocus() && document.activeElement !== cadre) cadre.contentWindow.focus()
+  }
+  // « Imprimer » du menu d'Edge : toute la page, à sa taille normale, et pas
+  // seulement ce que montre le cadre (Ctrl + P passe par RacinesZoom.js)
+  var garde
+  window.addEventListener('beforeprint', function () {
+    garde = cadre.style.cssText
+    cadre.style.zoom = 1
+    cadre.style.height = cadre.contentDocument.documentElement.scrollHeight + 'px'
+    document.documentElement.className = 'papier'
+  })
+  window.addEventListener('afterprint', function () {
+    cadre.style.cssText = garde
+    document.documentElement.className = ''
+  })
+
+  cadre.addEventListener('load', suivre)
+  window.addEventListener('focus', viser)
+  window.addEventListener('pagehide', retenir)
+  document.body.appendChild(cadre)
+})()
+</script>
+</body>
+</html>
