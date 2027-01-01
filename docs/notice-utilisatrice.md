@@ -14,6 +14,16 @@ Chaque opération a sa petite vidéo d'une minute environ. Il faut être connect
 
 Pour revenir à votre arbre, fermez cette fenêtre avec la croix, en haut à droite : Racines est juste derrière.
 
+## Revenir à la page d'avant
+Tout en haut, le bouton **‹** revient à la page que vous venez de quitter, et **›** retourne à la suivante. Un bouton gris ne mène nulle part.
+
+## Tout agrandir, ou tout réduire
+Les lettres sont trop petites ? En haut, cliquez sur **100 %**, puis montez le curseur : textes, boutons et images grandissent ensemble. Descendez-le pour tout réduire. **Revenir à 100 %** remet la taille normale. Racines se souvient de votre choix.
+
+Plus rapide : gardez la touche **Ctrl** enfoncée et tournez la molette de la souris.
+
+Quand la place manque en haut, la case de recherche devient une loupe : cliquez dessus pour l'ouvrir.
+
 ## Écran clair ou écran sombre
 En haut à droite, à côté de **Aide**, un petit bouton montre un soleil et une lune. Cliquez dessus pour passer en écran sombre (plus doux le soir) ; cliquez encore pour revenir à l'écran clair. Racines se souvient de votre choix.
 
