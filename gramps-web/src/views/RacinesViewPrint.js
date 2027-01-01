@@ -43,6 +43,7 @@ import {
   sheetSvg,
   summaryText,
 } from '../RacinesPrint.js'
+import {relief, reliefPressed} from '../RacinesRelief.js'
 
 const ZOOM_STEP = 1.25
 const ZOOM_MIN = 0.5
@@ -205,11 +206,18 @@ export class RacinesViewPrint extends GrampsjsStaleDataMixin(GrampsjsView) {
           background-color: var(--grampsjs-tonal-color);
           color: var(--md-sys-color-primary);
           cursor: pointer;
+          ${relief}
+        }
+
+        .stepper button:active {
+          ${reliefPressed}
         }
 
         .stepper button:disabled {
           opacity: 0.4;
           cursor: default;
+          background-image: none;
+          box-shadow: none;
         }
 
         .stepper button:focus-visible {

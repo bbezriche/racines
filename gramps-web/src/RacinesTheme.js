@@ -52,7 +52,7 @@ export const RACINES_SURFACES = {
 }
 
 // Colours of the Racines cards and side bar, by theme
-const RACINES_EXTRA = {
+export const RACINES_EXTRA = {
   light: {
     '--racines-card-color': '#ffffff',
     '--racines-card-border': 'rgba(28, 32, 30, 0.07)',
@@ -70,6 +70,18 @@ const RACINES_EXTRA = {
       '0 2px 6px rgba(28, 32, 30, 0.06), 0 8px 24px rgba(28, 32, 30, 0.07)',
     '--racines-shadow-3':
       '0 8px 24px rgba(28, 32, 30, 0.12), 0 24px 64px rgba(28, 32, 30, 0.14)',
+    // The relief of the buttons, see RacinesRelief.js. The middle of a sheen
+    // is transparent, so a button keeps its own colour.
+    '--racines-relief-sheen':
+      'linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%, rgba(28, 32, 30, 0) 55%, rgba(28, 32, 30, 0.06))',
+    '--racines-relief-shadow':
+      'inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 0 rgba(28, 32, 30, 0.1), 0 0 0 1px rgba(28, 32, 30, 0.07), 0 1px 2px rgba(28, 32, 30, 0.16), 0 3px 6px rgba(28, 32, 30, 0.1)',
+    '--racines-relief-solid-sheen':
+      'linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.12))',
+    '--racines-relief-solid-shadow':
+      'inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(28, 32, 30, 0.3), 0 3px 6px rgba(28, 32, 30, 0.2)',
+    '--racines-relief-pressed-shadow':
+      'inset 0 2px 4px rgba(28, 32, 30, 0.28), inset 0 0 0 1px rgba(28, 32, 30, 0.1)',
   },
   dark: {
     '--racines-card-color': '#1c201e',
@@ -85,6 +97,16 @@ const RACINES_EXTRA = {
     '--racines-shadow-1': '0 1px 2px rgba(0, 0, 0, 0.4)',
     '--racines-shadow-2': '0 4px 16px rgba(0, 0, 0, 0.35)',
     '--racines-shadow-3': '0 12px 40px rgba(0, 0, 0, 0.5)',
+    '--racines-relief-sheen':
+      'linear-gradient(rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.18))',
+    '--racines-relief-shadow':
+      'inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.5)',
+    '--racines-relief-solid-sheen':
+      'linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.1))',
+    '--racines-relief-solid-shadow':
+      'inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.5), 0 3px 6px rgba(0, 0, 0, 0.35)',
+    '--racines-relief-pressed-shadow':
+      'inset 0 2px 5px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(0, 0, 0, 0.3)',
   },
 }
 
@@ -175,6 +197,13 @@ export function racinesStyleSheetText() {
     `:root { accent-color: var(--md-sys-color-primary); }`,
     `@media (prefers-reduced-motion: reduce) {
   :root { --racines-duration: 0ms; }
+}`,
+    // High contrast of Windows: shadows go by themselves, sheens do not
+    `@media (forced-colors: active) {
+  :root:root {
+    --racines-relief-sheen: none;
+    --racines-relief-solid-sheen: none;
+  }
 }`,
   ].join('\n\n')
 }

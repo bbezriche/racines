@@ -44,6 +44,8 @@ import {
   mdiFileImportOutline,
 } from '@mdi/js'
 import {sharedStyles} from '../SharedStyles.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed} from '../RacinesRelief.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 import {LISTS_PAGES} from '../routing.js'
 import {TREE_CONFIG_PLUGIN_MENU} from '../api.js'
@@ -175,7 +177,7 @@ class GrampsjsMainMenu extends GrampsjsAppStateMixin(LitElement) {
         nav {
           display: flex;
           flex-direction: column;
-          gap: 2px;
+          gap: 6px;
           padding: 8px 12px 12px 12px;
         }
 
@@ -186,7 +188,7 @@ class GrampsjsMainMenu extends GrampsjsAppStateMixin(LitElement) {
         .group {
           display: flex;
           flex-direction: column;
-          gap: 2px;
+          gap: 6px;
         }
 
         a,
@@ -210,6 +212,12 @@ class GrampsjsMainMenu extends GrampsjsAppStateMixin(LitElement) {
           --md-ripple-hover-color: var(--md-sys-color-on-surface);
           --md-ripple-pressed-color: var(--md-sys-color-on-surface);
           --md-focus-ring-shape: 8px;
+          /* RACINES: a slight relief */
+          ${relief}
+        }
+
+        a:active {
+          ${reliefPressed}
         }
 
         a grampsjs-icon {

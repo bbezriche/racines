@@ -21,6 +21,8 @@ import {
   prefixSearchQuery,
   primaryObjectTypes,
 } from '../util.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed} from '../RacinesRelief.js'
 import './GrampsjsIcon.js'
 import './GrampsjsSearchResultList.js'
 
@@ -130,6 +132,11 @@ export class GrampsjsSearchBox extends GrampsjsAppStateMixin(LitElement) {
           color: var(--grampsjs-text-secondary-color);
           cursor: pointer;
           outline: none;
+          ${relief}
+        }
+
+        .types button:active {
+          ${reliefPressed}
         }
 
         .types button:hover {

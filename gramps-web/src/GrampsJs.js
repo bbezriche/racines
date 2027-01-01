@@ -1,4 +1,6 @@
 import '@material/web/progress/linear-progress.js'
+// RACINES: before any button is on screen
+import './RacinesRelief.js'
 import './dialogBackdrop.js'
 import '@material/web/button/filled-button.js'
 import {mdiLogout} from '@mdi/js'

@@ -15,6 +15,8 @@ import './GrampsjsIcon.js'
 import {fireEvent} from '../util.js'
 import {sharedStyles} from '../SharedStyles.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed} from '../RacinesRelief.js'
 
 const MAP_STYLE_BASE = 'base'
 const MAP_STYLE_OHM = 'ohm'
@@ -202,6 +204,12 @@ class GrampsjsMap extends GrampsjsAppStateMixin(LitElement) {
 
         .maplibregl-ctrl-group {
           border-radius: 12px !important;
+        }
+        .maplibregl-ctrl-group button {
+          ${relief}
+        }
+        .maplibregl-ctrl-group button:active {
+          ${reliefPressed}
         }
         .maplibregl-ctrl-bottom-right {
           right: 8px;

@@ -3,6 +3,8 @@ import {mdiInformation} from '@mdi/js'
 
 import './GrampsjsIcon.js'
 import {objectIconPath} from '../util.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed} from '../RacinesRelief.js'
 
 export const refCountsStyles = css`
   button.ref-counts {
@@ -17,6 +19,11 @@ export const refCountsStyles = css`
     font-size: 14px;
     color: var(--grampsjs-body-font-color-60);
     cursor: pointer;
+    ${relief}
+  }
+
+  button.ref-counts:active {
+    ${reliefPressed}
   }
 
   button.ref-counts:hover,

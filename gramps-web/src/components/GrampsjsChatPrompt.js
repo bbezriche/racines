@@ -10,6 +10,8 @@ import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 import {fireEvent} from '../util.js'
 import {renderIconSvg} from '../icons.js'
 import {MAX_CHAT_IMAGES, readChatImage} from '../chatImages.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed} from '../RacinesRelief.js'
 
 class GrampsjsChatPrompt extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -82,6 +84,11 @@ class GrampsjsChatPrompt extends GrampsjsAppStateMixin(LitElement) {
           justify-content: center;
           cursor: pointer;
           background-color: var(--grampsjs-color-shade-230);
+          ${relief}
+        }
+
+        .image button:active {
+          ${reliefPressed}
         }
       `,
     ]

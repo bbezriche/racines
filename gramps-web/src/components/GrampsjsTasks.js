@@ -54,6 +54,8 @@ import {
   hideOldDoneTasks,
   isGroupedSort,
 } from '../taskBoard.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed} from '../RacinesRelief.js'
 
 class GrampsjsTasks extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -320,6 +322,11 @@ class GrampsjsTasks extends GrampsjsAppStateMixin(LitElement) {
           font: inherit;
           font-size: 14px;
           cursor: pointer;
+          ${relief}
+        }
+
+        .hidden-done:active {
+          ${reliefPressed}
         }
 
         .hidden-done:hover,

@@ -39,6 +39,9 @@ class GrampsjsSnackbar extends GrampsjsAppStateMixin(LitElement) {
           border: none;
           border-radius: 4px;
           background-color: var(--md-sys-color-inverse-surface);
+          /* RACINES: on the inverse colour, the relief of the filled buttons */
+          --racines-relief-sheen: var(--racines-relief-solid-sheen);
+          --racines-relief-shadow: var(--racines-relief-solid-shadow);
           color: var(--md-sys-color-inverse-on-surface);
           box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2),
             0 1px 3px rgba(0, 0, 0, 0.12);
