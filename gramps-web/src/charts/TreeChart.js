@@ -169,6 +169,10 @@ export class TreeChart extends ChartCanvas {
     return 'person-node'
   }
 
+  get isVertical() {
+    return this._vertical
+  }
+
   prepare(layout, options) {
     const vertical = Boolean(layout.vertical)
     this._turned = this._vertical !== undefined && vertical !== this._vertical

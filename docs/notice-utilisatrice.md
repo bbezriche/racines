@@ -88,6 +88,21 @@ Pour aller plus vite : gardez la touche **Ctrl** appuyée et cliquez sur plusieu
 3. Pour la naissance, tapez l'année, puis le mois et le jour si vous les connaissez. Si la date n'est pas sûre, choisissez **Vers**, **Avant** ou **Après**.
 4. Cliquez sur **Ajouter**, en bas à droite.
 
+## Ajouter un proche depuis l'arbre
+1. À gauche, cliquez sur **Arbre**, puis sur le **crayon**, en bas à droite. Des petits **+** apparaissent autour de chaque personne.
+2. Cliquez sur le bon **+** :
+   - **à gauche** de la personne : ajouter un **enfant** ;
+   - **à droite** : ajouter son **père** ou sa **mère** (ce **+** n'est plus là quand les deux sont connus) ;
+   - **en haut** : ajouter un **frère**, une **sœur** ou un **conjoint**.
+3. Si Racines vous demande qui, cliquez sur le **+** de la bonne ligne. L'autre bouton, avec deux maillons de chaîne, sert à choisir quelqu'un qui est déjà dans l'arbre.
+4. Remplissez le prénom et le nom, puis cliquez sur **Enregistrer**. Un message confirme l'ajout ; **Voir dans l'arbre** montre la personne au milieu de sa famille.
+5. Quand vous avez fini, cliquez sur la **croix**, en haut à gauche.
+
+Dans le **Graphique relationnel**, où les parents sont au-dessus, le **+** des parents est en haut, celui des enfants en bas, et celui des frères, sœurs et conjoints à droite. Si vous hésitez, laissez la souris sur un **+** : Racines écrit ce qu'il fait.
+
+## Modifier la fiche d'une personne depuis l'arbre
+Cliquez sur le **crayon**, puis sur le gros **+** dans le coin de la personne, et enfin sur **Modifier la fiche**. Ce **+** permet aussi d'ajouter n'importe quel proche.
+
 ## Ajouter une photo à une personne
 - **En créant la personne** : avant de cliquer sur **Ajouter**, descendez jusqu'à **Photos**, cliquez sur **Ajouter une photo ou un document**, puis **Sélectionner un fichier**. Choisissez la photo, cliquez sur **Enregistrer**, puis sur **Ajouter**.
 - **Pour une photo seule** : sur l'accueil, cliquez sur **Ajouter une photo**.
