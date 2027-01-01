@@ -1,0 +1,158 @@
+<style>
+#racines-chargement{--fond:#faf7f4;--carte:#fff;--texte:#2b211d;--doux:#6b5d56;--brun:#6d4c41;--piste:#e6dcd5;--ok:#2e7d32;--ko:#b3261e;position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:var(--fond);color:var(--texte);font:400 18px/1.5 'Segoe UI',system-ui,sans-serif;transition:opacity .25s ease-out}
+#racines-chargement[data-theme=sombre]{--fond:#171311;--carte:#231d1a;--texte:#f2e9e4;--doux:#bcaba2;--brun:#d9b09c;--piste:#43362f;--ok:#81c784;--ko:#ffb4ab}
+#racines-chargement.discret{opacity:0;animation:racines-venir .2s .5s forwards}
+#racines-chargement.fini{opacity:0;pointer-events:none;animation:none}
+#racines-chargement section{width:min(520px,100%);background:var(--carte);border-radius:20px;padding:36px 40px;box-sizing:border-box;box-shadow:0 2px 24px rgba(60,40,30,.12)}
+#racines-chargement header{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+#racines-chargement svg{width:56px;height:56px;color:var(--brun);flex:none}
+#racines-chargement h1{font-size:30px;line-height:1.15;font-weight:600;margin:0}
+#racines-chargement header p{margin:2px 0 0;color:var(--doux)}
+#racines-chargement .piste{height:12px;border-radius:6px;background:var(--piste);overflow:hidden}
+#racines-chargement .barre{height:100%;border-radius:6px;background:var(--brun);transform:translateX(-100%);transition:transform .35s ease-out}
+#racines-chargement .part{display:flex;justify-content:space-between;gap:12px;margin:8px 0 18px;color:var(--doux);font-size:16px;min-height:24px;font-variant-numeric:tabular-nums}
+#racines-chargement ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#racines-chargement li{display:flex;align-items:center;gap:12px;color:var(--doux)}
+#racines-chargement li span{width:22px;height:22px;flex:none;border-radius:50%;border:2px solid var(--piste);box-sizing:border-box;display:grid;place-items:center;font-size:14px;line-height:1}
+#racines-chargement li[data-etat=en-cours]{color:var(--texte);font-weight:600}
+#racines-chargement li[data-etat=en-cours] span{border-color:var(--brun);border-right-color:transparent;animation:racines-tourner .9s linear infinite}
+#racines-chargement li[data-etat=fait]{color:var(--texte)}
+#racines-chargement li[data-etat=fait] span{border-color:var(--ok);background:var(--ok);color:var(--carte)}
+#racines-chargement li[data-etat=fait] span::before{content:'✓'}
+#racines-chargement li[data-etat=echec]{color:var(--ko);font-weight:600}
+#racines-chargement li[data-etat=echec] span{border-color:var(--ko)}
+#racines-chargement li[data-etat=echec] span::before{content:'!'}
+#racines-chargement .message{margin:18px 0 0;min-height:54px;color:var(--doux)}
+#racines-chargement .message[role=alert]{color:var(--ko)}
+@keyframes racines-tourner{to{transform:rotate(1turn)}}
+@keyframes racines-venir{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#racines-chargement,#racines-chargement .barre{transition:none}#racines-chargement li[data-etat=en-cours] span{animation:none;border-right-color:var(--brun)}}
+@media print{#racines-chargement{display:none}}
+</style>
+<div id="racines-chargement">
+  <section aria-labelledby="racines-chargement-titre">
+    <header>
+      <svg viewBox="28.87 28.87 582.26 582.26" aria-hidden="true"><path d="M216.87 320H258.87M300.87 184H290.87A32 32 0 0 0 258.87 216V424A32 32 0 0 0 290.87 456H300.87M397.87 184H439.87M481.87 116H471.87A32 32 0 0 0 439.87 148V220A32 32 0 0 0 471.87 252H481.87M397.87 456H439.87M481.87 388H471.87A32 32 0 0 0 439.87 420V492A32 32 0 0 0 471.87 524H481.87" fill="none" stroke="currentColor" stroke-width="22"/><g fill="currentColor"><rect x="76.87" y="268" width="150" height="104" rx="26"/><rect x="290.87" y="143.44" width="117" height="81.12" rx="20"/><rect x="290.87" y="415.44" width="117" height="81.12" rx="20"/><rect x="471.87" y="84.36" width="91.26" height="63.28" rx="16"/><rect x="471.87" y="220.36" width="91.26" height="63.28" rx="16"/><rect x="471.87" y="356.36" width="91.26" height="63.28" rx="16"/><rect x="471.87" y="492.36" width="91.26" height="63.28" rx="16"/></g></svg>
+      <div>
+        <h1 id="racines-chargement-titre">Racines</h1>
+        <p>Votre arbre s'ouvre…</p>
+      </div>
+    </header>
+    <div class="piste" role="progressbar" aria-label="Ouverture de Racines" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="barre"></div></div>
+    <div class="part"><span class="detail"></span><span class="pourcent">0 %</span></div>
+    <ol><!--ETAPES--></ol>
+    <p class="message" aria-live="polite"></p>
+  </section>
+</div>
+<script>
+;(function () {
+  var racine = document.getElementById('racines-chargement')
+  var barre = racine.querySelector('.barre')
+  var piste = racine.querySelector('.piste')
+  var etapes = racine.querySelectorAll('li')
+  var message = racine.querySelector('.message')
+  var styles = /*STYLES*/[]
+  var adresse = /*ADRESSE*/''
+  var partServeur = /*POIDS*/0
+  var debut = Date.now()
+  var pourcent = 0
+  var echecs = 0
+
+  // même thème que l'application (réglage retenu, sinon celui de Windows)
+  var theme
+  try {
+    theme = JSON.parse(localStorage.getItem('grampsjs_settings') || '{}').theme
+  } catch (e) {}
+  if (theme !== 'dark' && theme !== 'light') {
+    theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  }
+  if (theme === 'dark') racine.dataset.theme = 'sombre'
+
+  // page rechargée alors que tout est prêt : l'écran n'apparaît que si cela dure
+  if (window.__RACINES__ && window.__RACINES__.pret) racine.classList.add('discret')
+
+  function avancer(valeur) {
+    pourcent = Math.max(pourcent, Math.min(100, Math.round(valeur * 100)))
+    barre.style.transform = 'translateX(' + (pourcent - 100) + '%)'
+    piste.setAttribute('aria-valuenow', pourcent)
+    racine.querySelector('.pourcent').textContent = pourcent + '\u00a0%'
+  }
+  function etat(i, valeur) {
+    if (etapes[i].dataset.etat !== valeur) etapes[i].dataset.etat = valeur
+  }
+  function alerte(texte) {
+    racine.classList.remove('discret')
+    racine.querySelector('header p').textContent = 'Un problème est survenu'
+    message.setAttribute('role', 'alert')
+    message.textContent = texte
+  }
+
+  // l'ancien cache de site en ligne : retiré une fois pour toutes
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.getRegistrations().then(function (liste) {
+      if (!liste.length) return
+      liste.forEach(function (r) { r.unregister() })
+      if (window.caches) caches.keys().then(function (noms) { noms.forEach(function (n) { caches.delete(n) }) })
+    }).catch(function () {})
+  }
+
+  // les styles de l'application arrivent pendant que le moteur se prépare
+  var habillage = Promise.all(styles.map(function (href) {
+    return new Promise(function (suite) {
+      var lien = document.createElement('link')
+      lien.rel = 'stylesheet'
+      lien.onload = lien.onerror = suite
+      lien.href = href
+      document.head.appendChild(lien)
+    })
+  }))
+
+  function afficher() {
+    Promise.all([habillage, customElements.whenDefined('gramps-js')]).then(function () {
+      avancer(partServeur + (1 - partServeur) * 0.5)
+      racine.after(document.createElement('gramps-js'))
+    })
+  }
+  function fermer() {
+    if (!racine.isConnected) return
+    avancer(1)
+    etat(etapes.length - 1, 'fait')
+    racine.classList.add('fini')
+    setTimeout(function () { racine.remove() }, 260)
+  }
+  window.addEventListener('racines:affiche', function () {
+    fermer()
+    // pour le journal : combien de temps a duré l'ouverture
+    fetch(adresse + '?affiche=1', {cache: 'no-store'}).catch(function () {})
+  }, {once: true})
+
+  function suivre() {
+    fetch(adresse, {cache: 'no-store'}).then(function (r) { return r.json() }).then(function (d) {
+      echecs = 0
+      d.etapes.forEach(function (e, i) { etat(i, e.etat) })
+      racine.querySelector('.detail').textContent = d.detail
+      if (d.echec) {
+        avancer(d.avancement)
+        return alerte(d.echec)
+      }
+      if (d.pret) {
+        avancer(partServeur)
+        afficher()
+        // jamais de page cachée derrière cet écran, quoi qu'il arrive
+        setTimeout(fermer, 20000)
+        return
+      }
+      avancer(d.avancement)
+      if (Date.now() - debut > 8000) {
+        message.textContent = 'Le premier lancement de la journée est un peu plus long. Tout va bien.'
+      }
+      setTimeout(suivre, 120)
+    }).catch(function () {
+      echecs += 1
+      if (echecs > 25) return alerte('Racines s\'est arrêté. Fermez cette fenêtre, puis rouvrez Racines.')
+      setTimeout(suivre, 200)
+    })
+  }
+  suivre()
+})()
+</script>

@@ -132,11 +132,17 @@ find "$PYLIB" -type d -name tests -path '*site-packages/*' -prune -exec rm -rf {
 find "$RT/share/locale" -name '*.mo' ! -name 'gramps.mo' \
   ! -path '*/locale/fr/*' ! -path '*/locale/fr_*' -delete 2>/dev/null || true
 
-# Précompilation : premier démarrage plus rapide.
-"$PY" -m compileall -q -j 0 "$PYLIB" >/dev/null || true
+# Précompilation, sans contrôle de date (ADR 0014) : l'installateur écrit les
+# fichiers en heure locale, et Python, qui compare la date de chaque .py à celle
+# notée dans son .pyc, recompilait tout au premier lancement chez quelqu'un qui
+# n'est pas à l'heure UTC.
+COMPILE=("$PY" -m compileall -q -j 0 -f --invalidation-mode unchecked-hash)
+"${COMPILE[@]}" "$PYLIB" >/dev/null || true
 
 # Application
-cp "$REPO_ROOT/desktop/racines_launcher.py" "$REPO_ROOT/desktop/smoke_test.py" "$DEST/app/"
+cp "$REPO_ROOT/desktop/racines_launcher.py" "$REPO_ROOT/desktop/racines_demarrage.py" \
+  "$REPO_ROOT/desktop/racines_paquet.py" "$REPO_ROOT/desktop/chargement.html" \
+  "$REPO_ROOT/desktop/smoke_test.py" "$DEST/app/"
 mkdir -p "$DEST/app/tests/data"
 cp "$REPO_ROOT/desktop/tests/data/petit.ged" "$DEST/app/tests/data/"
 # corpus ELIE : le test de fumée de l'installation l'importe (revue v0.1, I11)
@@ -159,6 +165,12 @@ cp "$REPO_ROOT/gramps-web-api/alembic.ini" "$DEST/app/alembic/"
 cp -a "$REPO_ROOT/gramps-web-api/alembic_users" "$DEST/app/alembic/"
 cp "$REPO_ROOT/desktop/windows/racines.ico" "$DEST/"
 cp "$REPO_ROOT/gramps-web-api/LICENSE" "$DEST/LICENCE-AGPL.txt"
+
+# Les modules du démarrage dans un seul fichier (ADR 0014) : Windows analyse
+# chaque fichier ouvert, et le démarrage en ouvrait plusieurs milliers.
+log "Paquet de modules"
+"${COMPILE[@]}" "$DEST/app" >/dev/null
+"$RT/bin/python.exe" "$REPO_ROOT/desktop/windows/faire_paquet.py" "$DEST/app"
 
 log "Taille"
 du -sh "$DEST" "$RT" "$DEST/app"

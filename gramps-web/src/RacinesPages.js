@@ -1,18 +1,11 @@
 /*
 The pages of Racines, rendered by <grampsjs-pages> next to the Gramps Web
-views.
+views. Only the home page is imported here: the others come with
+RacinesPageLoader.js, once the home page is on screen.
 */
 
 import {html} from 'lit'
 import './views/RacinesViewHome.js'
-import './views/RacinesViewImport.js'
-import './views/RacinesViewTrees.js'
-import './views/RacinesViewMerge.js'
-import './views/RacinesViewDuplicates.js'
-import './views/RacinesViewBackups.js'
-import './views/RacinesViewPrint.js'
-import './views/RacinesViewMoreTools.js'
-import './views/RacinesViewFullTree.js'
 
 export function renderRacinesPages(pages) {
   const {appState} = pages

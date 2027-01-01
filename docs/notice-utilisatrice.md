@@ -1,7 +1,7 @@
 # Racines : la notice
 
 ## Ouvrir Racines
-Double-cliquez sur l'icône **Racines** du bureau. Attendez quelques secondes : la page **Accueil** s'ouvre. Il n'y a ni mot de passe ni compte à créer.
+Double-cliquez sur l'icône **Racines** du bureau. La fenêtre s'ouvre avec une barre de chargement, qui coche les étapes une à une. Puis la page **Accueil** apparaît. Le premier lancement de la journée est un peu plus long : c'est normal. Il n'y a ni mot de passe ni compte à créer.
 
 Vous êtes entrée quelque part par erreur ? Cliquez sur **← Accueil**, tout en haut à gauche : ce bouton est sur tous les écrans. Quand aucun arbre n'est ouvert, il ramène à la liste de vos arbres. Les assistants (ouvrir, importer, réunir) ont aussi un bouton **Annuler**.
 

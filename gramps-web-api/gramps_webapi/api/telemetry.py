@@ -9,7 +9,6 @@ import os
 import time
 import uuid
 
-import requests
 from flask import current_app
 
 from gramps_webapi.api.cache import persistent_cache
@@ -31,6 +30,9 @@ _fallback_server_uuid: str | None = None
 
 def send_telemetry(data: dict[str, str | int | float]) -> None:
     """Send telemetry, logging any network or HTTP errors."""
+    # RACINES: chargé à l'usage (démarrage, ADR 0014)
+    import requests
+
     try:
         response = requests.post(TELEMETRY_ENDPOINT, json=data, timeout=30)
         response.raise_for_status()

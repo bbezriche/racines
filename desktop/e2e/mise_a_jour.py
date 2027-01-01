@@ -193,8 +193,29 @@ def run_child(args: argparse.Namespace) -> int:
                 "sha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
             }
 
-    def open_window(url, paths):
-        report["fenetre"] = True
+    class AppWindow:
+        """Fenêtre jouée : reste ouverte jusqu'à la réponse de « GitHub »."""
+
+        def __init__(self, url, paths):
+            pass
+
+        def open(self):
+            report["fenetre"] = True
+
+        def close(self):
+            report["fenetre"] = False
+
+        def closed(self):
+            return False
+
+        def wait(self, tick):
+            report["fenetre_avant_question"] = report["fenetre"] and not report["questions"]
+            while True:
+                searching = any(t.name == "recherche-maj" for t in threading.enumerate())
+                if tick() or not searching:
+                    report["fenetre_a_la_fin"] = report["fenetre"]
+                    return
+                time.sleep(0.05)
 
     real_make_view = rl.make_progress_view
     report["etapes"] = []
@@ -215,7 +236,7 @@ def run_child(args: argparse.Namespace) -> int:
     rl.make_progress_view = make_progress_view
     rl.ask_yes_no = ask_yes_no
     rl.show_error = show_error
-    rl.open_window = open_window
+    rl.AppWindow = AppWindow
     fake_subprocess = types.SimpleNamespace(**vars(subprocess))
     fake_subprocess.Popen = Popen
     rl.subprocess = fake_subprocess
@@ -308,7 +329,8 @@ class Epreuve:
                    f"les 5 étapes s'affichent dans l'ordre ({r.get('fenetre_progression')})")
         self.check(any("avant-mise-a-jour" in s for s in r["sauvegardes"]),
                    f"arbre sauvegardé avant : {r['sauvegardes']}")
-        self.check(not r["fenetre"] and r["code"] == 0, "Racines se ferme pour laisser l'installateur travailler")
+        self.check(r["fenetre_avant_question"], "la fenêtre de Racines s'ouvre sans attendre la question")
+        self.check(not r["fenetre_a_la_fin"] and r["code"] == 0, "Racines se ferme pour laisser l'installateur travailler")
         self.check(not r["erreurs"], f"aucun message d'erreur {r['erreurs']}")
         self.check(all(a is None for _, a in fake.requests), "aucun jeton envoyé (dépôt public)")
 
@@ -321,7 +343,7 @@ class Epreuve:
 
         print("3. Dépôt privé sans jeton : rien n'est proposé, Racines s'ouvre")
         r, _, _ = self.start(private=True)
-        self.check(not r["questions"] and r["fenetre"] and not r["erreurs"],
+        self.check(not r["questions"] and r["fenetre_a_la_fin"] and not r["erreurs"],
                    "pas de question, pas d'erreur, fenêtre ouverte")
 
         print("4. Signature faite avec une autre clé : refusée")
@@ -330,37 +352,37 @@ class Epreuve:
         self.check(any("pas pu être vérifiée" in e for e in r["erreurs"]), "message clair à l'utilisatrice")
         self.check([2, "echec"] in r["etapes"] or [1, "echec"] in r["etapes"],
                    "l'étape en cours passe en échec dans la fenêtre")
-        self.check(r["fenetre"], "Racines s'ouvre normalement")
+        self.check(r["fenetre_a_la_fin"], "Racines s'ouvre normalement")
 
         print("5. Installateur modifié après sa vérification : refusé")
         r, _, _ = self.start(alterer=True)
         self.check(r["installateur"] is None, "rien n'est lancé")
-        self.check(any("pas pu être lancée" in e for e in r["erreurs"]) and r["fenetre"],
+        self.check(any("pas pu être lancée" in e for e in r["erreurs"]) and r["fenetre_a_la_fin"],
                    "message clair, Racines s'ouvre")
 
         print("6. Réponse « Non »")
         r, fake, _ = self.start(reponse="non")
-        self.check(len(r["questions"]) == 1 and r["installateur"] is None and r["fenetre"],
+        self.check(len(r["questions"]) == 1 and r["installateur"] is None and r["fenetre_a_la_fin"],
                    "rien n'est téléchargé, Racines s'ouvre")
         self.check(not any("Racines-Setup" in p for p, _ in fake.requests), "installateur pas téléchargé")
 
         current = _load("version_racines", self.version_file()).__version__
         print(f"7. Même version que celle installée ({current})")
         r, _, _ = self.start(version=current)
-        self.check(not r["questions"] and r["fenetre"], "pas de question")
+        self.check(not r["questions"] and r["fenetre_a_la_fin"], "pas de question")
 
         print("8. Version plus ancienne (0.0.1) : jamais de retour en arrière")
         r, _, _ = self.start(version="0.0.1")
-        self.check(not r["questions"] and r["fenetre"], "pas de question")
+        self.check(not r["questions"] and r["fenetre_a_la_fin"], "pas de question")
 
         print("9. Pas de clé publique dans l'installation : rien n'est proposé")
         r, fake, _ = self.start(cle=False)
-        self.check(not r["questions"] and r["fenetre"] and not fake.requests,
+        self.check(not r["questions"] and r["fenetre_a_la_fin"] and not fake.requests,
                    "pas de question, GitHub même pas interrogé")
 
         print("10. Pas d'Internet (GitHub injoignable)")
         r, _, _ = self.start(offline=True)
-        self.check(not r["questions"] and r["fenetre"] and not r["erreurs"],
+        self.check(not r["questions"] and r["fenetre_a_la_fin"] and not r["erreurs"],
                    "pas de question, pas d'erreur, Racines s'ouvre")
 
         if self.failures:

@@ -1219,7 +1219,8 @@ def test_startup_backup_starts_after_the_window(monkeypatch, tmp_path):
 
 
 def test_run_opens_window_before_the_backup(monkeypatch, tmp_path, frontend):
-    """Ordre dans run() : mise à jour, sauvegarde en fond (différée), fenêtre."""
+    """Ordre dans run() (ADR 0014) : serveur et fenêtre, puis l'API, puis la
+    sauvegarde en fond (différée), et la mise à jour quand elle est connue."""
     order = []
 
     class FakeServer:
@@ -1229,37 +1230,59 @@ def test_run_opens_window_before_the_backup(monkeypatch, tmp_path, frontend):
             pass
 
         def start(self):
-            pass
+            order.append("serveur")
 
         def stop(self):
             order.append("arret")
 
-        def is_alive(self):
-            return True
-
     class Client(FakeClient):
-        def wait_ready(self):
-            return True
-
         def local_login(self, secret):
             return True
 
-    monkeypatch.setattr(rl, "create_wsgi_app", lambda *a: type("A", (), {"wsgi_app": None, "config": {}})())
-    monkeypatch.setattr(rl, "IndexInjector", lambda *a: None)
+    class Window:
+        def __init__(self, url, paths):
+            pass
+
+        def open(self):
+            order.append("fenetre")
+
+        def closed(self):
+            return False
+
+        def wait(self, tick):
+            assert tick() is False
+
+        def close(self):
+            order.append("fenetre-fermee")
+
+    class Updates:
+        def __init__(self, settings, version):
+            order.append("recherche-maj")
+
+        def take(self):
+            return "maj"
+
+    monkeypatch.setattr(rl, "create_wsgi_app", lambda *a: order.append("api"))
+    monkeypatch.setattr(rl, "setup_environment", lambda paths: None)
+    monkeypatch.setattr(rl.demarrage, "load_secondary", lambda *a, **k: order.append("secondaires"))
     monkeypatch.setattr(rl, "Server", FakeServer)
+    monkeypatch.setattr(rl, "AppWindow", Window)
+    monkeypatch.setattr(rl, "UpdateCheck", Updates)
     monkeypatch.setattr(rl, "ApiClient", lambda url: Client(200, {"running": False}))
     monkeypatch.setattr(rl, "handle_update", lambda *a: order.append("maj") or False)
     monkeypatch.setattr(
         rl, "start_backup_after_window", lambda *a, **k: order.append("sauvegarde-differee")
     )
     monkeypatch.setattr(rl, "maybe_backup", lambda *a: order.append("sauvegarde-immediate"))
-    monkeypatch.setattr(rl, "open_window", lambda *a: order.append("fenetre"))
     monkeypatch.setattr(rl, "wait_for_operations", lambda c: order.append("attente"))
     args = rl.parse_args(["--data-dir", str(tmp_path), "--frontend-dir", str(frontend)])
     paths = rl.Paths(tmp_path)
     paths.ensure()
     assert rl.run(args, paths) == 0
-    assert order == ["maj", "sauvegarde-differee", "fenetre", "attente", "arret"]
+    assert order == [
+        "serveur", "fenetre", "recherche-maj", "api", "secondaires",
+        "sauvegarde-differee", "maj", "attente", "fenetre-fermee", "arret",
+    ]
 
 
 def test_close_waits_for_background_backup(monkeypatch):

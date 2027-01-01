@@ -24,7 +24,6 @@ import secrets
 import uuid
 from typing import Any
 
-from authlib.integrations.flask_client import OAuth
 from flask import current_app
 
 from ..single_tree import is_single_tree
@@ -53,6 +52,15 @@ from .const import (
 
 
 logger = logging.getLogger(__name__)
+
+
+# RACINES: authlib n'est chargé que si OIDC sert (démarrage, ADR 0014)
+def OAuth(app):  # pylint: disable=invalid-name
+    """Create the authlib registry, importing authlib on first use."""
+    from authlib.integrations.flask_client import OAuth as AuthlibOAuth
+
+    return AuthlibOAuth(app)
+
 
 # Provider identifier for custom OIDC configurations
 PROVIDER_CUSTOM = "custom"

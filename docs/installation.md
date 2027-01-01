@@ -54,7 +54,7 @@ Après l'import d'un arbre, la personne de départ de l'arbre est choisie d'offi
 ## 4. Mises à jour
 
 ### Ce que voit l'utilisatrice
-À l'ouverture, si une nouvelle version est publiée : « Une mise à jour de Racines est disponible (version X). L'installer maintenant ? ». Si elle répond **Oui**, une fenêtre « Mise à jour de Racines » montre les cinq étapes, cochées une à une : connexion à GitHub, téléchargement (barre avec « 92 Mo sur 149 Mo (61 %) »), vérification de la signature, sauvegarde des arbres, installation. Si une étape échoue (par exemple disque plein pour la sauvegarde), elle passe en rouge, un message dit quoi faire et Racines s'ouvre normalement. Ensuite la fenêtre d'installation « Mise à jour de Racines » affiche sa barre sans poser de question, annonce « Installation terminée. Racines va se rouvrir tout seul dans un instant. », et Racines se rouvre. Captures : `docs/captures/mise-a-jour/`. Si elle répond **Non**, la question reviendra à la prochaine ouverture. Sans Internet, rien ne se passe.
+Racines s'ouvre sans attendre Internet. Si une nouvelle version est publiée, une question apparaît par-dessus la fenêtre : « Une mise à jour de Racines est disponible (version X). L'installer maintenant ? ». Si elle répond **Oui**, une fenêtre « Mise à jour de Racines » montre les cinq étapes, cochées une à une : connexion à GitHub, téléchargement (barre avec « 92 Mo sur 149 Mo (61 %) »), vérification de la signature, sauvegarde des arbres, installation. Si une étape échoue (par exemple disque plein pour la sauvegarde), elle passe en rouge, un message dit quoi faire et Racines s'ouvre normalement. Ensuite la fenêtre d'installation « Mise à jour de Racines » affiche sa barre sans poser de question, annonce « Installation terminée. Racines va se rouvrir tout seul dans un instant. », et Racines se rouvre. Captures : `docs/captures/mise-a-jour/`. Si elle répond **Non**, la question reviendra à la prochaine ouverture. Sans Internet, rien ne se passe.
 
 ### Clé de signature (une seule fois)
 Le lanceur n'installe que des mises à jour signées par la clé de Brice (ADR 0008). Sans le fichier `desktop/cle-mise-a-jour.pub` dans l'installateur, aucune mise à jour automatique n'est proposée.
@@ -106,9 +106,10 @@ Astuce : épingler *Assistance rapide* dans la barre des tâches de l'utilisatri
 
 | Symptôme | Que faire |
 |---|---|
-| L'icône ne fait rien / la fenêtre ne s'ouvre pas | Attendre 20 s (le premier lancement est plus long). Sinon lire `…\Racines\journaux\racines.log` (fin du fichier). |
+| L'icône ne fait rien / la fenêtre ne s'ouvre pas | L'écran de chargement doit apparaître en quelques secondes. Sinon lire `…\Racines\journaux\racines.log` (fin du fichier). |
 | Message « Racines n'a pas pu démarrer » | Le détail est dans `racines.log`. Causes fréquentes : disque plein, antivirus qui bloque `pythonw.exe`, dossier `arbre` déplacé. |
 | « Racines n'a pas pu ouvrir votre arbre » dans la fenêtre | Fermer la fenêtre et relancer Racines. Si cela persiste : `racines.log`. |
+| L'ouverture est lente | L'écran de chargement montre l'étape en cours. `racines.log` donne, à chaque lancement, « Écran de chargement affiché » et « Accueil affiché » en secondes après le clic, et la durée de chaque étape. « Modules lus un par un » signale un `app\modules.paquet` absent ou abîmé : réinstaller. |
 | Racines est déjà ouvert (deuxième double-clic) | Normal : la fenêtre déjà ouverte revient au premier plan ; aucun second Racines ne démarre (verrou `…\Racines\cache\run\racines.lock`, libéré tout seul à la fermeture ou après une coupure). |
 | Fenêtre fermée mais Racines semble encore tourner | Racines termine peut-être un import ou une sauvegarde (message « Racines termine… », 30 min au plus ; voir `racines.log`). Sinon : Gestionnaire des tâches > terminer `pythonw.exe` (un import interrompu est annulé en entier, ADR 0007). |
 | « Votre arbre est introuvable sur cet ordinateur » | Le dossier `…\Racines\arbre\<identifiant>` a disparu. Racines refuse de créer un arbre vide à sa place : restaurer le dossier, ou une sauvegarde. Si seul `racines.json` est perdu ou abîmé, Racines reprend tout seul l'arbre présent (copie `racines.json.bak`). |
@@ -131,7 +132,10 @@ Toutes les étapes doivent être « OK » ; le détail est dans `docs/captures/v
 
 Le menu « Fichier » (ouvrir, fermer, exporter, réunir deux arbres) a son propre scénario : `node desktop/e2e/fichier.mjs --python python`, captures dans `docs/captures/fichier/`.
 
+Le démarrage aussi : `node desktop/e2e/demarrage.mjs --python python` vérifie l'écran de chargement et mesure l'ouverture, captures dans `docs/captures/demarrage/`. Sous Windows, `desktop\e2e\demarrage_edge.py` fait la même chose avec la vraie fenêtre.
+
 ### Pour aller plus loin (Brice)
+- Essayer un fichier `.py` modifié à la main dans l'installation : supprimer son `.pyc` (dossier `__pycache__` voisin) et lancer avec la variable `RACINES_SANS_PAQUET=1` (ADR 0014).
 - Lancer à la main avec journal dans la console : `"%LOCALAPPDATA%\Programs\Racines\runtime\bin\python.exe" "%LOCALAPPDATA%\Programs\Racines\app\racines_launcher.py" --verbose`.
 - Options : `--headless` (sans fenêtre), `--no-update-check`, `--no-backup`, `--data-dir <dossier>` (autre dossier de données, utile pour essayer sans toucher au vrai arbre), `--port <n>`.
 - Racines n'écoute que sur `127.0.0.1` : rien n'est accessible depuis le réseau. La connexion sans mot de passe n'est acceptée que depuis ce PC, avec un secret renouvelé à chaque lancement.

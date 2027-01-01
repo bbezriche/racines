@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from io import BytesIO
-from typing import Any
-
-from fpdf import FPDF
+from typing import TYPE_CHECKING, Any
 
 from .text import FONT_FILES
+
+if TYPE_CHECKING:
+    from fpdf import FPDF
 
 FAMILY = "RacinesImpression"
 
@@ -29,6 +30,9 @@ def render_pdf(
     images: dict[str, bytes],
 ) -> bytes:
     """Le PDF des feuilles, texte sélectionnable et renvois cliquables."""
+    # chargé à l'usage : inutile au démarrage (ADR 0014)
+    from fpdf import FPDF
+
     pdf = FPDF(unit="mm", format=size)
     pdf.set_auto_page_break(False)
     pdf.set_margins(0, 0, 0)

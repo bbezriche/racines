@@ -48,6 +48,9 @@ SolidCompression=yes
 WizardStyle=modern
 ShowLanguageDialog=no
 CloseApplications=force
+; seul Python tient ces fichiers ouverts : sans ce filtre, Windows cherche qui
+; utilise chacun des 1 135 .exe et .dll (1 min 42 chez Brice, ADR 0014)
+CloseApplicationsFilter=pythonw.exe,python.exe
 RestartApplications=no
 LicenseFile={#SourceDir}\LICENCE-AGPL.txt
 
