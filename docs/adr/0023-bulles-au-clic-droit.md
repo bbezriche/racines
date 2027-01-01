@@ -17,6 +17,7 @@ Jusque-là, supprimer passait par le crayon puis la corbeille, et la question é
 6. **Une seule fenêtre de suppression**, pour le clic droit, le bouton de la fiche et la corbeille. Le serveur calcule les conséquences sur l'arbre réel : proches nommés, événements effacés, personnes coupées du reste, nouvelle personne de départ. Le bouton prêt à servir est « Annuler ».
 7. **La suppression se rattrape deux fois** : « Annuler » pendant trente secondes, qui remet aussi la personne de départ, et une sauvegarde faite juste avant. Sans sauvegarde, pas de suppression. Celle de moins de 15 minutes ressert, comme pour les réunions de fiches.
 8. **Les événements qui n'appartiennent qu'à la personne partent avec elle.** Gramps les laisserait seuls dans la base. Un mariage appartient au couple et reste ; les photos et les notes aussi.
+9. **Une seule requête à la fois écrit dans un arbre** (`api/write_lock.py`). Colorier deux bulles coup sur coup envoyait deux enregistrements en même temps, et SQLite en refusait un (« database is locked »). Le second attend maintenant la fin du premier, et relit la fiche après lui. Le verrou vaut pour tous les enregistrements de Racines et de Gramps Web, dans un seul processus : c'est le cas sur le PC.
 
 ## Conséquences
 - L'impression reprend aussi les couleurs des deux groupes dès que l'une des deux a été choisie ; sinon le papier reste blanc.
@@ -25,4 +26,4 @@ Jusque-là, supprimer passait par le crayon puis la corbeille, et la question é
 - La Roue et les Durées de vie n'ont pas de bulles : pas de clic droit.
 - Dans « Tout l'arbre », les cartes sont trop petites pour des lignes au choix : le petit texte y est dans l'encart et dans la fiche de droite.
 - Les couleurs sont écrites deux fois, dans `RacinesBubbleColors.js` et `bulles_couleurs.py` (pour le papier) ; un essai vérifie qu'elles sont les mêmes.
-- Essais : `tests/test_racines/test_bulles.py`, `test_suppression.py`, `test_printing.py`, `test/unit/racinesBubbles.test.js`, `desktop/e2e/bulles.mjs` (en CI).
+- Essais : `tests/test_racines/test_bulles.py`, `test_suppression.py`, `test_ecritures_simultanees.py`, `test_printing.py`, `test/unit/racinesBubbles.test.js`, `desktop/e2e/bulles.mjs` (en CI).

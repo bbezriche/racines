@@ -213,7 +213,12 @@ async function main() {
     );
 
     console.log("Toutes les certifiées, toutes les autres");
-    await api(page, "PUT", `/api/racines/people/${family.Lucien.handle}/certification`);
+    const certified = await api(
+      page,
+      "PUT",
+      `/api/racines/people/${family.Lucien.handle}/certification`
+    );
+    check(certified.status === 200, "certifier pendant qu’une couleur s’enregistre");
     await page.reload();
     await node("Lucien").waitFor();
     await until(
