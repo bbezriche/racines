@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Apprendre Racines en vidéo</title>
+<meta name="claude:search" content="Vidéos tutoriels en français du logiciel de généalogie Racines. On choisit une vidéo courte dans la liste, elle se lit en grand avec voix et sous-titres, et les points à retenir s'affichent dessous. Cours vidéo, mode d'emploi, aide pas à pas.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Inter;src:url(images/Inter.woff2);font-weight:100 900}
+:root{color-scheme:light dark;--fond:light-dark(#f1ece0,#161c19);--carte:light-dark(#fff,#212a26);--encre:light-dark(#1d2421,#eef1ec);--doux:light-dark(#56605b,#aeb9b2);--vert:light-dark(#2b5d4b,#8fd0b4);--surVert:light-dark(#fff,#10241c);--accent:light-dark(#b8461a,#ff9a6b);--trait:light-dark(#d9d2c1,#35413b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fond);color:var(--encre);font:18px/1.5 Inter,system-ui,sans-serif}
+.page{max-width:1500px;margin:auto;padding:24px max(16px,3vw) 64px;display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}
+h1{font-size:clamp(28px,3.2vw,42px);line-height:1.1;letter-spacing:-.02em;outline:none}
+video{display:block;width:100%;aspect-ratio:16/9;border-radius:16px;background:#e9e3d4;box-shadow:0 12px 32px #0002}
+video::cue{font-size:85%}
+.resume{color:var(--doux);font-size:19px;margin:8px 0 18px}
+.sous{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;text-align:left}
+.sous button{min-height:52px;padding:0 24px;border-radius:26px;font-weight:600;background:var(--vert);color:var(--surVert)}
+.sous button.clair{background:none;color:var(--vert);box-shadow:inset 0 0 0 2px var(--vert)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.retenir{margin-top:28px}
+.retenir h2{color:var(--vert);font-size:23px;margin-bottom:10px}
+.retenir ol{padding-left:1.4em;display:grid;gap:6px;font-size:19px}
+.retenir li::marker{color:var(--vert);font-weight:700}
+.liste{display:grid;gap:28px;align-content:start}
+.liste h2{font-size:20px;color:var(--vert);margin-bottom:8px}
+.liste ul{list-style:none;display:grid;gap:6px}
+.liste button{width:100%;display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center;padding:8px;border-radius:14px;background:none}
+.liste button:hover{background:var(--carte)}
+.liste button[aria-current=true]{background:var(--carte);box-shadow:0 0 0 3px var(--accent)}
+.liste img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block}
+.liste b{display:block;font-weight:600;line-height:1.25}
+.liste small{color:var(--doux);font-size:15px}
+.vue::before{content:"✓ ";color:var(--vert);font-weight:700}
+@media(min-width:1000px){.page{grid-template-columns:minmax(0,1fr) 400px;gap:44px}.lecteur{position:sticky;top:24px;align-self:start}.liste{max-height:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<main class="lecteur">
+  <h1 id="titre" tabindex="-1"></h1>
+  <p class="resume" id="resume"></p>
+  <video id="video" controls playsinline preload="metadata"></video>
+  <div class="sous">
+    <button id="suivante"></button>
+    <button id="revoir" class="clair">Revoir depuis le début</button>
+  </div>
+  <section class="retenir" id="retenir"><h2>À retenir</h2><ol id="points"></ol></section>
+</main>
+<nav class="liste" id="liste" aria-label="Toutes les vidéos"></nav>
+</div>
+<script>
+{
+const PARTIES = /*DONNEES*/[]
+const $ = id => document.getElementById(id)
+const el = (nom, props = {}, ...enfants) => {
+  const e = Object.assign(document.createElement(nom), props)
+  e.append(...enfants)
+  return e
+}
+const VIDEOS = PARTIES.flatMap(p => p.videos)
+const minutes = s => s < 60 ? `${s} secondes` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`
+let vues = []
+try { vues = JSON.parse(localStorage.getItem('racines-videos-vues')) || [] } catch { /* page sans mémoire */ }
+const video = $('video')
+const piste = video.addTextTrack('subtitles', 'Français', 'fr')
+piste.mode = 'showing'
+let courante = VIDEOS[0]
+const boutons = {}
+
+const marquer = () => {
+  for (const v of VIDEOS) {
+    boutons[v.id].setAttribute('aria-current', v === courante)
+    const vue = vues.includes(v.id)
+    const duree = boutons[v.id].querySelector('small')
+    duree.className = vue ? 'vue' : ''
+    duree.textContent = (vue ? 'Déjà vue, ' : '') + minutes(v.duree)
+  }
+}
+const choisir = (v, lire) => {
+  courante = v
+  $('titre').textContent = v.titre
+  $('resume').textContent = v.resume
+  $('points').replaceChildren(...v.retenir.map(t => el('li', {textContent: t})))
+  $('retenir').hidden = !v.retenir.length
+  const suite = VIDEOS[VIDEOS.indexOf(v) + 1]
+  $('suivante').hidden = !suite
+  if (suite) $('suivante').textContent = `Vidéo suivante : ${suite.titre}`
+  for (const c of [...(piste.cues ?? [])]) piste.removeCue(c)
+  for (const [de, a, texte] of v.paroles) piste.addCue(new VTTCue(de, a, texte))
+  video.poster = `images/${v.id}-titre.jpg`
+  video.src = `${v.id}.mp4`
+  marquer()
+  if (!lire) return
+  history.replaceState(null, '', `#${v.id}`)
+  $('titre').focus({preventScroll: true})
+  scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})
+  video.play().catch(() => {})
+}
+for (const p of PARTIES) {
+  $('liste').append(el('section', {}, el('h2', {textContent: p.nom}), el('ul', {}, ...p.videos.map(v => {
+    boutons[v.id] = el('button', {onclick: () => choisir(v, true)},
+      el('img', {src: `images/${v.id}.jpg`, alt: '', loading: 'lazy'}),
+      el('span', {}, el('b', {textContent: v.titre}), el('small')))
+    return el('li', {}, boutons[v.id])
+  }))))
+}
+$('suivante').onclick = () => choisir(VIDEOS[VIDEOS.indexOf(courante) + 1], true)
+$('revoir').onclick = () => { video.currentTime = 0; video.play().catch(() => {}) }
+video.addEventListener('ended', () => {
+  if (!vues.includes(courante.id)) vues.push(courante.id)
+  try { localStorage.setItem('racines-videos-vues', JSON.stringify(vues)) } catch { /* page sans mémoire */ }
+  marquer()
+})
+const demandee = () => VIDEOS.find(v => `#${v.id}` === location.hash)
+addEventListener('hashchange', () => demandee() && demandee() !== courante && choisir(demandee()))
+choisir(demandee() ?? VIDEOS[0])
+}
+</script>
+</body>
+</html>
