@@ -90,7 +90,7 @@ export const HELP_TEXTS = {
   ],
   'lieux-carte': [
     'Lieux sur la carte',
-    'Racines place les lieux dont il est sûr ; pour les autres, cliquez sur le bon endroit ou cherchez la commune. Les noms que vous avez écrits ne changent jamais, seule leur position sur la carte est ajoutée.',
+    'Racines met sur la carte les lieux dont il est sûr ; pour les autres, cliquez sur le bon endroit ou cherchez la commune. Les noms que vous avez écrits ne changent jamais, seule leur position est ajoutée.',
   ],
   imprimer: [
     'Imprimer une branche',

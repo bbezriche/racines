@@ -121,7 +121,7 @@ export class RacinesMapPlaces extends GrampsjsAppStateMixin(LitElement) {
     return html`
       <div role="status" aria-live="polite">
         ${this._busy
-          ? html`<p>${this._('Racines place vos lieux sur la carte…')}</p>`
+          ? html`<p>${this._('Racines met vos lieux sur la carte…')}</p>`
           : this._placed
           ? html`<p>
               <grampsjs-icon

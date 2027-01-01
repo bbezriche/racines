@@ -182,7 +182,7 @@ export class RacinesViewPlaces extends GrampsjsStaleDataMixin(GrampsjsView) {
         <h1 class="r-title">${this._('Lieux sur la carte')}</h1>
         <p class="r-lead">
           ${this._(
-            'Racines place lui-même les villes et villages de votre arbre. Quand un nom peut désigner plusieurs endroits, c’est à vous de choisir.'
+            'Racines met lui-même les villes et villages de votre arbre sur la carte. Quand un nom peut désigner plusieurs endroits, c’est à vous de choisir.'
           )}
         </p>
         <div role="status" aria-live="polite">
@@ -265,7 +265,7 @@ export class RacinesViewPlaces extends GrampsjsStaleDataMixin(GrampsjsView) {
           href="https://creativecommons.org/licenses/by/4.0/deed.fr"
           target="_blank"
           rel="noopener noreferrer"
-          >CC BY 4.0</a
+          >licence libre</a
         >).
       </p>
     `
