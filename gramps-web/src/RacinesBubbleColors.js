@@ -11,7 +11,7 @@ in test/unit/racinesBubbleColors.test.js.
 
 export const BUBBLE_COLORS = {
   or: {
-    label: 'Or',
+    label: 'Doré',
     light: {
       card: '#fdf0c4',
       border: '#d3a933',
