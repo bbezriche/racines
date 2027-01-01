@@ -7,65 +7,11 @@ import {html as staticHtml, unsafeStatic} from 'lit/static-html.js'
 import {sharedStyles} from '../SharedStyles.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 import {getViews} from '../plugins/registry.js'
-
-import '../views/GrampsjsViewPeople.js'
-import '../views/GrampsjsViewFamilies.js'
-import '../views/GrampsjsViewPlaces.js'
-import '../views/GrampsjsViewEvents.js'
-import '../views/GrampsjsViewReport.js'
-import '../views/GrampsjsViewReports.js'
-import '../views/GrampsjsViewSources.js'
-import '../views/GrampsjsViewCitations.js'
-import '../views/GrampsjsViewRepositories.js'
-import '../views/GrampsjsViewNotes.js'
-import '../views/GrampsjsViewMediaObjects.js'
-import '../views/GrampsjsViewChat.js'
-import '../views/GrampsjsViewExport.js'
-import '../views/GrampsjsViewImport.js'
-import '../views/GrampsjsViewPerson.js'
-import '../views/GrampsjsViewFamily.js'
-import '../views/GrampsjsViewPlace.js'
-import '../views/GrampsjsViewEvent.js'
-import '../views/GrampsjsViewSource.js'
-import '../views/GrampsjsViewTask.js'
-import '../views/GrampsjsViewTasks.js'
-import '../views/GrampsjsViewBlog.js'
-import '../views/GrampsjsViewBlogPost.js'
-import '../views/GrampsjsViewNotificationLog.js'
-import '../views/GrampsjsViewCitation.js'
-import '../views/GrampsjsViewDashboard.js'
-import '../views/GrampsjsViewRepository.js'
-import '../views/GrampsjsViewNote.js'
-import '../views/GrampsjsViewMedia.js'
-import '../views/GrampsjsViewSearch.js'
-import '../views/GrampsjsViewSettingsUser.js'
-import '../views/GrampsjsViewSysinfo.js'
-import '../views/GrampsjsViewSettingsPlugins.js'
-import '../views/GrampsjsViewAdminSettings.js'
-import '../views/GrampsjsViewUserManagement.js'
-import '../views/GrampsjsViewRecent.js'
-import '../views/GrampsjsViewRevisions.js'
-import '../views/GrampsjsViewRevision.js'
-import '../views/GrampsjsViewBookmarks.js'
-import '../views/GrampsjsViewDnaMatches.js'
-import '../views/GrampsjsViewYDna.js'
-import '../views/GrampsjsViewMap.js'
-import '../views/GrampsjsViewTree.js'
-import '../views/GrampsjsViewNewPerson.js'
-import '../views/GrampsjsViewNewFamily.js'
-import '../views/GrampsjsViewNewEvent.js'
-import '../views/GrampsjsViewNewPlace.js'
-import '../views/GrampsjsViewNewSource.js'
-import '../views/GrampsjsViewNewCitation.js'
-import '../views/GrampsjsViewNewRepository.js'
-import '../views/GrampsjsViewNewNote.js'
-import '../views/GrampsjsViewNewMedia.js'
-import '../views/GrampsjsViewNewTask.js'
-import '../views/GrampsjsViewNewBlogPost.js'
-import '../views/GrampsjsViewHelp.js'
-import '../views/GrampsjsViewTimeline.js'
-// RACINES: the Racines pages
+import {fireEvent} from '../util.js'
+// RACINES: les écrans sont importés par RacinesSecondaryPages.js, après
+// l'accueil (ADR 0014) ; seul celui de l'accueil l'est d'emblée
 import {renderRacinesPages} from '../RacinesPages.js'
+import {loadPage} from '../RacinesPageLoader.js'
 
 class GrampsjsPages extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -127,6 +73,18 @@ class GrampsjsPages extends GrampsjsAppStateMixin(LitElement) {
         ></${tag}>
       `
     })
+  }
+
+  // RACINES: un écran demandé avant le chargement en arrière-plan
+  willUpdate() {
+    const page = this.appState?.path?.page
+    if (page && page !== this._requestedPage) {
+      this._requestedPage = page
+      loadPage(page).catch(error => {
+        this._requestedPage = undefined
+        fireEvent(this, 'grampsjs:error', {message: error.message})
+      })
+    }
   }
 
   render() {

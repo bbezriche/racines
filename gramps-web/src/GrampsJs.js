@@ -69,7 +69,8 @@ import './components/GrampsjsUndoTransaction.js'
 import './components/GrampsjsUpdateAvailable.js'
 import './components/GrampsjsUpgradeDb.js'
 import './components/GrampsjsObjectLink.js'
-import './components/GrampsjsObjectPreview.js'
+// RACINES: GrampsjsObjectPreview.js vient avec RacinesMainPages.js : il
+// importe toutes les fiches, et la carte
 import '@material/web/dialog/dialog.js'
 import {sharedStyles} from './SharedStyles.js'
 import {applyScheme, DEFAULT_PRIMARY, DEFAULT_SECONDARY} from './theme.js'
@@ -304,9 +305,15 @@ export class GrampsJs extends LitElement {
       <grampsjs-undo-transaction
         .appState="${this.appState}"
       ></grampsjs-undo-transaction>
-      <grampsjs-update-available
-        @pwa-update-available="${this._handleUpdateAvailable}"
-      ></grampsjs-update-available>
+      ${
+        /* RACINES: sur le PC, pas de service worker, et les mises à jour
+           viennent du lanceur ; ce composant rechargeait la page */
+        isRacinesLocal()
+          ? ''
+          : html`<grampsjs-update-available
+              @pwa-update-available="${this._handleUpdateAvailable}"
+            ></grampsjs-update-available>`
+      }
       <grampsjs-object-preview
         .appState="${this.appState}"
       ></grampsjs-object-preview>
@@ -1232,6 +1239,7 @@ export class GrampsJs extends LitElement {
   }
 
   updated(changed) {
+    this._announceShown()
     if (changed.has('appState')) {
       this._applyDocumentLanguage()
     }
@@ -1482,6 +1490,21 @@ export class GrampsJs extends LitElement {
     }
     e.preventDefault()
     e.stopPropagation()
+  }
+
+  // RACINES: retire l'écran de chargement du lanceur (ADR 0014) dès que
+  // l'accueil, ou un écran d'erreur, est à l'écran
+  _announceShown() {
+    const waiting =
+      this.loadingState === LOADING_STATE_INITIAL ||
+      (this.loadingState === LOADING_STATE_READY && !this._metadataConfirmed)
+    if (this._shownAnnounced || waiting) {
+      return
+    }
+    this._shownAnnounced = true
+    this.updateComplete.then(() =>
+      requestAnimationFrame(() => fireEvent(window, 'racines:affiche'))
+    )
   }
 
   setPermissions() {
