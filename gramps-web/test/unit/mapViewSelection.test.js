@@ -1,6 +1,7 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {render} from 'lit'
 
+import {saveMapViewport} from '../../src/api.js'
 import {GrampsjsViewMap} from '../../src/views/GrampsjsViewMap.js'
 import {WIKIDATA_LAYER_HANDLE} from '../../src/components/GrampsjsMapWikidataLayer.js'
 
@@ -759,11 +760,28 @@ describe('map view: loading places', () => {
     const {view, map} = makeView()
     view._getPlaces = vi.fn().mockResolvedValue({data: PLACES})
     await view._fetchPlaces()
-    expect(map.jumpTo).toHaveBeenCalledWith(
-      expect.any(Number),
-      expect.any(Number),
-      6
+    // RACINES: the places are all in view, instead of a fixed zoom
+    expect(map.fitBounds).toHaveBeenCalledWith(
+      [
+        [8.7, 49.4],
+        [13.4, 52.5],
+      ],
+      expect.anything()
     )
+  })
+
+  it('shows the places that have just found their position', async () => {
+    const {view, map} = makeView()
+    saveMapViewport(20, 0, 2)
+    view._getPlaces = vi.fn().mockResolvedValue({data: PLACES})
+    await view._fetchPlaces()
+    expect(map.fitBounds).not.toHaveBeenCalled()
+    view._handlePlacesLocated()
+    await view._fetchPlaces()
+    expect(map.fitBounds).toHaveBeenCalledOnce()
+    // and only once: afterwards the map stays where she put it
+    await view._fetchPlaces()
+    expect(map.fitBounds).toHaveBeenCalledOnce()
   })
 
   it('does not move the map when a place is selected', async () => {
@@ -772,6 +790,7 @@ describe('map view: loading places', () => {
     view._getPlaces = vi.fn().mockResolvedValue({data: PLACES})
     await view._fetchPlaces()
     expect(map.jumpTo).not.toHaveBeenCalled()
+    expect(map.fitBounds).not.toHaveBeenCalled()
   })
 
   it('fits a selected person only once as the initial event and place data arrive', async () => {

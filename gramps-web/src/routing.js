@@ -140,6 +140,7 @@ export const PAGE_TITLES = {
   ouvrir: 'Ouvrir un fichier',
   reunir: 'Réunir deux arbres',
   doublons: 'Doublons possibles',
+  'lieux-carte': 'Lieux sur la carte',
   sauvegardes: 'Sauvegardes',
   'plus-outils': "Plus d'outils",
   imprimer: 'Imprimer une branche',

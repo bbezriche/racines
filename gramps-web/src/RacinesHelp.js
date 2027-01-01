@@ -77,6 +77,14 @@ export const HELP_TEXTS = {
     'Doublons possibles',
     'Racines repère les personnes saisies deux fois. Pour chaque paire, dites si c’est la même personne : Racines réunit alors les deux fiches, après une sauvegarde.',
   ],
+  map: [
+    'Carte',
+    'Les villes et villages de votre arbre se placent tout seuls sur la carte : cliquez sur un point pour voir ce qui s’y est passé. Si un nom laisse un doute, le bouton « à vérifier » vous demande où il se trouve.',
+  ],
+  'lieux-carte': [
+    'Lieux sur la carte',
+    'Racines place les lieux dont il est sûr ; pour les autres, cliquez sur le bon endroit ou cherchez la commune. Les noms que vous avez écrits ne changent jamais, seule leur position sur la carte est ajoutée.',
+  ],
   imprimer: [
     'Imprimer une branche',
     'Choisissez une personne, puis ses ancêtres ou ses descendants. À droite, vous voyez les pages telles qu’elles sortiront de l’imprimante. « Générations par page » règle ce que montre chaque feuille : quand la branche continue, la case indique la page où trouver la suite. Les personnes vivantes sont masquées, sauf si vous en décidez autrement.',

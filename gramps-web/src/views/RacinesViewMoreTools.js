@@ -24,6 +24,7 @@ import {
   mdiFileDocumentOutline,
   mdiCogOutline,
   mdiMapMarkerPath,
+  mdiMapMarkerCheckOutline,
   mdiViewDashboardOutline,
   mdiPrinterOutline,
 } from '@mdi/js'
@@ -43,6 +44,12 @@ export const MORE_TOOLS = [
         mdiAccountMultipleCheckOutline,
         'Doublons possibles',
         'Retrouver les personnes en double',
+      ],
+      [
+        '/lieux-carte',
+        mdiMapMarkerCheckOutline,
+        'Lieux sur la carte',
+        'Vérifier où sont les villes et villages',
       ],
     ],
   },

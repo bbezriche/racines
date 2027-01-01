@@ -630,6 +630,9 @@ export class RacinesViewImport extends GrampsjsView {
         <md-filled-button href="/tree"
           >${this._('Voir mon arbre')}</md-filled-button
         >
+        <md-text-button href="/map"
+          >${this._('Voir les lieux sur la carte')}</md-text-button
+        >
         <md-text-button href="/doublons"
           >${this._('Chercher les doublons')}</md-text-button
         >

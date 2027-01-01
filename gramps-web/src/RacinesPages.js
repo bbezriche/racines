@@ -46,6 +46,11 @@ export function renderRacinesPages(pages) {
       ?active=${page === 'doublons'}
       .appState="${appState}"
     ></racines-view-duplicates>
+    <racines-view-places
+      class="page"
+      ?active=${page === 'lieux-carte'}
+      .appState="${appState}"
+    ></racines-view-places>
     <racines-view-backups
       class="page"
       ?active=${page === 'sauvegardes'}

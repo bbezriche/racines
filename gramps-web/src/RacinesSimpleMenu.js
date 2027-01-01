@@ -35,6 +35,7 @@ import './components/GrampsjsTooltip.js'
 export const MORE_TOOLS_PAGES = [
   'plus-outils',
   'doublons',
+  'lieux-carte',
   'importer',
   'arbres',
   'ouvrir',
