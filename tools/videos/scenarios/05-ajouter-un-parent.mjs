@@ -17,17 +17,13 @@ export default {
     })
     await v.etape('Cliquez sur « Arbre »', 'Dans le menu de gauche, cliquez sur Arbre.', () => v.clic(menu(page, 'tree')))
     await v.etape('Cliquez sur le crayon, en bas à droite', 'En bas à droite, cliquez sur le crayon.', () => v.clic(crayon(page)))
-    await v.etape('Cliquez sur le « + » de l’enfant', 'Cliquez sur le petit plus de Jeanne.', async () =>
-      v.clic(await carte(page, 'Jeanne', true), {zoom: 1.8}))
+    await v.etape('Cliquez sur le petit « + », à droite de l’enfant', 'Les parents sont toujours à droite. Cliquez sur le petit plus, à droite de Jeanne.', async () =>
+      v.clic(await carte(page, 'Jeanne', 'ancestors'), {zoom: 1.8}))
     await v.etape('Sur la ligne « Père », cliquez sur « + »', 'Sur la ligne Père, cliquez sur le signe plus. Pour une mère, ce serait la ligne Mère.', () =>
       v.clic(ligneFamille(page, 'Père'), {zoom: 1.8}))
     await v.etape('Écrivez son prénom et son nom', 'Écrivez son prénom, puis son nom de famille.', async () => {
       await v.taper(champ(page, 'Prénom'), 'Gaston')
       await v.taper(champ(page, 'Nom'), 'Tilleux')
-    })
-    await v.etape('Choisissez « Masculin » ou « Féminin »', 'Dans la case Genre, choisissez Masculin.', async () => {
-      await v.clic(page.locator('md-filled-select').filter({visible: true}).first())
-      await v.clic(texte(page, 'Masculin', {exact: true}))
     })
     await v.etape('Date pas sûre ? Choisissez « Vers »', 'Vous n’êtes pas sûr de la date ? Cliquez sur Vers, puis écrivez seulement l’année.', async () => {
       await v.defilerVers(champ(page, 'Année'), {y: 400, sur: [640, 420]})
@@ -40,9 +36,9 @@ export default {
       await v.entourer(null)
     }, {compte: false})
     await v.etape('Fermez avec la croix, en haut à gauche', 'Pour terminer, cliquez sur la croix, en haut.', () => v.clic(boutonCroix(page)))
-    v.retenir('À retenir. Partez toujours de l’enfant. Crayon, petit plus, puis ligne Père ou ligne Mère. Et quand une date n’est pas sûre, choisissez Vers.', [
+    v.retenir('À retenir. Partez toujours de l’enfant. Le crayon, le petit plus à droite, puis ligne Père ou ligne Mère. Et quand une date n’est pas sûre, choisissez Vers.', [
       '« Arbre », puis le crayon',
-      'Le « + » de l’enfant',
+      'Le petit « + », à droite de l’enfant',
       'Ligne « Père » ou « Mère », signe « + »',
       'Date pas sûre : « Vers »',
     ])

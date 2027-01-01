@@ -1,4 +1,4 @@
-import {menu, texte, crayon, champ, vert, boutonCroix} from '../lib/gestes.mjs'
+import {menu, texte, crayon, champ, vert, carte, boutonCroix} from '../lib/gestes.mjs'
 
 export default {
   titre: 'Corriger ou compléter une fiche',
@@ -46,6 +46,15 @@ export default {
       await v.clic(vert(page, 'Enregistrer'))
     })
     await v.etape('Fermez avec la croix, en haut à gauche', 'Pour terminer, cliquez sur la croix, en haut. Tout est déjà enregistré.', () => v.clic(boutonCroix(page)))
+    await v.etape('Depuis l’arbre : le « + », puis « Modifier la fiche »', 'Vous êtes dans l’arbre ? Cliquez sur le crayon, puis sur le plus dans le coin de la personne, et sur : Modifier la fiche. C’est le même écran.', async () => {
+      await v.voir(async () => {
+        await menu(page, 'tree').click()
+        await page.waitForTimeout(1500)
+      })
+      await v.clic(crayon(page))
+      await v.clic(await carte(page, 'Claire', true), {zoom: 1.8})
+      await v.clic(page.locator('#edit-person').filter({visible: true}).first(), {zoom: 1.6})
+    }, {compte: false})
     v.retenir('À retenir. Le crayon permet de modifier. On choisit une ligne, puis le petit crayon pour la corriger. Et le signe plus en ajoute une nouvelle.', [
       'Le crayon, en bas à droite, permet de modifier',
       'Une ligne, puis le petit crayon : corriger',
