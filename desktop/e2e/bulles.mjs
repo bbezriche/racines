@@ -7,7 +7,8 @@ le vrai lanceur, sur une famille inventée (les Valombre des vidéos).
 
 Vérifie : changer la couleur d'une bulle, à la souris et au clavier ; modifier
 ce qu'elle dit sans quitter l'arbre ; choisir ce que toutes les bulles
-affichent ; les mêmes couleurs dans « Tout l'arbre » et sur papier ; supprimer
+affichent ; donner une couleur à toutes les bulles certifiées, et une autre à
+toutes les autres ; les mêmes couleurs dans « Tout l'arbre » et sur papier ; supprimer
 une personne depuis l'arbre, depuis sa fiche et depuis la corbeille, avec ses
 conséquences, et l'annuler ; un aller-retour GEDCOM. Environ une minute.
 */
@@ -35,6 +36,9 @@ const COLORS = {
   bleu: "rgb(219, 232, 251)",
   rose: "rgb(251, 221, 232)",
   vert: "rgb(220, 240, 211)",
+  violet: "rgb(233, 224, 250)",
+  turquoise: "rgb(208, 239, 238)",
+  or: "rgb(253, 240, 196)",
 };
 
 function check(condition, message) {
@@ -123,6 +127,16 @@ async function main() {
       });
       return response.status;
     }, text);
+  const pixels = (rgb) =>
+    page.locator("racines-view-full-tree #page").evaluate((canvas, [r, g, b]) => {
+      const { data } = canvas
+        .getContext("2d")
+        .getImageData(0, 0, canvas.width, canvas.height);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i] === r && data[i + 1] === g && data[i + 2] === b) n += 1;
+      return n;
+    }, rgb.match(/\d+/g).map(Number));
   const dialog = visible("racines-delete-person md-dialog");
 
   const undo = async () => {
@@ -195,7 +209,101 @@ async function main() {
     await menu.locator('[data-color=""]').click();
     await until(
       async () => (await card("Claire")).fill === plain.fill,
-      "« D’origine » retire la couleur"
+      "« Comme les autres » retire la couleur"
+    );
+
+    console.log("Toutes les certifiées, toutes les autres");
+    await api(page, "PUT", `/api/racines/people/${family.Lucien.handle}/certification`);
+    await page.reload();
+    await node("Lucien").waitFor();
+    await until(
+      async () => (await card("Lucien")).fill === COLORS.or,
+      "une bulle certifiée est dorée"
+    );
+    await rightClick("Claire");
+    check(
+      !(await menu.locator('#plain [data-key="or"]').count()),
+      "les non certifiées ne peuvent pas prendre la couleur des certifiées"
+    );
+    await menu.locator('#plain [data-key="violet"]').click();
+    await until(
+      async () =>
+        (await card("Claire")).fill === COLORS.violet &&
+        (await card("Émile")).fill === COLORS.violet,
+      "toutes les non certifiées deviennent violettes"
+    );
+    check(
+      (await card("Lucien")).fill === COLORS.or &&
+        (await card("Michel")).fill === COLORS.bleu &&
+        (await card("Jeanne")).fill === COLORS.rose,
+      "la certifiée et les bulles coloriées une par une gardent leur couleur"
+    );
+    await rightClick("Lucien");
+    check(
+      !(await menu.locator('#certified [data-key="violet"]').count()),
+      "les certifiées ne peuvent pas prendre celle des autres"
+    );
+    await shoot("13-couleurs-communes");
+    await menu.locator('#certified [data-key="turquoise"]').click();
+    await until(
+      async () => (await card("Lucien")).fill === COLORS.turquoise,
+      "les certifiées prennent une autre couleur"
+    );
+    await page.mouse.move(700, 5);
+    await shoot("14-deux-couleurs");
+    await page.reload();
+    await node("Lucien").waitFor();
+    await until(
+      async () =>
+        (await card("Lucien")).fill === COLORS.turquoise &&
+        (await card("Claire")).fill === COLORS.violet,
+      "les deux couleurs sont gardées"
+    );
+    await page
+      .locator("md-filled-tonal-button.racines-customize", {
+        hasText: "Personnaliser",
+      })
+      .filter({ visible: true })
+      .click();
+    const common = visible("racines-tree-style racines-plain-color");
+    check(
+      (await common.locator('[aria-checked="true"]').textContent()).includes("Violet"),
+      "« Personnaliser » les montre aussi"
+    );
+    await common.scrollIntoViewIfNeeded();
+    await shoot("15-personnaliser");
+    await page.keyboard.press("Escape");
+    await go(`/imprimer/${claire}/ancetres`);
+    const onPaper = (rgb) =>
+      page.locator("racines-view-print .sheet rect").evaluateAll(
+        (all, color) => all.filter((r) => getComputedStyle(r).fill === color).length,
+        rgb
+      );
+    await until(
+      async () =>
+        (await onPaper(COLORS.turquoise)) === 1 && (await onPaper(COLORS.rose)) === 1,
+      "sur papier, la certifiée et la bulle rose ont leur couleur"
+    );
+    check((await onPaper(COLORS.violet)) > 2, "et les autres la leur");
+    await go("/arbre-complet");
+    await page.locator("racines-view-full-tree #search").waitFor();
+    await until(
+      async () =>
+        (await pixels(COLORS.violet)) > 2000 &&
+        (await pixels(COLORS.turquoise)) > 1000,
+      "« Tout l’arbre » a les deux couleurs"
+    );
+    await shoot("16-tout-l-arbre-deux-couleurs");
+    await go(`/tree/ancestor/${claire}`);
+    await rightClick("Claire");
+    await menu.locator('#plain [data-key=""]').click();
+    await rightClick("Lucien");
+    await menu.locator('#certified [data-key="or"]').click();
+    await until(
+      async () =>
+        (await card("Claire")).fill === plain.fill &&
+        (await card("Lucien")).fill === COLORS.or,
+      "les couleurs de départ reviennent"
     );
 
     console.log("Ce que dit une bulle");
@@ -279,16 +387,6 @@ async function main() {
     const view = page.locator("racines-view-full-tree");
     await view.locator("#search").waitFor();
     await page.waitForTimeout(700);
-    const pixels = (rgb) =>
-      view.locator("#page").evaluate((canvas, [r, g, b]) => {
-        const { data } = canvas
-          .getContext("2d")
-          .getImageData(0, 0, canvas.width, canvas.height);
-        let n = 0;
-        for (let i = 0; i < data.length; i += 4)
-          if (data[i] === r && data[i + 1] === g && data[i + 2] === b) n += 1;
-        return n;
-      }, rgb.match(/\d+/g).map(Number));
     check((await pixels(COLORS.bleu)) > 1000, "la bulle bleue y est bleue");
     await view.locator("#search").fill("Berthe");
     await view.locator("#result-0").click();

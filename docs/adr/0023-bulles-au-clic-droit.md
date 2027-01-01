@@ -10,6 +10,7 @@ Jusque-là, supprimer passait par le crayon puis la corbeille, et la question é
 ## Décision
 1. **La couleur et le petit texte sont deux attributs de la personne**, comme la certification (ADR 0020) : ils suivent la fiche dans les sauvegardes, les exports, la réunion d'arbres et l'historique. L'attribut contient la clé d'une couleur (« bleu »), jamais sa valeur : elle suit le thème clair ou sombre. Les deux sont cachés dans la fiche.
 2. **Les huit couleurs sont celles de la certification.** Celle des fiches certifiées n'est pas proposée. Une couleur choisie à la main passe devant elle sur la carte, mais le sceau et le bord restent : une fiche certifiée se reconnaît toujours. Une carte grisée par le filtre des arbres réunis n'est pas colorée.
+   **Chaque groupe a aussi sa couleur commune** : les certifiées (le réglage `racinesCertifiedColor` de l'ADR 0020, doré au départ) et les autres (`racinesPlainColor`, sans couleur au départ). Chaque groupe se voit proposer toutes les couleurs sauf celle de l'autre : un badge ne doit jamais devenir invisible de loin. Une fiche « à revérifier » est dans le second groupe. Ce sont des réglages de l'appareil, pas des données de l'arbre. L'ordre est : la couleur de la personne, puis celle de son groupe.
 3. **Ce que les bulles affichent est un réglage commun à toutes.** Des bulles de contenus différents se compareraient mal. Toutes ont la hauteur de la plus remplie, pour que les générations restent alignées. Un lieu est réduit à sa commune.
 4. **Un clic droit demande, l'écran répond.** La bulle envoie l'événement `racines:bubble-menu` ; un écran qui a le menu le prend, ailleurs le clic droit du navigateur reste. Le même menu s'ouvre au clavier (`Maj + F10` ou la touche Menu) sur la personne choisie, et par un bouton dans « Tout l'arbre ».
 5. **Modifier se fait en une seule opération** (`/essentials`) : nom, petit texte, naissance et décès, tout ou rien. Seul ce qui a changé est envoyé ; un baptême qui remplace une naissance inconnue n'est pas pris pour elle.
@@ -18,6 +19,7 @@ Jusque-là, supprimer passait par le crayon puis la corbeille, et la question é
 8. **Les événements qui n'appartiennent qu'à la personne partent avec elle.** Gramps les laisserait seuls dans la base. Un mariage appartient au couple et reste ; les photos et les notes aussi.
 
 ## Conséquences
+- L'impression reprend aussi les couleurs des deux groupes dès que l'une des deux a été choisie ; sinon le papier reste blanc.
 - L'impression d'une branche reprend les couleurs, sauf pour une « Personne vivante » masquée.
 - Un export qui masque les personnes vivantes ne contient pas leur couleur ni leur petit texte.
 - La Roue et les Durées de vie n'ont pas de bulles : pas de clic droit.
