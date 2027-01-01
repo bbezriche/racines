@@ -7,6 +7,7 @@ import {html, css} from 'lit'
 import '@material/web/switch/switch.js'
 import {
   mdiAccountMultipleCheckOutline,
+  mdiCheckDecagramOutline,
   mdiFamilyTree,
   mdiFileImportOutline,
   mdiFolderMultipleOutline,
@@ -43,6 +44,12 @@ export const MORE_TOOLS = [
         mdiAccountMultipleCheckOutline,
         'Doublons possibles',
         'Retrouver les personnes en double',
+      ],
+      [
+        '/certifiees',
+        mdiCheckDecagramOutline,
+        'Fiches certifiées',
+        'Certifier les fiches « OK », choisir la couleur',
       ],
     ],
   },

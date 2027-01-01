@@ -1,5 +1,5 @@
 /*
-The certification on the page of a person: the gold band of a certified fiche,
+The certification on the page of a person: the coloured band of a certified fiche,
 the button that certifies it, and the question asked when something changed
 since.
 */
@@ -175,7 +175,7 @@ class RacinesCertificationBadge extends GrampsjsAppStateMixin(LitElement) {
     }
     fireEvent(this, 'grampsjs:notification', {
       message: certified
-        ? this._('Fiche certifiée : elle est dorée dans l’arbre.')
+        ? this._('Fiche certifiée : le sceau est dans l’arbre.')
         : this._('Badge retiré.'),
     })
     // The button that had the focus is gone
