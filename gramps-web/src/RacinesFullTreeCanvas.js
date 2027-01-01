@@ -179,6 +179,17 @@ export function routeLinks(links, routes) {
   return [...lines]
 }
 
+// The lines between `people`: those of couples who are all among them, and
+// those from one of them to a child who is too
+export function linksAmong(links, people) {
+  return links.filter(({child, people: couple}) =>
+    child === undefined
+      ? couple.every(id => people.has(id))
+      : people.has(child) &&
+        (!couple.length || couple.some(id => people.has(id)))
+  )
+}
+
 // Colours of the lines, one family after the other, so that neighbours can be
 // told apart where they cross
 const LINE_COLORS = {
@@ -206,6 +217,8 @@ export function readPalette(element) {
     border: read('var(--md-sys-color-outline-variant)', '#d8d5ce'),
     primary: read('var(--md-sys-color-primary)', '#2e5e4e'),
     onPrimary: read('var(--md-sys-color-on-primary)', '#ffffff'),
+    // what belongs to a tree that is not shown
+    grey: dark ? '#6d7370' : '#a9aca9',
     background: read('var(--md-sys-color-surface)', '#f8f7f4'),
     sex: {
       M: read('var(--color-boy)', '#4f8a73'),
@@ -273,6 +286,11 @@ export class FullTreeCanvas {
     this._layout = null
     this._index = null
     this._highlight = null
+    // The people to show in colour, null for everybody, and their lines
+    this._shown = null
+    this._shownPaths = []
+    this._related = null
+    this._routes = []
     this._chosen = []
     this._home = -1
     this._hover = -1
@@ -395,6 +413,8 @@ export class FullTreeCanvas {
     this._hover = -1
     this._family = null
     this._paths = this._linePaths(layout.links)
+    this._shown = null
+    this._shownPaths = []
     this._overview = null
     this._updateExtent()
     if (this._whole) this.showAll()
@@ -444,25 +464,51 @@ export class FullTreeCanvas {
   // `routeLinks`) above all. Nobody is chosen without `ids`.
   select(ids, related = null, routes = []) {
     this._chosen = ids
+    this._related = related
+    this._routes = routes
+    this._updateHighlight()
+  }
+
+  _updateHighlight() {
+    const {
+      _chosen: ids,
+      _related: related,
+      _routes: routes,
+      _shown: shown,
+    } = this
     this._highlight = null
     if (ids.length && related && this._layout) {
       const {links} = this._layout
-      const lit = links.filter(
-        item =>
-          (item.child === undefined || related.has(item.child)) &&
-          item.people.some(p => related.has(p)) &&
-          (item.child !== undefined || item.people.every(p => related.has(p)))
-      )
+      const lit = shown
+        ? new Set([...related].filter(id => shown.has(id)))
+        : related
       this._highlight = {
+        // Who was chosen and the way between them stay in colour, even from
+        // a tree that is greyed
         people: new Set([
-          ...related,
+          ...lit,
+          ...ids,
           ...routes.flatMap(steps => steps.map(step => step.id)),
         ]),
-        paths: this._linePaths(lit),
+        paths: this._linePaths(
+          linksAmong(links, lit).filter(item => item.people.length)
+        ),
         route: this._linePaths(routeLinks(links, routes)),
       }
     }
     this.draw()
+  }
+
+  // Shows only `people` in colour, the others and their lines in grey, or
+  // everybody in colour with null
+  setShown(people) {
+    this._shown = people
+    this._shownPaths =
+      people && this._layout
+        ? this._linePaths(linksAmong(this._layout.links, people))
+        : []
+    this._overview = null
+    this._updateHighlight()
   }
 
   resize(width, height) {
@@ -748,11 +794,19 @@ export class FullTreeCanvas {
     const scales = marksOf(this._visibleScales(), MARK_SPACE / k)
     this._drawTimeLines(ctx, scales)
     ctx.setTransform(ratio * k, 0, 0, ratio * k, ratio * x, ratio * y)
-    const {_highlight: highlight, _family: family} = this
-    this._drawLines(ctx, this._paths, k, highlight ? 0.22 : 1)
-    if (highlight) this._drawLines(ctx, highlight.paths, k, 1, 1.8)
+    const {_highlight: highlight, _family: family, _shown: shown} = this
+    if (shown) {
+      this._drawLines(ctx, this._paths, k, 0.3, {color: palette.grey})
+    }
+    this._drawLines(
+      ctx,
+      shown ? this._shownPaths : this._paths,
+      k,
+      highlight ? 0.22 : 1
+    )
+    if (highlight) this._drawLines(ctx, highlight.paths, k, 1, {strength: 1.8})
     if (highlight?.route.length) this._drawRoute(ctx, highlight.route, k)
-    if (family) this._drawLines(ctx, family.paths, k, 1, 2.6)
+    if (family) this._drawLines(ctx, family.paths, k, 1, {strength: 2.6})
     this._drawTitles(ctx, k)
 
     const [x1, y1] = this.transform.invert([0, 0])
@@ -760,13 +814,12 @@ export class FullTreeCanvas {
     const level = detailLevel(k)
     const cards = this._index.within(x1, y1, x2, y2)
     for (const card of cards) {
-      const faded =
-        highlight &&
-        !highlight.people.has(card.id) &&
-        card.id !== this._hover &&
-        !family?.people.has(card.id)
-      ctx.globalAlpha = faded ? 0.28 : 1
-      this._drawCard(ctx, card, k, level)
+      const near = card.id === this._hover || family?.people.has(card.id)
+      const lit = highlight?.people.has(card.id)
+      const grey = shown && !shown.has(card.id) && !lit && !near
+      const faded = highlight && !lit && !near
+      ctx.globalAlpha = grey || faded ? 0.28 : 1
+      this._drawCard(ctx, card, k, level, grey)
     }
     ctx.globalAlpha = 1
     const ring = (id, strong) => {
@@ -786,14 +839,14 @@ export class FullTreeCanvas {
     this._drawOverview(ratio)
   }
 
-  _drawLines(ctx, paths, k, alpha, strength = 1) {
+  _drawLines(ctx, paths, k, alpha, {strength = 1, color: one} = {}) {
     // At least a hair on the screen, whatever the zoom
     const width = strength * Math.max(1.6, 0.7 / k)
     ctx.lineWidth = width
     ctx.lineJoin = 'round'
     ctx.globalAlpha = alpha
     for (const {color, dashed, path} of paths) {
-      ctx.strokeStyle = this._palette.lines[color]
+      ctx.strokeStyle = one ?? this._palette.lines[color]
       ctx.setLineDash(dashed ? [width * 5, width * 3] : [])
       ctx.stroke(path)
     }
@@ -1002,11 +1055,17 @@ export class FullTreeCanvas {
     return lines
   }
 
-  _drawCard(ctx, card, k, level) {
+  _cardColor(id, grey) {
+    const {sex, grey: none} = this._palette
+    return grey ? none : sex[this._sex(id)] ?? sex.U
+  }
+
+  _drawCard(ctx, card, k, level, grey = false) {
     const {x, y, id} = card
     const palette = this._palette
-    const color = palette.sex[this._sex(id)] ?? palette.sex.U
-    const state = this._certification(id)
+    const color = this._cardColor(id, grey)
+    // A card greyed by the filter is not gold
+    const state = grey ? '' : this._certification(id)
     const certified = state === CERTIFIED
     if (level.name === 'blocks') {
       ctx.fillStyle = color
@@ -1150,12 +1209,15 @@ export class FullTreeCanvas {
       still.height = h
       const ctx = still.getContext('2d')
       ctx.setTransform(ratio * k, 0, 0, ratio * k, ratio * x, ratio * y)
-      this._drawLines(ctx, this._paths, k, 0.25)
+      const shown = this._shown
+      this._drawLines(ctx, shown ? this._shownPaths : this._paths, k, 0.25)
       for (const card of this._layout.cards) {
-        ctx.fillStyle =
-          this._palette.sex[this._sex(card.id)] ?? this._palette.sex.U
+        const grey = shown && !shown.has(card.id)
+        ctx.globalAlpha = grey ? 0.28 : 1
+        ctx.fillStyle = this._cardColor(card.id, grey)
         ctx.fillRect(card.x, card.y, CARD_WIDTH, CARD_HEIGHT)
       }
+      ctx.globalAlpha = 1
       this._overview = still
     }
     const ctx = canvas.getContext('2d')

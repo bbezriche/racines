@@ -69,7 +69,16 @@ Les noms s'écrivent « LEFÈVRE Pierre » : le nom de famille en capitales, pui
 
 5. Posez la souris sur une personne, sans cliquer : une petite fiche s'ouvre avec ses dates, ses lieux, l'âge à son décès, son métier, ses parents, son conjoint et ses enfants. Les traits qui mènent à sa famille s'épaississent.
 
+La fiche de droite cache une partie de l'arbre ? Cliquez sur la petite flèche **⌃** en haut de la fiche : il ne reste que le nom, et la personne reste choisie. La même flèche la rouvre.
+
 Vous êtes perdue ? Cliquez sur **Tout voir** : l'arbre entier revient à l'écran. Pour quitter cette vue, cliquez sur **← Arbre**.
+
+### Voir un seul des deux arbres réunis
+Si votre arbre vient de **Réunir deux arbres…**, le nom des deux arbres de départ est en bas à gauche, chacun avec une case.
+- Les deux cases cochées : tout le monde est en couleur.
+- Une seule case cochée : l'autre arbre devient gris. Les personnes qui sont dans les deux arbres restent toujours en couleur.
+
+Rien n'est supprimé : recochez la case, et tout revient. La fiche d'une personne dit aussi de quel arbre elle vient. Une personne ajoutée après la réunion suit sa famille proche.
 
 ### Lire les années sur les côtés
 À gauche et à droite, une échelle donne les années de naissance, les plus anciennes en haut. Chaque ligne de l'arbre est une génération : les années indiquées sont donc celles du milieu de la ligne, pas celles de chacun. Quand la souris est sur une personne, son année de naissance exacte s'affiche sur l'échelle. Quand elle est sur l'échelle, Racines dit de quelle année à quelle année vont les naissances de cette ligne, et combien sont connues.

@@ -4,7 +4,8 @@
 des personnes de Gramps Web renverrait plusieurs mégaoctets pour un gros arbre
 (événements, notes, attributs…) ; ici, chaque personne n'a que ce qui
 s'affiche sur sa carte et au survol, et chaque famille que les identifiants de
-ses membres et son mariage.
+ses membres et son mariage. Si l'arbre vient d'une réunion, chaque personne dit
+aussi de quel arbre de départ elle vient.
 Les droits sont ceux de Gramps Web : une personne privée n'apparaît, ni
 elle ni ses liens, que pour un compte qui peut voir les fiches privées.
 """
@@ -36,10 +37,15 @@ from webargs import fields
 from webargs.flaskparser import use_args
 
 from ..api.resources.util import get_sex_profile
-from ..api.util import get_db_handle, get_locale_for_language
+from ..api.util import (
+    get_db_handle,
+    get_locale_for_language,
+    get_tree_from_jwt_or_fail,
+)
 from . import racines_bp
 from .common import require
 from .printing.data import short_place
+from .reunion import origins
 
 
 def _event(
@@ -200,6 +206,18 @@ def full_tree(db: DbReadBase, locale: Any = glocale) -> dict[str, Any]:
     return {"people": people, "families": families}
 
 
+def add_origins(data: dict[str, Any], tree: str, db: DbReadBase) -> None:
+    """Tell which tree each person comes from, if several were joined."""
+    known = origins.resolve(tree, db)
+    if known is None:
+        return
+    data["trees"] = [{"name": source["name"]} for source in known["trees"]]
+    for person in data["people"]:
+        places = known["people"].get(person["handle"])
+        if places:
+            person["trees"] = sorted(places)
+
+
 @racines_bp.route("/full-tree", methods=["GET"])
 @racines_bp.doc(operationId="get_racines_full_tree")
 @require([])
@@ -207,4 +225,7 @@ def full_tree(db: DbReadBase, locale: Any = glocale) -> dict[str, Any]:
 def get_full_tree(args: dict):
     """Return all the people and families, for the « Afficher tout » screen."""
     locale = get_locale_for_language(args["locale"], default=True)
-    return jsonify(full_tree(get_db_handle(), locale))
+    db = get_db_handle()
+    data = full_tree(db, locale)
+    add_origins(data, get_tree_from_jwt_or_fail(), db)
+    return jsonify(data)

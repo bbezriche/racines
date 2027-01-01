@@ -34,7 +34,7 @@ export const HELP_TEXTS = {
   ],
   'arbre-complet': [
     'Tout l’arbre',
-    'Toutes les personnes de votre arbre sont sur cette page. Pour agrandir, tournez la molette de la souris ou cliquez sur « + » ; pour vous déplacer, faites glisser la page. Posez la souris sur une personne pour lire l’essentiel de sa vie ; cliquez dessus pour voir ses ancêtres et ses descendants en couleur. Sur les côtés, l’échelle donne les années de naissance de chaque ligne. « Choisir plusieurs personnes » montre leurs liens de parenté. Les cartes dorées sont les fiches certifiées. « Tout voir » remet l’arbre entier à l’écran.',
+    'Toutes les personnes de votre arbre sont sur cette page. Pour agrandir, tournez la molette de la souris ou cliquez sur « + » ; pour vous déplacer, faites glisser la page. Posez la souris sur une personne pour lire l’essentiel de sa vie ; cliquez dessus pour voir ses ancêtres et ses descendants en couleur. Sur les côtés, l’échelle donne les années de naissance de chaque ligne. « Choisir plusieurs personnes » montre leurs liens de parenté. Les cartes dorées sont les fiches certifiées. La flèche en haut d’une fiche la replie, pour mieux voir l’arbre. Si votre arbre vient de deux arbres réunis, décochez le nom de l’un d’eux, en bas, pour le griser et ne voir que l’autre. « Tout voir » remet l’arbre entier à l’écran.',
   ],
   people: [
     'Personnes',

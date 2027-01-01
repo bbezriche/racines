@@ -39,6 +39,7 @@ from ..gedcom.atomic import atomic
 from ..gedcom.routes import post_import_updates
 from ..trees import store
 from ..trees.routes import _body, forget, local_only, switch_to
+from . import origins
 from .matching import Matcher
 from .union import Union, UnionRefused, UnionResult, display_name
 
@@ -285,10 +286,15 @@ def _fill(
         for media in db.iter_media():
             mine(media)  # même chemin : le dossier du nouvel arbre est vide
         photos = PhotoCopier(second, tree)
+        # avant d'écrire : le nouvel arbre est encore une copie du premier
+        sources = origins.sources_of(first, db), origins.sources_of(second, other)
         union = Union(db, other, pairs, show_date=_show_date())
         union.prepare()
         with atomic(db):
             result = union.write(photos)
+        origins.save(
+            tree, origins.combine(*sources, result.handles, db.get_person_handles())
+        )
         if result.home_person:
             db.set_default_person_handle(result.home_person)
     return result, mine.missing + photos.missing

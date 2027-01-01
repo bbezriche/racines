@@ -40,6 +40,7 @@ from gramps_webapi.types import ResponseReturnValue
 
 from ...auth import move_person_links
 from ...auth.const import PERM_DEL_OBJ, PERM_EDIT_OBJ
+from ...racines.reunion.origins import note_merge
 from ..auth import require_permissions
 from ..blueprint import api_blueprint
 from ..search import SearchIndexer, get_search_indexer
@@ -134,6 +135,8 @@ class MergePersonResource(GrampsJSONEncoder, ProtectedResource):
         update_usage_people()
         # users who were the removed person are now the remaining one
         move_person_links(get_tree_from_jwt_or_fail(), titanic_handle, phoenix_handle)
+        # RACINES: la fiche gardée vient aussi de l'arbre de celle qui disparaît
+        note_merge(get_tree_from_jwt_or_fail(), titanic_handle, phoenix_handle)
         _update_search_index(titanic_handle, phoenix_handle, "Person")
         return self.response(200, {})
 
@@ -157,6 +160,11 @@ class MergeFamilyResource(GrampsJSONEncoder, ProtectedResource):
             titanic = db.get_family_from_handle(titanic_handle)
         except HandleError:
             abort_with_message(404, "Titanic handle not found")
+        # RACINES: les parents réunis avec leurs familles (voir note_merge)
+        parents = [
+            (phoenix.get_father_handle(), titanic.get_father_handle()),
+            (phoenix.get_mother_handle(), titanic.get_mother_handle()),
+        ]
         try:
             MergeFamilyQuery(
                 db,
@@ -169,6 +177,12 @@ class MergeFamilyResource(GrampsJSONEncoder, ProtectedResource):
             abort_with_message(409, str(exc))
         except AssertionError:
             abort_with_message(400, "Invalid parent handle")
+        # RACINES: la fiche gardée vient aussi de l'arbre de celle qui disparaît
+        for pair in parents:
+            if all(pair):
+                kept, removed = sorted(pair, key=db.has_person_handle, reverse=True)
+                if not db.has_person_handle(removed):
+                    note_merge(get_tree_from_jwt_or_fail(), removed, kept)
         # merging the families can merge their parents, deleting people
         update_usage_people()
         _update_search_index(titanic_handle, phoenix_handle, "Family")
