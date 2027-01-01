@@ -132,7 +132,11 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           height: var(--grampsjs-content-height);
           min-height: 420px;
           overflow: hidden;
-          background-color: var(--md-sys-color-surface);
+          /* over a wallpaper, a veil that lets it through */
+          background-color: var(
+            --racines-veil-color,
+            var(--md-sys-color-surface)
+          );
         }
 
         #page {

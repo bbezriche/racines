@@ -20,6 +20,7 @@ import '../components/GrampsjsUsers.js'
 import {GrampsjsView} from './GrampsjsView.js'
 // RACINES: Racines settings
 import '../RacinesSettingsCard.js'
+import '../RacinesBackgroundCard.js'
 
 import {mdiCheck, mdiContentCopy} from '@mdi/js'
 import {
@@ -116,6 +117,10 @@ export class GrampsjsViewSettingsUser extends GrampsjsView {
       <racines-settings-card
         .appState="${this.appState}"
       ></racines-settings-card>
+      <!-- RACINES: background colour, wallpapers and photos -->
+      <racines-background-card
+        .appState="${this.appState}"
+      ></racines-background-card>
 
       <grampsjs-collapsible-section
         heading="${this._('Account')}"

@@ -14,6 +14,8 @@ import {
   applyRacinesSurfaces,
   installRacinesStyles,
 } from './RacinesTheme.js'
+// RACINES: the background chosen in the settings
+import {applyRacinesBackground} from './RacinesBackground.js'
 
 // RACINES: forest green and terracotta instead of brown and blue
 export const DEFAULT_PRIMARY = RACINES_PRIMARY
@@ -103,6 +105,7 @@ export function applyColors(
   // RACINES: calm neutral surfaces and text colours of the Racines theme
   applyRacinesSurfaces(root, isDark)
   installRacinesStyles(document)
+  applyRacinesBackground(root, isDark)
 
   // Action color for edit/add/delete buttons: clamp tone to a readable range
   // so very light or very dark seeds still contrast against their background.

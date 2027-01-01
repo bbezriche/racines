@@ -114,8 +114,13 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       iconButtonColorStyles,
       listAvatarStyles,
       css`
+        /* RACINES: on a sheet over a wallpaper, as are the tabs below */
         .with-margin {
           margin: 25px 40px;
+          padding: var(--racines-page-padding, 0);
+          background-color: var(--racines-page-color, transparent);
+          border-radius: var(--racines-page-radius, 0);
+          box-shadow: var(--racines-page-shadow, none);
         }
 
         /* The chart switcher, 40px high like Material 3 segmented buttons,

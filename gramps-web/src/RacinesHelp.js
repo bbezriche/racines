@@ -81,6 +81,10 @@ export const HELP_TEXTS = {
     'Imprimer une branche',
     'Choisissez une personne, puis ses ancêtres ou ses descendants. À droite, vous voyez les pages telles qu’elles sortiront de l’imprimante. « Générations par page » règle ce que montre chaque feuille : quand la branche continue, la case indique la page où trouver la suite. Les personnes vivantes sont masquées, sauf si vous en décidez autrement.',
   ],
+  settings: [
+    'Réglages',
+    'Dans le cadre « Fond de l’écran », cliquez sur une couleur ou une image : elle s’affiche tout de suite. « Choisir une photo sur ce PC » met votre propre photo. « Remettre le fond d’origine » annule tout.',
+  ],
   'plus-outils': [
     'Plus d’outils',
     'Les fonctions moins courantes sont rangées ici. Le mode avancé, en bas de page, affiche tous les menus.',

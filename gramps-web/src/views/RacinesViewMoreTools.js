@@ -128,7 +128,12 @@ export const MORE_TOOLS = [
   {
     title: 'Réglages et aide',
     items: [
-      ['/settings/user', mdiCogOutline, 'Réglages', 'Langue, thème…'],
+      [
+        '/settings/user',
+        mdiCogOutline,
+        'Réglages',
+        'Fond de l’écran, thème, langue…',
+      ],
       [
         '#tour',
         mdiMapMarkerPath,

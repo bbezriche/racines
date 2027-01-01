@@ -70,8 +70,13 @@ export class RacinesViewHome extends GrampsjsStaleDataMixin(GrampsjsView) {
           }
         }
 
+        /* over a wallpaper, the title lies on a card */
         .hero {
-          padding: 12px 0 8px 0;
+          margin: var(--racines-hero-margin, 0);
+          padding: var(--racines-hero-padding, 12px 0 8px 0);
+          background-color: var(--racines-page-color, transparent);
+          border-radius: var(--racines-page-radius, 0);
+          box-shadow: var(--racines-page-shadow, none);
         }
 
         .hello {

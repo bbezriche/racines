@@ -11,6 +11,15 @@ Chaque opération a sa petite vidéo d'une minute environ : ouvrez la page **App
 ## Écran clair ou écran sombre
 En haut à droite, à côté de **Aide**, un petit bouton montre un soleil et une lune. Cliquez dessus pour passer en écran sombre (plus doux le soir) ; cliquez encore pour revenir à l'écran clair. Racines se souvient de votre choix.
 
+## Changer le fond de l'écran
+1. À gauche, cliquez sur **Plus d'outils**, puis sur **Réglages**.
+2. Descendez jusqu'au cadre **Fond de l'écran**.
+3. Cliquez sur une couleur, ou sur une image : collines, bord de mer, feuilles d'automne… Le fond change tout de suite, il n'y a rien à enregistrer.
+
+Pour mettre **votre propre photo**, cliquez sur **Choisir une photo sur ce PC**, puis choisissez-la. Si elle est coupée au mauvais endroit, cliquez sur **Le haut**, **Le milieu** ou **Le bas**. Votre photo reste sur ce PC, et l'original n'est pas modifié. La petite croix la retire de la liste.
+
+Le fond ne vous plaît plus ? Cliquez sur **Remettre le fond d'origine**, en bas du cadre.
+
 ## Le menu « Fichier »
 Il est en haut, à gauche. Il sert à changer d'arbre, à ouvrir un fichier, à envoyer le vôtre ou à le fermer.
 
