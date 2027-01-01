@@ -20,6 +20,8 @@ import {
   heatmapScaleToSlider,
   heatmapSliderToScale,
 } from '../mapHeatmap.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed} from '../RacinesRelief.js'
 
 const STYLE_BASE = 'base'
 const STYLE_OHM = 'ohm'
@@ -105,10 +107,16 @@ class GrampsjsMapLayerSwitcher extends GrampsjsAppStateMixin(LitElement) {
           font: inherit;
           cursor: pointer;
           text-align: left;
+          ${relief}
         }
 
         .style-card:hover {
           background: var(--md-sys-color-surface-container-highest);
+          ${relief}
+        }
+
+        .style-card:active {
+          ${reliefPressed}
         }
 
         .style-card.selected {

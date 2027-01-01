@@ -13,6 +13,8 @@ import {
 } from '@mdi/js'
 
 import {sharedStyles} from '../SharedStyles.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed} from '../RacinesRelief.js'
 import './GrampsjsIcon.js'
 
 const TOOL_ICONS = {
@@ -85,10 +87,16 @@ class GrampsjsChatToolCalls extends LitElement {
           line-height: 0;
           flex-shrink: 0;
           animation: popIn 0.2s ease-out both;
+          ${relief}
         }
 
         .pill.open {
           background: var(--grampsjs-body-font-color-20);
+          ${relief}
+        }
+
+        .pill:active {
+          ${reliefPressed}
         }
 
         .pill.active {

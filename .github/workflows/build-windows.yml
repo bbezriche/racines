@@ -147,6 +147,11 @@ jobs:
           name: captures-fichier
           path: docs/captures/fichier
           if-no-files-found: ignore
+      - name: Relief des boutons (22 écrans, clair et sombre)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node desktop/e2e/relief.mjs --python python --captures "$RUNNER_TEMP/captures-relief"
       - name: 100 % français, thèmes clair et sombre (58 écrans)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api

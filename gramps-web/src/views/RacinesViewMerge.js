@@ -41,6 +41,7 @@ import {
 } from '../RacinesUnion.js'
 import {personFacts} from '../RacinesPersonPicker.js'
 import {goHome} from '../RacinesHomeButton.js'
+import {relief, reliefPressed, reliefSolid} from '../RacinesRelief.js'
 import '../components/GrampsjsIcon.js'
 
 export const MERGE_STEPS = [
@@ -215,12 +216,18 @@ export class RacinesViewMerge extends GrampsjsView {
           font-size: 16px;
           font-weight: var(--grampsjs-font-weight-medium);
           cursor: pointer;
+          ${relief}
         }
 
         .answers button[aria-pressed='true'] {
           background-color: var(--md-sys-color-primary);
           border-color: var(--md-sys-color-primary);
           color: var(--md-sys-color-on-primary);
+          ${reliefSolid}
+        }
+
+        .answers button:active {
+          ${reliefPressed}
         }
 
         .answers button:focus-visible {

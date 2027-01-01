@@ -6,6 +6,8 @@ import {sharedStyles} from '../SharedStyles.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 import {eventTypeIconPath, fireEvent} from '../util.js'
 import {TIME_SPANS} from '../mapFilters.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed, reliefSolid} from '../RacinesRelief.js'
 
 // The filters of the map view: a time span around the selected year and the
 // event types. Changes are reported with a map:filter-change event.
@@ -66,16 +68,23 @@ class GrampsjsMapFilters extends GrampsjsAppStateMixin(LitElement) {
           border: 1px solid var(--md-sys-color-outline-variant);
           background: transparent;
           color: var(--md-sys-color-on-surface-variant);
+          ${relief}
         }
 
         .option:hover {
           background: var(--md-sys-color-surface-variant);
+          ${relief}
         }
 
         .option.selected {
           background: var(--md-sys-color-primary);
           color: var(--md-sys-color-on-primary);
           border-color: transparent;
+          ${reliefSolid}
+        }
+
+        .option:active {
+          ${reliefPressed}
         }
 
         .clear {

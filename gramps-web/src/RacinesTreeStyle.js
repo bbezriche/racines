@@ -13,6 +13,7 @@ import {
   applyTreePalette,
 } from './RacinesTheme.js'
 import {showTreePhotos} from './RacinesApi.js'
+import {relief, reliefPressed} from './RacinesRelief.js'
 
 class RacinesTreeStyle extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -50,6 +51,11 @@ class RacinesTreeStyle extends GrampsjsAppStateMixin(LitElement) {
           font: inherit;
           font-size: 15px;
           cursor: pointer;
+          ${relief}
+        }
+
+        button.palette:active {
+          ${reliefPressed}
         }
 
         button.palette[aria-checked='true'] {

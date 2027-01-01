@@ -23,6 +23,8 @@ import {sharedStyles} from '../SharedStyles.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 import {debounce, fireEvent, objectDetail} from '../util.js'
 import {personProfileName} from '../personName.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed} from '../RacinesRelief.js'
 
 const PANEL_EMPTY = 'empty'
 const PANEL_RESULTS = 'results'
@@ -265,6 +267,11 @@ class GrampsjsMapSearchbox extends GrampsjsAppStateMixin(LitElement) {
             display: flex;
             align-items: center;
             justify-content: center;
+            ${relief}
+          }
+
+          #collapse-toggle button:active {
+            ${reliefPressed}
           }
         }
       `,

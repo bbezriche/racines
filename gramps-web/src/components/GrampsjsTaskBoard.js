@@ -28,6 +28,8 @@ import {
   visibleTaskTags,
 } from '../taskConstants.js'
 import {groupTasksByStatus} from '../taskBoard.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed} from '../RacinesRelief.js'
 
 // a copy of the task with another status
 function withStatus(task, status) {
@@ -194,6 +196,11 @@ class GrampsjsTaskBoard extends GrampsjsAppStateMixin(LitElement) {
           font: inherit;
           font-size: 13px;
           cursor: pointer;
+          ${relief}
+        }
+
+        .hidden-done:active {
+          ${reliefPressed}
         }
 
         .hidden-done:hover,

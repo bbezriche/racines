@@ -4,6 +4,8 @@ import {ifDefined} from 'lit/directives/if-defined.js'
 import {sharedStyles} from '../SharedStyles.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 import {fireEvent} from '../util.js'
+// RACINES: the slight relief of the buttons
+import {relief, reliefPressed, reliefSolid} from '../RacinesRelief.js'
 import './GrampsjsIcon.js'
 
 export class GrampsjsPillToggle extends GrampsjsAppStateMixin(LitElement) {
@@ -79,6 +81,7 @@ export class GrampsjsPillToggle extends GrampsjsAppStateMixin(LitElement) {
           display: inline-flex;
           align-items: center;
           gap: 6px;
+          ${relief}
         }
 
         @container (max-width: 900px) {
@@ -140,6 +143,11 @@ export class GrampsjsPillToggle extends GrampsjsAppStateMixin(LitElement) {
         button.active {
           background-color: var(--_selected-container-color);
           color: var(--_selected-label-color);
+          ${reliefSolid}
+        }
+
+        button:active {
+          ${reliefPressed}
         }
 
         button.active:hover {

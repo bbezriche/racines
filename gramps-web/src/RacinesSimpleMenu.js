@@ -26,6 +26,7 @@ import {
   mdiPrinterOutline,
 } from '@mdi/js'
 import {sharedStyles} from './SharedStyles.js'
+import {relief, reliefPressed} from './RacinesRelief.js'
 import {GrampsjsAppStateMixin} from './mixins/GrampsjsAppStateMixin.js'
 import './components/GrampsjsIcon.js'
 import './components/GrampsjsTooltip.js'
@@ -155,7 +156,7 @@ class RacinesSimpleMenu extends GrampsjsAppStateMixin(LitElement) {
         nav {
           display: flex;
           flex-direction: column;
-          gap: 4px;
+          gap: 8px;
           padding: 8px 12px 16px 12px;
         }
 
@@ -186,6 +187,7 @@ class RacinesSimpleMenu extends GrampsjsAppStateMixin(LitElement) {
           --md-ripple-hover-color: var(--md-sys-color-on-surface);
           --md-ripple-pressed-color: var(--md-sys-color-on-surface);
           --md-focus-ring-shape: 12px;
+          ${relief}
         }
 
         a grampsjs-icon {
@@ -195,9 +197,12 @@ class RacinesSimpleMenu extends GrampsjsAppStateMixin(LitElement) {
 
         a[aria-current='page'] {
           background-color: var(--racines-card-color, #fff);
-          box-shadow: var(--racines-shadow-1);
           color: var(--md-sys-color-primary);
           font-weight: var(--grampsjs-font-weight-heading);
+        }
+
+        a:active {
+          ${reliefPressed}
         }
 
         a[aria-current='page'] grampsjs-icon,

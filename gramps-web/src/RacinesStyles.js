@@ -4,6 +4,7 @@ buttons, status pills and empty states.
 */
 
 import {css} from 'lit'
+import {relief, reliefPressed, reliefSolid} from './RacinesRelief.js'
 
 export const racinesStyles = css`
   :host {
@@ -133,7 +134,7 @@ export const racinesStyles = css`
     border: 1px solid var(--racines-card-border);
     border-radius: var(--racines-radius-l);
     background-color: var(--racines-card-color);
-    box-shadow: var(--racines-shadow-1);
+    ${relief}
     color: var(--md-sys-color-on-surface);
     font: inherit;
     font-size: 17px;
@@ -160,7 +161,7 @@ export const racinesStyles = css`
   }
 
   .r-tile:hover {
-    box-shadow: var(--racines-shadow-2);
+    box-shadow: var(--racines-relief-shadow), var(--racines-shadow-2);
     transform: translateY(-1px);
   }
 
@@ -184,7 +185,18 @@ export const racinesStyles = css`
   .r-tile.primary {
     background-color: var(--md-sys-color-primary);
     border-color: transparent;
+    ${reliefSolid}
     color: var(--md-sys-color-on-primary);
+  }
+
+  .r-tile.primary:hover {
+    box-shadow: var(--racines-relief-solid-shadow), var(--racines-shadow-2);
+  }
+
+  .r-tile:active,
+  .r-tile.primary:active {
+    ${reliefPressed}
+    transform: none;
   }
 
   .r-tile.primary .r-tile-icon {

@@ -34,6 +34,8 @@ export class RacinesHomeButton extends GrampsjsAppStateMixin(LitElement) {
         :host {
           display: inline-block;
           flex: none;
+          /* room for the shadow, before « Fichier » */
+          margin-inline-end: 4px;
         }
 
         md-filled-tonal-button {
