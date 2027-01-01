@@ -22,6 +22,7 @@ from gramps.gen.utils.db import (
     get_marriage_or_fallback,
 )
 
+from ..bulles_couleurs import color_of
 from ..common import known_name
 
 # Personnes vivantes : masquées (« Personne vivante »), nom seul, ou en entier
@@ -87,6 +88,7 @@ class Info:
     death: Fact | None = None
     masked: bool = False
     photo: str = ""  # clé de l'image, voir ``photos``
+    color: str = ""  # couleur donnée à la bulle, voir ``bulles_couleurs``
 
 
 @dataclass
@@ -195,13 +197,16 @@ class Reader:
             self.masked_living.add(person.handle)
             if self.living == LIVING_HIDE:
                 return Info(LABEL_LIVING, "X", masked=True)
-            return Info(name, self.sex(person), masked=True)
+            return Info(
+                name, self.sex(person), masked=True, color=color_of(person)
+            )
         return Info(
             name,
             self.sex(person),
             birth=self.fact(get_birth_or_fallback(self.db, person), "°"),
             death=self.fact(get_death_or_fallback(self.db, person), "†"),
             photo=self.photo_key(person) if self.photo_key else "",
+            color=color_of(person),
         )
 
     @staticmethod

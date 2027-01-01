@@ -25,6 +25,7 @@ from typing import Any
 
 from unidecode import unidecode
 
+from ..bulles_couleurs import COLORS as CARD_COLORS
 from .data import (
     ANCESTORS,
     LABEL_LIVING,
@@ -592,7 +593,9 @@ def _draw_links(items, item: Placed, x: float, y: float, settings: Settings) -> 
 def _draw_box(items, item: Placed, x: float, y: float, settings: Settings) -> None:
     info, box = item.node.info, item.box
     top = y + item.y
-    items.append(_rect(x, top, settings.box_width, box.height, PAPER, BORDER, 0.9))
+    # la couleur donnée à la bulle dans l'arbre
+    fill, border = CARD_COLORS.get(info.color, (PAPER, BORDER))
+    items.append(_rect(x, top, settings.box_width, box.height, fill, border, 0.9))
     items.append(_rect(x, top + 0.9, STRIPE, box.height - 1.8, COLORS[info.sex]))
     left = x + STRIPE + PAD
     if box.photo:

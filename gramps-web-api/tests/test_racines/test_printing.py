@@ -8,6 +8,7 @@ import re
 import pytest
 from PIL import Image
 
+from gramps_webapi.racines.bulles_couleurs import COLORS
 from gramps_webapi.auth import add_user
 from gramps_webapi.auth.const import ROLE_GUEST, ROLE_OWNER
 from gramps_webapi.racines import printing
@@ -535,3 +536,40 @@ def test_of_person():
 def test_file_name():
     assert printing.file_name("Ancêtres d’ÉMERY : <Zoé>/..\\") == "Ancetres-d-EMERY-Zoe.pdf"
     assert printing.file_name("???") == "Arbre.pdf"
+
+
+# --- la couleur donnée aux bulles ----------------------------------------------
+def test_bubble_color_on_paper(racines):
+    headers = racines.headers(ROLE_OWNER)
+    people = {
+        p["gramps_id"]: p["handle"]
+        for p in racines.client.get("/api/people/", headers=headers).json
+    }
+
+    def paint(gramps_id, color):
+        url = f"/api/racines/people/{people[gramps_id]}/bubble"
+        rv = racines.client.put(url, json={"color": color}, headers=headers)
+        assert rv.status_code == 200, rv.json
+
+    def colored(**params):
+        document = preview(racines, person="I0001", direction="ancetres", **params)
+        card, border = COLORS["bleu"]
+        return [
+            item
+            for page in document["pages"]
+            for item in page["items"]
+            if item["t"] == "rect" and item["fill"] == card and item["stroke"] == border
+        ]
+
+    dead, alive = "I0004", "I0001"
+    assert colored() == []
+    try:
+        paint(dead, "bleu")
+        paint(alive, "bleu")
+        # rien ne distingue une « Personne vivante » d'une autre
+        assert len(colored()) == 1
+        assert len(colored(living="nom")) == 2
+        assert len(colored(living="tout")) == 2
+    finally:
+        paint(dead, "")
+        paint(alive, "")
