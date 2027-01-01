@@ -17,12 +17,15 @@ Une certification n'a de valeur que si elle reste vraie : si la date de naissanc
 7. **L'attribut est caché dans la fiche** : le bandeau doré dit la même chose en français.
 8. **Les certifications ont leur propre requête** (`GET /api/racines/certifications`), gardée en mémoire par la page et relue quand l'arbre change. Les vues existantes n'ont rien de plus à charger.
 9. **Le sceau a une forme, pas seulement une couleur** : plein avec une coche, ou creux avec un point d'interrogation. Il se lit donc sans distinguer les couleurs, et les lecteurs d'écran le disent.
+10. **La couleur des cartes certifiées se choisit** parmi huit (or par défaut), dans « Personnaliser » et dans « Fiches certifiées ». Ce n'est pas une roue de couleurs : chaque choix a une version claire et une sombre, dont les contrastes sont testés. La palette (`RacinesBubbleColors.js`) est commune avec les couleurs données à la main à une carte. On enregistre le nom de la couleur, jamais son code.
+11. **Les fiches notées « OK » dans ELIE se certifient d'un coup**, dans « Plus d'outils », « Fiches certifiées ». Racines montre d'abord la liste, demande confirmation, et permet d'annuler. Il ne le fait pas tout seul à l'import : certifier reste un choix de l'utilisatrice. Le « OK » reste dans le nom.
 
 ## Conséquences
 - Corriger le nom d'un parent ou d'un conjoint fait revérifier ses enfants et son conjoint : c'est voulu.
 - Deux communes de même nom court ne sont pas distinguées par l'empreinte.
 - Un export qui masque les personnes vivantes ne dit pas qu'elles sont certifiées.
 - Mesures : les 3 010 personnes de royal92.ged certifiées, exportées en GEDCOM puis rouvertes, n'ont aucune fiche à revérifier. La requête prend alors 1,2 s ; elle ne calcule que pour les fiches certifiées.
+- La couleur choisie est un réglage de l'appareil, comme les autres couleurs : elle n'est pas dans les sauvegardes.
 - Un changement du calcul de l'empreinte demande une nouvelle version (`v2`), sinon toutes les fiches seraient à revérifier.
 - L'impression d'une branche ne montre pas le sceau.
-- Essais : `tests/test_racines/test_certification.py`, `test/unit/racinesCertification.test.js`, `desktop/e2e/certification.mjs` (en CI).
+- Essais : `tests/test_racines/test_certification.py`, `test/unit/racinesCertification.test.js`, `test/unit/racinesBubbleColors.test.js`, `desktop/e2e/certification.mjs` (en CI).

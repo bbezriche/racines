@@ -124,6 +124,17 @@ Un **sceau doré** apparaît sur la fiche, et la carte de la personne devient **
 
 Le badge est gardé dans vos sauvegardes et dans les fichiers que vous exportez. Dans un fichier où les personnes vivantes sont masquées, le leur n'apparaît pas.
 
+### Certifier d'un coup les fiches notées « OK »
+Dans ELIE, vous ajoutiez « OK » après le nom des personnes vérifiées. Pour leur donner le badge en une fois :
+
+1. À gauche, cliquez sur **Plus d'outils**, puis sur **Fiches certifiées**.
+2. Regardez la liste, puis cliquez sur **Certifier ces fiches** et confirmez.
+
+Vous vous êtes trompée ? Cliquez sur **Annuler**, en haut, avant de changer d'écran. La même page montre aussi les fiches à revérifier.
+
+### Changer la couleur des cartes certifiées
+Dans **Fiches certifiées**, ou dans l'arbre avec le bouton **Personnaliser**, cliquez sur la couleur de votre choix. Elle change partout, et le sceau reste.
+
 ## Ajouter une photo à une personne
 - **En créant la personne** : avant de cliquer sur **Ajouter**, descendez jusqu'à **Photos**, cliquez sur **Ajouter une photo ou un document**, puis **Sélectionner un fichier**. Choisissez la photo, cliquez sur **Enregistrer**, puis sur **Ajouter**.
 - **Pour une photo seule** : sur l'accueil, cliquez sur **Ajouter une photo**.
