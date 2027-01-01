@@ -97,6 +97,16 @@ export async function racinesPut(appState, endpoint, payload) {
   return racinesResult(result)
 }
 
+export async function racinesDelete(appState, endpoint) {
+  const result = await appState
+    .apiDelete(endpoint, {dbChanged: false})
+    .catch(e => ({error: e.message}))
+  if (result && !('error' in result)) {
+    return {data: result.data ?? result}
+  }
+  return racinesResult(result)
+}
+
 // Restore a backup chosen in the list: its name and where it is, nothing else
 // (« asNewTree »: the backup of another tree becomes a separate tree)
 export function racinesRestoreBackup(appState, backup, asNewTree = false) {
@@ -145,6 +155,7 @@ const BACKUP_REASONS = {
   'avant-fusion': 'Avant la réunion de deux fiches',
   'avant-restauration': 'Avant une restauration',
   'avant-suppression': "Avant la suppression d'un arbre",
+  'avant-suppression-fiche': "Avant la suppression d'une personne",
   'avant-mise-a-jour': 'Avant une mise à jour de Racines',
 }
 

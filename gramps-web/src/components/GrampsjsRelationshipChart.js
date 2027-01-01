@@ -11,6 +11,7 @@ import {
   CertificationController,
   certificationState,
 } from '../RacinesCertification.js'
+import {BubbleCards} from '../RacinesBubbleCards.js'
 
 class GrampsjsRelationshipChart extends GrampsjsChartBase {
   static get properties() {
@@ -30,6 +31,7 @@ class GrampsjsRelationshipChart extends GrampsjsChartBase {
     this.connectedId = ''
     this._chart = new RelationshipChart()
     this._certifications = new CertificationController(this) // RACINES
+    this._bubbles = new BubbleCards(this)
   }
 
   render() {
@@ -43,7 +45,9 @@ class GrampsjsRelationshipChart extends GrampsjsChartBase {
 
   willUpdate(changed) {
     super.willUpdate(changed)
-    if (!changed.has('data') && !changed.has('grampsId')) {
+    // RACINES: the lines of the bubbles can make them taller
+    const taller = this._bubbles.heightChanged()
+    if (!taller && !changed.has('data') && !changed.has('grampsId')) {
       return
     }
     // A selected person who is not in the data yet is still being fetched, so
@@ -51,7 +55,9 @@ class GrampsjsRelationshipChart extends GrampsjsChartBase {
     // contain them either, the chart is cleared.
     const root = this._graph.personByGrampsId(this.grampsId)
     if (root) {
-      this._requestRelationshipLayout(this._graph, root.handle)
+      this._requestRelationshipLayout(this._graph, root.handle, {
+        boxHeight: this._bubbles.height, // RACINES
+      })
     } else if (changed.has('data')) {
       this._clearRelationshipLayout()
     }
@@ -81,6 +87,8 @@ class GrampsjsRelationshipChart extends GrampsjsChartBase {
       canEdit: this.canEdit,
       addLabels: addButtonLabels((...args) => this._(...args)),
       certification: d => certificationState(d.handle),
+      ...this._bubbles.options,
+      cardHeight: this._layoutCardHeight,
       duration: chartTransitionDuration(),
       bboxWidth: this.containerWidth,
       bboxHeight: this.containerHeight,

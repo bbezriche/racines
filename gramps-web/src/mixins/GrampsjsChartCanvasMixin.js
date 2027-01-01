@@ -30,12 +30,12 @@ export const GrampsjsChartCanvasMixin = superClass =>
     // background. The current chart stays until the layout is ready, and a
     // layout that is ready after a newer one was requested is ignored. If the
     // layout fails, the chart is cleared and an error is reported.
-    async _requestRelationshipLayout(graph, rootHandle) {
+    async _requestRelationshipLayout(graph, rootHandle, options) {
       this._layoutRequest += 1
       const request = this._layoutRequest
       let layout = null
       try {
-        layout = await layoutRelationships(graph, rootHandle)
+        layout = await layoutRelationships(graph, rootHandle, options)
       } catch (error) {
         if (request === this._layoutRequest) {
           fireEvent(this, 'grampsjs:error', {message: error.message})
@@ -43,6 +43,8 @@ export const GrampsjsChartCanvasMixin = superClass =>
       }
       if (request === this._layoutRequest) {
         this._layout = layout
+        // RACINES: the cards are as tall as in this layout
+        this._layoutCardHeight = options?.boxHeight
         this.requestUpdate()
       }
     }

@@ -8,6 +8,7 @@ import '@material/web/chips/chip-set'
 import '@material/web/chips/filter-chip'
 import {
   mdiAccountPlus,
+  mdiDeleteOutline,
   mdiFamilyTree,
   mdiPrinter,
   mdiDna,
@@ -92,6 +93,32 @@ export class GrampsjsPerson extends GrampsjsObject {
           );
           --md-sys-color-on-secondary-container: var(
             --md-sys-color-on-surface-variant
+          );
+        }
+
+        /* RACINES: « Supprimer cette personne » */
+        md-filled-tonal-button.danger {
+          --md-filled-tonal-button-label-text-color: var(
+            --racines-danger-color
+          );
+          --md-filled-tonal-button-hover-label-text-color: var(
+            --racines-danger-color
+          );
+          --md-filled-tonal-button-focus-label-text-color: var(
+            --racines-danger-color
+          );
+          --md-filled-tonal-button-pressed-label-text-color: var(
+            --racines-danger-color
+          );
+          --md-filled-tonal-button-icon-color: var(--racines-danger-color);
+          --md-filled-tonal-button-hover-icon-color: var(
+            --racines-danger-color
+          );
+          --md-filled-tonal-button-focus-icon-color: var(
+            --racines-danger-color
+          );
+          --md-filled-tonal-button-pressed-icon-color: var(
+            --racines-danger-color
           );
         }
 
@@ -344,6 +371,17 @@ export class GrampsjsPerson extends GrampsjsObject {
         path: mdiSearchWeb,
         handler: this._handleExternalSearchClick,
       },
+      // RACINES: deletes the person, once the consequences are confirmed
+      ...(this.appState?.permissions?.canEdit && !this.edit
+        ? [
+            {
+              label: 'Supprimer cette personne',
+              path: mdiDeleteOutline,
+              handler: this._handleDeleteButtonClick,
+              danger: true,
+            },
+          ]
+        : []),
     ]
   }
 
@@ -353,7 +391,10 @@ export class GrampsjsPerson extends GrampsjsObject {
       <p class="button-list labeled">
         ${buttons.map(
           btn => html`
-            <md-filled-tonal-button @click="${btn.handler}">
+            <md-filled-tonal-button
+              class="${btn.danger ? 'danger' : ''}"
+              @click="${btn.handler}"
+            >
               ${this._(btn.label)}
               <grampsjs-icon
                 path="${btn.path}"
@@ -368,13 +409,16 @@ export class GrampsjsPerson extends GrampsjsObject {
         ${buttons.map(
           btn => html`
             <md-filled-tonal-icon-button
+              class="${btn.danger ? 'danger' : ''}"
               @click="${btn.handler}"
               aria-label="${this._(btn.label)}"
               title="${this._(btn.label)}"
             >
               <grampsjs-icon
                 path="${btn.path}"
-                color="var(--mdc-theme-primary)"
+                color="${btn.danger
+                  ? 'var(--racines-danger-color)'
+                  : 'var(--mdc-theme-primary)'}"
               ></grampsjs-icon>
             </md-filled-tonal-icon-button>
           `
@@ -386,6 +430,11 @@ export class GrampsjsPerson extends GrampsjsObject {
   // The tree view opens the person in its chart
   _handleTreeButtonClick() {
     fireEvent(this, 'pedigree:person-selected', {grampsId: this.data.gramps_id})
+  }
+
+  // RACINES: the page asks before (GrampsjsViewPerson)
+  _handleDeleteButtonClick() {
+    fireEvent(this, 'racines:delete-person')
   }
 
   // RACINES: the « Imprimer une branche » screen, for this person

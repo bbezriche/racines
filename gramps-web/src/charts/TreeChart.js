@@ -8,7 +8,7 @@ import {ChartCanvas, place} from './ChartCanvas.js'
 import {roundedPath, sameX} from './connectors.js'
 import {treeLayoutDefaults} from './layout/treeLayout.js'
 
-const {boxWidth, boxHeight} = treeLayoutDefaults
+const {boxWidth} = treeLayoutDefaults
 
 const isBirth = link => link.relation === 'Birth'
 
@@ -74,7 +74,7 @@ const buttonGap = 8
 // Returns the position of a button on `side` of the card, relative to its
 // centre, which keeps a gap to the visible edge of the card: the colour
 // stripe reaches 4px past the box on the left
-function buttonPosition(side) {
+function buttonPosition(side, boxHeight) {
   const distance = buttonGap + buttonRadius
   return {
     left: [-(boxWidth / 2 + 4 + distance), 0],
@@ -162,7 +162,11 @@ export class TreeChart extends ChartCanvas {
   }
 
   get boxSize() {
-    return {boxWidth, boxHeight}
+    // RACINES: the height depends on the lines of the bubbles
+    return {
+      boxWidth,
+      boxHeight: this._cardHeight ?? treeLayoutDefaults.boxHeight,
+    }
   }
 
   get nodeClass() {
@@ -184,7 +188,7 @@ export class TreeChart extends ChartCanvas {
     const bounds = {...layout.bounds}
     for (const node of layout.nodes) {
       for (const {side} of nodeButtons(node, options, vertical)) {
-        const [dx, dy] = buttonPosition(side)
+        const [dx, dy] = buttonPosition(side, this.boxSize.boxHeight)
         bounds.xMin = Math.min(bounds.xMin, node.x + dx - buttonRadius)
         bounds.xMax = Math.max(bounds.xMax, node.x + dx + buttonRadius)
         bounds.yMin = Math.min(bounds.yMin, node.y + dy - buttonRadius)
@@ -249,7 +253,7 @@ export class TreeChart extends ChartCanvas {
     const line = (...points) => `M${points.map(p => p.join(',')).join('L')}`
     const [g0, s0] = generationAxes(source, vertical)
     const [g1, s1] = generationAxes(target, vertical)
-    const inset = (vertical ? boxHeight : boxWidth) / 2 - 10
+    const inset = (vertical ? this.boxSize.boxHeight : boxWidth) / 2 - 10
     const direction = Math.sign(g1 - g0)
     const [a0, a1] = [g0 + direction * inset, g1 - direction * inset]
     const middle = (a0 + a1) / 2
@@ -310,7 +314,10 @@ export class TreeChart extends ChartCanvas {
           : 'chart-button expand-button'
       )
       .attr('id', ({kind}) => (kind === 'menu' ? 'triangle-children' : null))
-      .attr('transform', ({side}) => `translate(${buttonPosition(side)})`)
+      .attr(
+        'transform',
+        ({side}) => `translate(${buttonPosition(side, this.boxSize.boxHeight)})`
+      )
       .attr('aria-label', ({kind, node}) =>
         kind === 'menu' ? triangleLabel : expandLabels[node.expandable]
       )

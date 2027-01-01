@@ -29,6 +29,16 @@ export const chartPalette = {
     seal: 'var(--racines-certified-seal)',
     mark: 'var(--racines-certified-mark)',
   },
+  // RACINES: the cards coloured by hand
+  bubbles: Object.fromEntries(
+    Object.keys(BUBBLE_COLORS).map(key => [
+      key,
+      {
+        card: `var(--racines-bubble-${key}-card)`,
+        border: `var(--racines-bubble-${key}-border)`,
+      },
+    ])
+  ),
 }
 
 // Colours of categories, such as matches or event types, in a fixed order.
@@ -67,4 +77,7 @@ export const exportPalette = {
   legendText: '#333333',
   // RACINES: the default, see svgExport.js
   certified: BUBBLE_COLORS[DEFAULT_CERTIFIED_COLOR].light,
+  bubbles: Object.fromEntries(
+    Object.entries(BUBBLE_COLORS).map(([key, {light}]) => [key, light])
+  ),
 }

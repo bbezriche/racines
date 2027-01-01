@@ -28,6 +28,7 @@ import {
   mdiChevronDown,
   mdiChevronUp,
   mdiClose,
+  mdiDotsHorizontal,
   mdiFilterOutline,
   mdiFitToScreenOutline,
   mdiHomeAccount,
@@ -79,6 +80,13 @@ import {
   certificationState,
 } from '../RacinesCertification.js'
 import {renderSeal, sealLabel, sealLineStyles} from '../RacinesSeal.js'
+import '../RacinesBubbleTools.js'
+import {
+  BubbleController,
+  bubbleColor,
+  bubbleOf,
+  openBubbleMenu,
+} from '../RacinesBubbles.js'
 import {chartTransitionDuration, getImageUrl} from '../charts/util.js'
 import {displaySurname, personProfileName} from '../personName.js'
 import {RACINES_NAME_CONVENTION} from '../RacinesFormats.js'
@@ -762,6 +770,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
   constructor() {
     super()
     this._certifications = new CertificationController(this)
+    this._bubbles = new BubbleController(this)
     this.homePersonGrampsId = ''
     // 'loading', 'ready', 'empty' or 'error'
     this._state = 'loading'
@@ -827,6 +836,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     return html`
       <div
         class="stage"
+        @racines:bubble-menu="${this._openBubbleTools}"
         style="--left: ${this._gutters.left}px; --right: ${this._gutters
           .right}px; --panel: ${this._panelWidth()}px"
       >
@@ -877,6 +887,10 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         ${this._renderTip()} ${this._renderRow()}
         ${this._several ? this._renderGroup() : this._renderPanel()}
       </div>
+      <racines-bubble-tools
+        .appState="${this.appState}"
+        undoPath="arbre-complet"
+      ></racines-bubble-tools>
     `
   }
 
@@ -1158,7 +1172,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         ${photo ? html`<img src="${photo}" alt="" />` : ''}
         <strong>${this._name(id)}</strong>
       </header>
-      ${this._renderCertification(person)}
+      ${this._renderText(person)} ${this._renderCertification(person)}
       ${lifeFacts(person).map(({label, text}) => line(this._(label), text))}
       ${origin ? line(this._('Vient de'), origin) : ''}
       ${parents.length ? line(this._('Parents'), names(parents)) : ''}
@@ -1261,7 +1275,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           ${this._renderPanelButtons()}
         </header>
         <div ?hidden="${this._folded}">
-          ${this._renderCertification(person)}
+          ${this._renderText(person)} ${this._renderCertification(person)}
           ${lifeFacts(person).map(
             ({label, text}) => html`<p>${this._(label)} : ${text}</p>`
           )}
@@ -1270,9 +1284,22 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
             ${count(ancestors.size - 1, 'ancêtre', 'ancêtres')},
             ${count(descendants.size - 1, 'descendant', 'descendants')}
           </p>
-          <md-filled-button href="/person/${person.gramps_id}"
-            >${this._('Voir la fiche')}</md-filled-button
-          >
+          <div class="actions">
+            <md-filled-button href="/person/${person.gramps_id}"
+              >${this._('Voir la fiche')}</md-filled-button
+            >
+            <md-filled-tonal-button
+              id="btn-more"
+              aria-haspopup="menu"
+              @click="${this._handleMore}"
+              ><grampsjs-icon
+                slot="icon"
+                path="${mdiDotsHorizontal}"
+                color="currentColor"
+              ></grampsjs-icon
+              >${this._('Modifier')}</md-filled-tonal-button
+            >
+          </div>
           ${list(this._('Parents'), parents)}
           ${list(
             partners.length > 1 ? this._('Conjoints') : this._('Conjoint'),
@@ -1404,6 +1431,40 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     return personProfileName(this._tree.people[id], {unnamed: UNKNOWN})
   }
 
+  // The short text written for the bubble
+  _renderText({handle}) {
+    const {text} = bubbleOf(handle)
+    return text ? html`<p><em>${text}</em></p>` : ''
+  }
+
+  // --- The menu of a person
+
+  _openMenu(id, event) {
+    const {handle, gramps_id: grampsId} = this._tree.people[id]
+    this._hideTip()
+    openBubbleMenu(this.renderRoot.getElementById('page'), event, {
+      handle,
+      grampsId,
+    })
+  }
+
+  // The same one from the panel, below the button
+  _handleMore(e) {
+    const box = e.currentTarget.getBoundingClientRect()
+    this._openMenu(this._selected, {
+      clientX: box.left,
+      clientY: box.bottom + 4,
+      preventDefault: () => e.preventDefault(),
+    })
+  }
+
+  _openBubbleTools(e) {
+    const id = this._tree.index.get(e.detail.handle)
+    this.renderRoot
+      .querySelector('racines-bubble-tools')
+      .open(e, this._name(id))
+  }
+
   // « Fiche certifiée », if it is
   _renderCertification({handle}) {
     const state = certificationState(handle)
@@ -1442,6 +1503,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       sex: id => this._tree.people[id]?.sex,
       photo: id => this._photo(id),
       certification: id => certificationState(this._tree.people[id]?.handle),
+      bubble: id => bubbleColor(this._tree.people[id]?.handle),
       birthYear: id => this._tree.people[id]?.birth?.year,
       titles: ({kind, count}) =>
         kind === 'others'
@@ -1454,6 +1516,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       onScale: (row, place) => this._handleRow(row, place),
       onPick: (id, options) => this._pick(id, options),
       onArea: ids => this._addAll(ids),
+      onMenu: (id, e) => this._openMenu(id, e),
     })
     this._chart.setPalette(readPalette(canvas))
     this._chart.setOverview(this.renderRoot.getElementById('map'))

@@ -603,6 +603,8 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
     // the view being edited says whether it can be deleted, at this moment
     const check = {}
     fireEvent(this, 'edit-mode:delete-check', check)
+    // RACINES: the page of a person asks itself, with the consequences
+    if (check.handled) return
     const blocked = await check.blocked
     if (blocked) {
       this.editDialogContent = html`

@@ -5,6 +5,8 @@ import {fireEvent} from '../util.js'
 import '../components/GrampsjsPerson.js'
 // RACINES: « Modifier la fiche » from the tree
 import {takeEditRequest} from '../RacinesAddRelative.js'
+// RACINES: « Supprimer cette personne »
+import '../RacinesDeletePerson.js'
 
 export class GrampsjsViewPerson extends GrampsjsViewObject {
   static get properties() {
@@ -55,6 +57,30 @@ export class GrampsjsViewPerson extends GrampsjsViewObject {
     }
   }
 
+  // RACINES: the bin of the bar asks with the same window as the button
+  _checkDelete(e) {
+    if (!this.active || !e.detail) return
+    e.detail.handled = true
+    this._askDelete()
+  }
+
+  _askDelete() {
+    const {handle, gramps_id: grampsId} = this._data ?? {}
+    if (!handle) return
+    this.renderRoot.querySelector('racines-delete-person').open({
+      handle,
+      grampsId,
+      // As in `_deleteSelf`: nothing may still show the person
+      leave: async () => {
+        fireEvent(this, 'edit-mode:off', {})
+        this.grampsId = ''
+        this._data = {}
+        await this._renderComplete()
+        fireEvent(this, 'nav', {path: this._pathAfterDelete})
+      },
+    })
+  }
+
   _clearData() {
     super._clearData()
     this._timelineData = []
@@ -100,7 +126,11 @@ export class GrampsjsViewPerson extends GrampsjsViewObject {
         .timelineData=${this._timelineData}
         ?edit="${this.edit}"
         ?canEdit="${this.canEdit}"
+        @racines:delete-person="${this._askDelete}"
       ></grampsjs-person>
+      <racines-delete-person
+        .appState="${this.appState}"
+      ></racines-delete-person>
     `
   }
 }

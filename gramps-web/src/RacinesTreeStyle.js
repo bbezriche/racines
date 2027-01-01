@@ -15,6 +15,7 @@ import {
 import {showTreePhotos} from './RacinesApi.js'
 import './RacinesColorChoice.js'
 import './RacinesCertifiedColor.js'
+import './RacinesBubbleContent.js'
 
 class RacinesTreeStyle extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -32,7 +33,8 @@ class RacinesTreeStyle extends GrampsjsAppStateMixin(LitElement) {
         }
 
         racines-color-choice,
-        racines-certified-color {
+        racines-certified-color,
+        racines-bubble-content {
           margin-bottom: 22px;
         }
 
@@ -50,6 +52,23 @@ class RacinesTreeStyle extends GrampsjsAppStateMixin(LitElement) {
         }
       `,
     ]
+  }
+
+  static get properties() {
+    return {
+      // The person whose bubble is the example of « Ce que les bulles
+      // affichent », which the other charts do not offer
+      person: {type: Object},
+      nameDisplayFormat: {type: String},
+      bubbles: {type: Boolean},
+    }
+  }
+
+  constructor() {
+    super()
+    this.person = null
+    this.nameDisplayFormat = undefined
+    this.bubbles = false
   }
 
   _selected() {
@@ -76,6 +95,14 @@ class RacinesTreeStyle extends GrampsjsAppStateMixin(LitElement) {
       <racines-certified-color
         .appState="${this.appState}"
       ></racines-certified-color>
+      ${this.bubbles
+        ? html`<h3>${this._('Ce que les bulles affichent')}</h3>
+            <racines-bubble-content
+              .appState="${this.appState}"
+              .person="${this.person}"
+              .nameDisplayFormat="${this.nameDisplayFormat}"
+            ></racines-bubble-content>`
+        : ''}
       <h3>${this._('Photos')}</h3>
       <label class="photo">
         <span>${this._('Afficher les photos des personnes dans l’arbre')}</span>
