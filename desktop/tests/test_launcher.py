@@ -119,6 +119,84 @@ def test_injector_passes_other_requests(frontend, path):
     assert _call(app, path)[1] == b"inner:" + path.encode()
 
 
+def test_window_page_holds_the_application(frontend):
+    """La fenêtre est un cadre dont Racines règle le zoom (ADR 0019)."""
+    app = rl.IndexInjector(_inner, frontend, {"secret": "s"})
+    status, body = _call(app, "/fenetre")
+    assert status == "200 OK"
+    assert b"racines-cadre" in body
+    # le secret n'est que dans la page de l'application
+    assert b"__RACINES__" not in body
+    assert _call(app, "/fenetre", method="HEAD") == ("200 OK", b"")
+    assert _call(app, "/fenetre", host="evil.example")[0].startswith("403")
+    assert rl.window_url("http://127.0.0.1:5000/") == "http://127.0.0.1:5000/fenetre"
+
+
+@pytest.mark.parametrize("path", ["/", "/fenetre"])
+def test_pages_refuse_the_frames_of_other_sites(frontend, path):
+    app = rl.IndexInjector(_inner, frontend, {"secret": "s"})
+    sent = {}
+    environ = {"REQUEST_METHOD": "GET", "PATH_INFO": path, "HTTP_HOST": "127.0.0.1"}
+    app(environ, lambda status, headers: sent.update(headers))
+    assert sent["X-Frame-Options"] == "SAMEORIGIN"
+
+
+def _edge_preferences(profile, data):
+    path = profile / "Default" / "Preferences"
+    path.parent.mkdir(parents=True)
+    path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(
+    ("level", "percent"), [(1.2239, 120), (-1.2239, 80), (0.5227, 110), (9, 200), (-9, 50)]
+)
+def test_edge_zoom_is_taken_over_once(tmp_path, level, percent):
+    zooms = {"127.0.0.1": {"last_modified": "1", "zoom_level": level}, "autre": {"zoom_level": 1}}
+    path = _edge_preferences(
+        tmp_path, {"garde": "é", "partition": {"per_host_zoom_levels": {"x": zooms}}}
+    )
+    assert rl.take_edge_zoom(tmp_path) == percent
+    left = json.loads(path.read_text(encoding="utf-8"))
+    assert left["garde"] == "é"
+    assert left["partition"]["per_host_zoom_levels"]["x"] == {"autre": {"zoom_level": 1}}
+    assert rl.take_edge_zoom(tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        "pas du json",
+        "[]",
+        {},
+        {"partition": {"per_host_zoom_levels": {"x": {"127.0.0.1": {"zoom_level": "?"}}}}},
+        {"partition": {"per_host_zoom_levels": {"x": {"autre": {"zoom_level": 1}}}}},
+    ],
+)
+def test_edge_preferences_are_left_alone_in_doubt(tmp_path, data):
+    path = _edge_preferences(tmp_path, data)
+    before = path.read_bytes()
+    assert rl.take_edge_zoom(tmp_path) is None
+    assert path.read_bytes() == before
+
+
+def test_no_edge_profile_yet(tmp_path):
+    assert rl.take_edge_zoom(tmp_path) is None
+
+
+def test_window_opens_with_the_zoom_of_edge(monkeypatch, tmp_path):
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    opened = []
+    monkeypatch.setattr(rl, "find_edge", lambda: "edge")
+    monkeypatch.setattr(rl, "take_edge_zoom", lambda profile: 130)
+    monkeypatch.setattr(
+        rl, "edge_app_args", lambda b, url, p: opened.append(url) or [sys.executable, "-c", ""]
+    )
+    rl.AppWindow("http://127.0.0.1:1/fenetre", paths).open()
+    assert opened == ["http://127.0.0.1:1/fenetre?zoom=130"]
+
+
 def test_injector_passes_post(frontend):
     app = rl.IndexInjector(_inner, frontend, {"secret": "s"})
     assert _call(app, "/", method="POST")[1] == b"inner:/"
@@ -916,7 +994,7 @@ def test_second_launch_opens_window_if_first_does_not_answer(monkeypatch, tmp_pa
         paths, rl.InstanceLock(paths.lock_file), False, ack_timeout=0.2, poll=0.05
     )
     assert code == 0
-    assert opened == ["http://127.0.0.1:1/"]
+    assert opened == ["http://127.0.0.1:1/fenetre"]
     assert not paths.show_file.exists()
 
 

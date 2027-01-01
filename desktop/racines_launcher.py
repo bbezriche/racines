@@ -401,6 +401,7 @@ class IndexInjector:
             for ready in (False, True)
         }
         self._is_ready = is_ready
+        self._window = demarrage.WINDOW_PAGE.read_bytes()
 
     @property
     def body(self) -> bytes:
@@ -428,14 +429,16 @@ class IndexInjector:
             return [b"Forbidden"]
         if not wants_index:
             return self.app(environ, start_response)
-        body = self.body
+        is_window = environ.get("PATH_INFO") == demarrage.WINDOW_PATH
+        body = self._window if is_window else self.body
         start_response(
             "200 OK",
             [
                 ("Content-Type", "text/html; charset=utf-8"),
                 ("Content-Length", str(len(body))),
                 ("Cache-Control", "no-store"),
-                ("X-Frame-Options", "DENY"),
+                # dans le cadre de Racines (/fenetre), jamais dans un autre site
+                ("X-Frame-Options", "SAMEORIGIN"),
                 ("Referrer-Policy", "no-referrer"),
             ],
         )
@@ -1908,6 +1911,43 @@ class WindowFocus:
 WINDOW = WindowFocus()
 
 
+def window_url(server_url: str) -> str:
+    """Adresse de la fenêtre : le cadre qui porte le zoom (ADR 0019)."""
+    return server_url.rstrip("/") + demarrage.WINDOW_PATH
+
+
+ZOOM_MIN, ZOOM_MAX = 50, 200
+
+
+def take_edge_zoom(profile: Path, host: str = HOST) -> int | None:
+    """Retire le zoom qu'Edge a retenu pour Racines et le renvoie, en %.
+
+    Avant le bouton « 100 % » (ADR 0019), Ctrl + molette réglait le zoom
+    d'Edge. Laissé en place, il s'ajouterait à celui de Racines et le bouton
+    afficherait un chiffre faux. Au moindre doute, rien n'est touché.
+    """
+    path = profile / "Default" / "Preferences"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        factor = None
+        for hosts in data["partition"]["per_host_zoom_levels"].values():
+            entry = hosts.pop(host, None)
+            if entry is not None:
+                level = entry["zoom_level"] if isinstance(entry, dict) else entry
+                factor = 1.2 ** float(level)
+        if factor is None:
+            return None
+        write_json_atomic(path, data)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
+        LOG.info("Zoom d'Edge non repris (%s)", exc.__class__.__name__)
+        return None
+    percent = min(ZOOM_MAX, max(ZOOM_MIN, round(factor * 10) * 10))
+    LOG.info("Zoom d'Edge repris : %s %%", percent)
+    return percent
+
+
 def edge_app_args(browser: str, url: str, profile: Path) -> list[str]:
     return [
         browser,
@@ -2004,7 +2044,9 @@ class AppWindow:
         self._lifetime = None
         browser = find_edge()
         if browser:
-            self._args = edge_app_args(browser, self.url, self.profile)
+            zoom = take_edge_zoom(self.profile)
+            url = f"{self.url}?zoom={zoom}" if zoom else self.url
+            self._args = edge_app_args(browser, url, self.profile)
             WINDOW.set(self.url, self.show)
             LOG.info("Ouverture de la fenêtre (%s --app)", Path(browser).name)
             self.proc = subprocess.Popen(self._args)
@@ -2249,7 +2291,7 @@ def hand_over_to_running_instance(
         time.sleep(min(poll, 0.2))
     paths.show_file.unlink(missing_ok=True)
     LOG.warning("Le premier lanceur ne répond pas : nouvelle fenêtre sur %s", url)
-    open_window(url, paths)
+    open_window(window_url(url), paths)
     return 0
 
 
@@ -2441,7 +2483,7 @@ def run(args: argparse.Namespace, paths: Paths) -> int:
         return 1
     server.start()
     write_instance(paths, server.url)
-    WINDOW.url = server.url
+    WINDOW.url = window_url(server.url)
     stop_watch = threading.Event()
     watch_show_requests(paths, WINDOW.show, stop_watch)
     window = None
@@ -2450,7 +2492,7 @@ def run(args: argparse.Namespace, paths: Paths) -> int:
     exit_code = 0
     try:
         if not args.headless:
-            window = AppWindow(server.url, paths)
+            window = AppWindow(window_url(server.url), paths)
             window.open()
             if not args.no_update_check:
                 updates = UpdateCheck(settings, version)
