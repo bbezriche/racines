@@ -13,6 +13,7 @@ export const RACINES_PAGES = {
   reunir: 'Réunir deux arbres',
   doublons: 'Doublons possibles',
   certifiees: 'Fiches certifiées',
+  'lieux-carte': 'Lieux sur la carte',
   sauvegardes: 'Sauvegardes',
   'plus-outils': "Plus d'outils",
   imprimer: 'Imprimer une branche',
@@ -90,6 +91,16 @@ export function racinesBackupNow(appState, reason = 'manuelle') {
 export async function racinesPut(appState, endpoint, payload) {
   const result = await appState
     .apiPut(endpoint, payload, {dbChanged: false})
+    .catch(e => ({error: e.message}))
+  if (result && !('error' in result)) {
+    return {data: result.data ?? result}
+  }
+  return racinesResult(result)
+}
+
+export async function racinesDelete(appState, endpoint) {
+  const result = await appState
+    .apiDelete(endpoint, {dbChanged: false})
     .catch(e => ({error: e.message}))
   if (result && !('error' in result)) {
     return {data: result.data ?? result}

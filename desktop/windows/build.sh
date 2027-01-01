@@ -92,7 +92,9 @@ from gi.repository import GLib, GdkPixbuf, Gtk
 import gramps.gen.const  # importe GLib
 import psycopg2, PIL, orjson, cryptography
 import gramps_webapi.app
+from gramps_webapi.racines.lieux.annuaire import DATA_FILE
 from gramps_webapi.racines.version import __version__
+assert DATA_FILE.is_file(), "liste des communes absente"
 print("Imports OK, Racines", __version__, "GLib", GLib.MAJOR_VERSION, GLib.MINOR_VERSION)
 EOF
 

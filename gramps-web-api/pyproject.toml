@@ -86,3 +86,4 @@ include = ["gramps_webapi", "gramps_webapi.*"]
 # RACINES: police de l'impression, livrée avec le paquet
 [tool.setuptools.package-data]
 "gramps_webapi.racines.printing" = ["fonts/*"]
+"gramps_webapi.racines.lieux" = ["communes.tsv.gz"]

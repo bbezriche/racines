@@ -36,6 +36,7 @@ export const MORE_TOOLS_PAGES = [
   'plus-outils',
   'doublons',
   'certifiees',
+  'lieux-carte',
   'importer',
   'arbres',
   'ouvrir',

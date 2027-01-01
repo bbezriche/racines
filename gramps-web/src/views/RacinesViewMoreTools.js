@@ -25,6 +25,7 @@ import {
   mdiFileDocumentOutline,
   mdiCogOutline,
   mdiMapMarkerPath,
+  mdiMapMarkerCheckOutline,
   mdiViewDashboardOutline,
   mdiPrinterOutline,
 } from '@mdi/js'
@@ -50,6 +51,12 @@ export const MORE_TOOLS = [
         mdiCheckDecagramOutline,
         'Fiches certifiées',
         'Certifier les fiches « OK », choisir la couleur',
+      ],
+      [
+        '/lieux-carte',
+        mdiMapMarkerCheckOutline,
+        'Lieux sur la carte',
+        'Vérifier où sont les villes et villages',
       ],
     ],
   },
