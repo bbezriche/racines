@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import threading
 from collections import defaultdict
+from contextlib import contextmanager
 from http import HTTPStatus
+from typing import Iterator
 
 from flask import g
 
@@ -27,8 +29,7 @@ _guard = threading.Lock()
 _locks: dict[str, threading.RLock] = defaultdict(threading.RLock)
 
 
-def acquire(tree: str) -> None:
-    """Attend son tour pour écrire dans l'arbre, jusqu'à la fin de la requête."""
+def _wait(tree: str) -> threading.RLock:
     with _guard:
         lock = _locks[tree]
     if not lock.acquire(timeout=TIMEOUT):
@@ -36,7 +37,25 @@ def acquire(tree: str) -> None:
         from .util import abort_with_message
 
         abort_with_message(HTTPStatus.SERVICE_UNAVAILABLE, BUSY)
-    g.write_lock = lock
+    return lock
+
+
+def acquire(tree: str) -> None:
+    """Attend son tour pour écrire dans l'arbre, jusqu'à la fin de la requête."""
+    g.write_lock = _wait(tree)
+
+
+@contextmanager
+def writing(tree: str) -> Iterator[None]:
+    """Attend son tour, pour un code qui ouvre et ferme lui-même la base.
+
+    À prendre avant tout autre verrou, sinon deux requêtes s'attendraient.
+    """
+    lock = _wait(tree)
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 def release() -> None:

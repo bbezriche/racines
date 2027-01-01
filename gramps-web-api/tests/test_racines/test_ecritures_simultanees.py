@@ -10,7 +10,7 @@ from gramps_webapi.racines.bulles import COLORS
 from .local_app import LocalApp, gedcom
 
 FAMILLE = tuple(
-    f"0 @I{i}@ INDI\n1 NAME Claire{i} /Valombre/\n1 SEX F" for i in range(1, 5)
+    f"0 @I{i}@ INDI\n1 NAME Claire{i} /Valombre/\n1 SEX F\n1 BIRT\n2 PLAC Blois, Loir-et-Cher" for i in range(1, 5)
 )
 
 
@@ -54,6 +54,19 @@ def test_two_changes_of_a_person_are_both_kept(app):
         bubble = app.get("/api/racines/bubbles")["people"][handle]
         assert (bubble["color"], bubble["text"]) == (color, f"Mamie {color}")
         assert handle in app.get("/api/racines/certifications")["people"]
+
+
+def test_placing_on_the_map_takes_its_turn(app):
+    handles = [p["handle"] for p in app.get("/api/people/")]
+    (place,) = app.get("/api/places/")
+    spot = f"/api/racines/places/location/{place['handle']}"
+    for i, color in enumerate(list(COLORS)[:5]):
+        calls = [
+            (f"/api/racines/people/{h}/bubble", {"color": color}) for h in handles[:2]
+        ] + [(spot, {"lat": 47 + i, "long": 1, "label": "Blois"})]
+        assert _together(app, calls) == [200] * 3
+        (place,) = app.get("/api/places/")
+        assert float(place["lat"]) == 47 + i
 
 
 def test_a_stuck_write_is_said_and_gives_its_turn_back(app, monkeypatch):
