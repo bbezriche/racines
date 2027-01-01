@@ -615,6 +615,7 @@ async function main() {
       ['plus-outils', '/plus-outils'],
       ['sauvegardes', '/sauvegardes'],
       ['doublons', '/doublons'],
+      ['certifiees', '/certifiees'],
       ['imprimer', `/imprimer/${ids.person}/les-deux`],
       ['imprimer-sans-personne', '/imprimer'],
       ['import', '/importer'],

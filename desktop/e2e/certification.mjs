@@ -8,8 +8,9 @@ Valombre des vidéos).
 Vérifie : certifier une fiche et retirer le badge, à la souris et au clavier ;
 la carte dorée et le sceau dans l'arbre, le graphique relationnel et « Tout
 l'arbre » ; la question posée quand une information a changé ; l'attribut
-technique caché ; le badge encore là après un export GEDCOM rouvert. Environ
-une minute.
+technique caché ; les fiches notées « OK » certifiées d'un coup, puis annulées ;
+la couleur des cartes certifiées, changée partout ; le badge encore là après un
+export GEDCOM rouvert. Environ une minute.
 */
 
 import fs from "node:fs";
@@ -108,6 +109,8 @@ async function main() {
       return response.status;
     }, text);
   const GOLD = "rgb(253, 240, 196)";
+  const BLUE = "rgb(219, 232, 251)";
+  const CERTIFICATIONS = "/api/racines/certifications";
 
   try {
     await page.goto(`${launcher.base}/`);
@@ -120,7 +123,7 @@ async function main() {
     await open("Claire");
     await shoot("01-a-certifier");
     await badge().locator("#certify").click();
-    await waitForText(page, "Fiche certifiée : elle est dorée dans l’arbre.");
+    await waitForText(page, "Fiche certifiée : le sceau est dans l’arbre.");
     await badge().locator('.band[data-state="certified"]').waitFor();
     await page.waitForTimeout(5000);
     await shoot("02-fiche-certifiee");
@@ -192,18 +195,17 @@ async function main() {
     const view = page.locator("racines-view-full-tree");
     await view.locator("#search").waitFor();
     await page.waitForTimeout(800);
-    const goldPixels = () =>
-      view.locator("#page").evaluate((canvas) => {
+    const goldPixels = (color = [253, 240, 196]) =>
+      view.locator("#page").evaluate((canvas, [r, g, b]) => {
         const { data } = canvas
           .getContext("2d")
           .getImageData(0, 0, canvas.width, canvas.height);
         let n = 0;
         for (let i = 0; i < data.length; i += 4) {
-          if (data[i] === 253 && data[i + 1] === 240 && data[i + 2] === 196)
-            n += 1;
+          if (data[i] === r && data[i + 1] === g && data[i + 2] === b) n += 1;
         }
         return n;
-      });
+      }, color);
     check((await goldPixels()) > 2000, "les cartes certifiées sont dorées");
     await shoot("06-tout-l-arbre");
     await view.locator("#search").fill("Claire");
@@ -275,6 +277,78 @@ async function main() {
     check(!/\[v1/.test(await pageText(page)), "attribut caché là aussi");
     await page.locator("#button-close").filter({ visible: true }).click();
 
+    console.log("Les fiches notées « OK »");
+    for (const name of ["Julien", "Michel"]) {
+      const person = (await people())[name];
+      const [surname, ...more] = person.primary_name.surname_list;
+      await api(page, "PUT", `/api/people/${person.handle}`, {
+        ...person,
+        primary_name: {
+          ...person.primary_name,
+          surname_list: [
+            { ...surname, surname: `${surname.surname} OK` },
+            ...more,
+          ],
+        },
+      });
+    }
+    await page.evaluate(() =>
+      window.dispatchEvent(new CustomEvent("db:changed"))
+    );
+    await go("/plus-outils");
+    await page.locator('a.r-tile[href="/certifiees"]').click();
+    const screen = page.locator("racines-view-certified");
+    await screen.locator("#certify-all").waitFor();
+    // le message « Badge retiré. » a le temps de partir
+    await page.waitForTimeout(4500);
+    await shoot("12-fiches-certifiees");
+    const sealed = async () =>
+      Object.keys((await api(page, "GET", CERTIFICATIONS)).data.people).length;
+    const count = await sealed();
+    await screen.locator("#certify-all").click();
+    await screen.locator("#confirm-all").click();
+    await screen.locator("#undo").waitFor();
+    check((await sealed()) === count + 2, "certifiées d’un coup");
+    await screen.locator("#undo").click();
+    await waitForText(page, "C’est annulé");
+    check((await sealed()) === count, "« Annuler » retire ces badges");
+
+    console.log("Une autre couleur");
+    await screen.locator('[data-key="bleu"]').click();
+    await shoot("13-couleur-au-choix");
+    await go(`/tree/ancestor/${before.gramps_id}`);
+    await node("Claire").waitFor();
+    check((await card("Claire")).fill === BLUE, "la carte est bleue");
+    await shoot("14-arbre-bleu");
+    await page
+      .locator("md-filled-tonal-button.racines-customize", {
+        hasText: "Personnaliser",
+      })
+      .filter({ visible: true })
+      .click();
+    const choice = page.locator("racines-tree-style racines-certified-color");
+    check(
+      (await choice.locator('[aria-checked="true"]').textContent()).includes(
+        "Bleu"
+      ),
+      "« Personnaliser » montre la même couleur"
+    );
+    await page.waitForTimeout(500);
+    await shoot("15-personnaliser");
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await node("Claire").waitFor();
+    await page.waitForTimeout(800);
+    check((await card("Claire")).fill === BLUE, "et elle est gardée");
+    await go("/arbre-complet");
+    await page.waitForTimeout(1200);
+    check(
+      (await goldPixels([219, 232, 251])) > 2000 && !(await goldPixels()),
+      "dans « Tout l’arbre » aussi"
+    );
+    await go("/certifiees");
+    await screen.locator('[data-key="or"]').click();
+
     console.log("Thème sombre");
     await page.locator("racines-theme-toggle button").first().click();
     await page.waitForTimeout(600);
@@ -301,11 +375,7 @@ async function main() {
         }, data.tokens)
     );
     await importTree(exported);
-    const { data: copy } = await api(
-      page,
-      "GET",
-      "/api/racines/certifications"
-    );
+    const { data: copy } = await api(page, "GET", CERTIFICATIONS);
     check(
       Object.keys(copy.people).length === 3 &&
         Object.values(copy.people).every((p) => p.date && !p.changed.length),
