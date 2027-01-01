@@ -9,6 +9,7 @@ export const QUI = {
   francoise: p('I9', 'Françoise', 'F'),
   lucien: p('I6', 'Lucien', 'M'),
   jeanne: p('I7', 'Jeanne', 'F'),
+  marthe: p('I4', 'Marthe', 'F'),
   emile: p('I3', 'Émile', 'M'),
 }
 export const en = (qui, x, y, plus = {}) => ({...QUI[qui], x, y, ...plus})

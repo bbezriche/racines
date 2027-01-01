@@ -172,7 +172,8 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
         }
 
         grampsjs-search-box {
-          flex: 0 3 360px;
+          /* RACINES: the search box gives way before the title of the page */
+          flex: 0 2000 360px;
           min-width: 160px;
           margin-right: 8px;
         }
