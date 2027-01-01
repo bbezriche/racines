@@ -40,6 +40,8 @@ export class GrampsjsPillToggle extends GrampsjsAppStateMixin(LitElement) {
             var(--md-sys-color-outline, var(--mdc-theme-primary));
           border-radius: 999px;
           margin: var(--grampsjs-pill-toggle-margin, 12px 0);
+          /* RACINES: readable over a wallpaper */
+          background-color: var(--racines-page-color, transparent);
         }
 
         /* Options with an icon show only the icon when the toggle is narrower

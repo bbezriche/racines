@@ -26,7 +26,10 @@ export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
         :host {
           display: block;
           min-height: 100dvh;
-          background-color: var(--md-sys-color-surface);
+          background-color: var(
+            --racines-shell-color,
+            var(--md-sys-color-surface)
+          );
         }
 
         header {
@@ -62,6 +65,23 @@ export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
 
         main {
           padding: 24px 32px;
+        }
+
+        /* over a wallpaper, the pages lie on a sheet */
+        .r-page {
+          box-sizing: border-box;
+          padding: var(--racines-page-padding, 8px 0 96px 0);
+          background-color: var(--racines-page-color, transparent);
+          border-radius: var(--racines-page-radius, 0);
+          box-shadow: var(--racines-page-shadow, none);
+        }
+
+        racines-view-import,
+        racines-view-merge {
+          display: block;
+          padding: var(--racines-page-padding, 0);
+          border-radius: var(--racines-page-radius, 0);
+          box-shadow: var(--racines-page-shadow, none);
         }
 
         .r-page {

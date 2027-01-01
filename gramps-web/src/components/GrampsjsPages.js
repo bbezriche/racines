@@ -79,6 +79,46 @@ class GrampsjsPages extends GrampsjsAppStateMixin(LitElement) {
         .page[active] {
           display: block;
         }
+
+        /* RACINES: over a wallpaper, the pages lie on a sheet, which keeps
+           their texts readable. Without one, these variables are not set and
+           nothing changes. */
+        .page[active]:not(
+            racines-view-home,
+            racines-view-full-tree,
+            grampsjs-view-tree,
+            grampsjs-view-map
+          ) {
+          box-sizing: border-box;
+          padding: var(--racines-page-padding, 0);
+          border-radius: var(--racines-page-radius, 0);
+          box-shadow: var(--racines-page-shadow, none);
+        }
+
+        /* the home page has its cards, the whole tree its own veil */
+        racines-view-home.page,
+        racines-view-full-tree.page {
+          background-color: transparent;
+        }
+
+        /* the trees let the picture through a veil. The margins become
+           padding, for the veil to reach the edges. */
+        grampsjs-view-tree.page {
+          box-sizing: border-box;
+          min-height: var(--grampsjs-content-height);
+          margin: 0;
+          padding: 25px 40px;
+          background-color: var(
+            --racines-veil-color,
+            var(--md-sys-color-surface)
+          );
+        }
+
+        @media (max-width: 768px) {
+          grampsjs-view-tree.page {
+            padding: 25px 20px;
+          }
+        }
       `,
     ]
   }
