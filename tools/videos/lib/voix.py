@@ -21,7 +21,7 @@ from kokoro_onnx import Kokoro
 BASE = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/"
 MODELE = Path(os.environ.get("RACINES_VOIX", Path.home() / "voix"))
 # Mots que la voix prendrait pour de l'anglais, écrits comme ils se disent
-PRONONCER = {"Berthe": "Berte", "Windows": "Ouine-doze", "mail": "mèl"}
+PRONONCER = {"Berthe": "Berte", "Marthe": "Marte", "Windows": "Ouine-doze", "mail": "mèl"}
 DEBIT = 0.92  # un peu plus lent que la parole ordinaire
 
 

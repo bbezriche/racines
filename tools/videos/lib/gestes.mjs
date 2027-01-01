@@ -11,7 +11,8 @@ export const vert = (page, t) =>
   page.locator('md-filled-button', {hasText: t}).filter({visible: true}).last()
 
 // Rectangle d'un élément du dessin de l'arbre : la carte d'une personne, ou
-// son bouton « + »
+// un de ses boutons « + » : true pour celui du coin, sinon le côté
+// (descendants, ancestors, beside)
 export async function carte(page, prenom, plus = false) {
   const b = await page.evaluate(
     ([prenom, plus]) => {
@@ -27,7 +28,11 @@ export async function carte(page, prenom, plus = false) {
             e.checkVisibility()
           ) {
             const r = (
-              plus ? e.parentElement.querySelector('.add-person-btn') : e
+              !plus
+                ? e
+                : e.parentElement.querySelector(
+                    plus === true ? '.add-person-btn' : `.add-relative-btn[data-side="${plus}"]`
+                  )
             ).getBoundingClientRect()
             return {x: r.x, y: r.y, width: r.width, height: r.height}
           }

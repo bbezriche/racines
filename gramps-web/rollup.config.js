@@ -46,7 +46,6 @@ export default {
           'nomodule-*.js',
           'index.html',
           'config.js',
-          'videos/**', // RACINES: played from the disk
         ],
       }),
     ],
@@ -83,8 +82,6 @@ export default {
         {src: './images/**/*', dest: 'dist/images'},
         {src: './fonts/**/*', dest: 'dist/fonts'},
         {src: './lang/*', dest: 'dist/lang'},
-        // RACINES: the tutorial videos, see tools/videos
-        {src: './videos/**/*', dest: 'dist/videos'},
       ],
     }),
     replace({

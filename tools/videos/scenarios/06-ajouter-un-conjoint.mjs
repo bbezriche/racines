@@ -19,10 +19,10 @@ export default {
     await v.etape('Cliquez sur son nom', 'Puis cliquez sur son nom dans la liste.', () => v.clic(texte(page, 'Antoine', {exact: true}), {zoom: 1.3}))
     await v.etape('Cliquez sur « Afficher dans l’arbre »', 'Sa fiche s’ouvre. Cliquez sur : Afficher dans l’arbre.', () => v.clic(texte(page, /Afficher dans l.arbre/)))
     await v.etape('Cliquez sur le crayon, en bas à droite', 'Cliquez sur le crayon, en bas à droite.', () => v.clic(crayon(page)))
-    await v.etape('Cliquez sur le « + » d’Antoine', 'Cliquez sur le petit plus d’Antoine.', async () =>
-      v.clic(await carte(page, 'Antoine', true), {zoom: 1.8}))
+    await v.etape('Cliquez sur le petit « + », en haut d’Antoine', 'Cliquez sur le petit plus, au-dessus du nom d’Antoine.', async () =>
+      v.clic(await carte(page, 'Antoine', 'beside'), {zoom: 1.8}))
     await v.etape('Sur la ligne « Conjoint », cliquez sur « + »', 'Sur la ligne Conjoint, cliquez sur le signe plus.', () =>
-      v.clic(ligneFamille(page, 'Conjoint'), {zoom: 1.8}))
+      v.clic(ligneFamille(page, 'Conjoint'), {zoom: 1.35}))
     await v.etape('Écrivez son prénom et son nom de naissance', 'Écrivez son prénom, puis son nom de naissance : le nom qu’elle portait avant le mariage.', async () => {
       await v.taper(champ(page, 'Prénom'), 'Sophie')
       await v.taper(champ(page, 'Nom'), 'Orsenne')
@@ -43,9 +43,9 @@ export default {
       await v.defilerVers(sophie)
       await v.entourer(sophie, {zoom: 1.4})
     }, {compte: false})
-    v.retenir('À retenir. Affichez la personne dans l’arbre. Crayon, petit plus, puis ligne Conjoint. Et écrivez toujours le nom de naissance.', [
+    v.retenir('À retenir. Affichez la personne dans l’arbre. Le crayon, le petit plus du haut, puis ligne Conjoint. Et écrivez toujours le nom de naissance.', [
       'Afficher la personne dans l’arbre',
-      'Le crayon, puis son « + »',
+      'Le crayon, puis le petit « + » du haut',
       'Ligne « Conjoint », signe « + »',
       'Écrire le nom de naissance',
     ])

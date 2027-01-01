@@ -143,7 +143,6 @@ export const PAGE_TITLES = {
   sauvegardes: 'Sauvegardes',
   'plus-outils': "Plus d'outils",
   imprimer: 'Imprimer une branche',
-  apprendre: 'Vidéos',
 }
 
 // Pages listed under "Lists" in the main menu

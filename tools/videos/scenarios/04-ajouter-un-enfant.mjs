@@ -1,4 +1,4 @@
-import {menu, champ, crayon, vert, carte, ligneFamille, texte, boutonCroix} from '../lib/gestes.mjs'
+import {menu, champ, crayon, vert, carte, texte} from '../lib/gestes.mjs'
 
 const N = {
   julien: {nom: 'Julien', sexe: 'M', portrait: 'I12.svg', x: 810, y: 260, couple: 'claire'},
@@ -23,10 +23,8 @@ export default {
     })
     await v.etape('Cliquez sur « Arbre »', 'Dans le menu de gauche, cliquez sur Arbre.', () => v.clic(menu(page, 'tree')))
     await v.etape('Cliquez sur le crayon, en bas à droite', 'En bas à droite, cliquez sur le crayon. Il permet de modifier votre arbre.', () => v.clic(crayon(page)))
-    await v.etape('Cliquez sur le « + » de la mère', 'Un petit plus apparaît sur chaque personne. Cliquez sur celui de Claire, la maman.', async () =>
-      v.clic(await carte(page, 'Claire', true), {zoom: 1.8}))
-    await v.etape('Sur la ligne « Enfant », cliquez sur « + »', 'Une petite fenêtre s’ouvre. Sur la ligne Enfant, cliquez sur le signe plus.', () =>
-      v.clic(ligneFamille(page, 'Enfant'), {zoom: 1.8}))
+    await v.etape('Cliquez sur le petit « + », à gauche de la mère', 'De petits plus apparaissent autour de chaque personne. Les enfants sont à gauche : cliquez sur le petit plus, à gauche de Claire, la maman.', async () =>
+      v.clic(await carte(page, 'Claire', 'descendants'), {zoom: 1.8}))
     await v.etape('Écrivez son prénom et son nom', 'Écrivez le prénom de l’enfant, puis son nom de famille.', async () => {
       await v.taper(champ(page, 'Prénom'), 'Hugo')
       await v.taper(champ(page, 'Nom'), 'Montbrume')
@@ -42,17 +40,15 @@ export default {
       await v.taper(champ(page, 'Jour'), '12')
     })
     await v.etape('Cliquez sur « Enregistrer »', 'Pour finir, cliquez sur Enregistrer.', () => v.clic(vert(page, 'Enregistrer')))
-    await v.etape('Fermez avec la croix, en haut à gauche', 'C’est fait. Cliquez sur la croix, en haut, pour quitter la modification.', () => v.clic(boutonCroix(page)))
-    await v.etape('Regardez : « Arbre des descendants »', 'Pour voir Hugo, cliquez sur Arbre des descendants. Les enfants de Claire sont là : Léa, et Hugo.', async () => {
-      await v.clic(texte(page, 'Arbre des descendants'), {zoom: 1})
-      await v.entourer(await carte(page, 'Hugo'), {zoom: 1.5})
+    await v.etape('Regardez : « Voir dans l’arbre »', 'C’est fait. En bas, cliquez sur : Voir dans l’arbre. Les enfants de Claire sont là : Léa, et Hugo.', async () => {
+      await v.clic(texte(page, 'Voir dans l’arbre'), {zoom: 1.3})
+      await v.entourer(await carte(page, 'Hugo'), {zoom: 1.5, duree: 1.5})
+      await v.entourer(null)
     }, {compte: false})
-    v.retenir('À retenir. Cliquez sur Arbre, puis sur le crayon. Cliquez sur le plus du père ou de la mère, et choisissez Enfant. Remplissez, et enregistrez. Pour un frère ou une sœur, c’est pareil : partez de leur père ou de leur mère.', [
+    v.retenir('À retenir. Cliquez sur Arbre, puis sur le crayon. Cliquez sur le petit plus, à gauche du père ou de la mère. Remplissez, et enregistrez.', [
       '« Arbre », puis le crayon en bas à droite',
-      'Le « + » du père ou de la mère',
-      'Ligne « Enfant », signe « + »',
+      'Le petit « + », à gauche du père ou de la mère',
       'Remplir, puis « Enregistrer »',
-      'Un frère, une sœur ? Partez aussi du père ou de la mère',
     ])
   },
 }

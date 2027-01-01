@@ -1,8 +1,12 @@
 /*
 The tutorial videos, and which of them help on which screen. They are made by
-tools/videos and delivered with the application, in dist/videos: they play
-without Internet. The titles are those of the scenarios (checked by a test).
+tools/videos and put online from the folder videos/ of the repository; the
+application only links to them, so that it stays light. The titles are those
+of the scenarios (checked by a test).
 */
+
+// GitHub Pages, see .github/workflows/page-videos.yml
+export const VIDEOS_URL = 'https://bbezriche.github.io/racines/'
 
 export const VIDEO_TITLES = {
   '01-comprendre-son-arbre': 'Comprendre son arbre',
@@ -25,15 +29,16 @@ export const VIDEO_TITLES = {
   '18-ouvrir-un-autre-arbre': 'Ouvrir un autre arbre',
   '19-reunir-deux-arbres': 'Réunir deux arbres',
   '20-relier-plusieurs-personnes': 'Savoir qui est parent de qui',
+  '21-ajouter-un-frere-ou-une-soeur': 'Ajouter un frère ou une sœur',
 }
 
-// At most three, the most useful one first
+// At most two, the most useful one first
 const VIDEOS_BY_PAGE = {
   home: ['02', '01'],
-  tree: ['03', '04', '05'],
+  tree: ['04', '05'],
   'arbre-complet': ['16', '20'],
   people: ['07', '15'],
-  person: ['08', '06', '09'],
+  person: ['08', '09'],
   search: ['07'],
   medialist: ['09'],
   sauvegardes: ['10', '11'],
@@ -53,11 +58,7 @@ export function videosFor(page) {
   )
 }
 
-export function videoPath(id = '') {
-  return id ? `/apprendre/${id}` : '/apprendre'
-}
-
-// The page that plays the videos, opened on one of them
-export function playerUrl(id = '') {
-  return `/videos/index.html${id in VIDEO_TITLES ? `#${id}` : ''}`
+// The online page of the videos, opened on one of them
+export function videoUrl(id = '') {
+  return id ? `${VIDEOS_URL}#${id}` : VIDEOS_URL
 }

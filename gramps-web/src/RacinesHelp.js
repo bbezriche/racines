@@ -20,7 +20,7 @@ import {fireEvent} from './util.js'
 import './components/GrampsjsIcon.js'
 import {relief, reliefPressed} from './RacinesRelief.js'
 import {isTreeClosed} from './RacinesTrees.js'
-import {videoPath, videosFor} from './RacinesVideos.js'
+import {videoUrl, videosFor} from './RacinesVideos.js'
 
 // Two sentences per screen, by page
 export const HELP_TEXTS = {
@@ -92,10 +92,6 @@ export const HELP_TEXTS = {
     'Exporter mon arbre',
     'Cet écran crée un fichier de votre arbre, pour le donner à quelqu’un ou l’ouvrir dans un autre logiciel. Laissez les personnes vivantes masquées, puis cliquez sur « Générer » et sur « Télécharger ».',
   ],
-  apprendre: [
-    'Apprendre en vidéo',
-    'Chaque vidéo montre une opération, en une minute environ. Cliquez sur celle qui vous intéresse, à droite, puis suivez les gestes dans Racines.',
-  ],
   settings: [
     'Réglages',
     'Dans le cadre « Fond de l’écran », cliquez sur une couleur ou une image : elle s’affiche tout de suite. « Choisir une photo sur ce PC » met votre propre photo. « Remettre le fond d’origine » annule tout.',
@@ -138,6 +134,7 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
 
         md-dialog {
           max-width: 520px;
+          max-height: min(720px, calc(100% - 32px));
         }
 
         .help-text {
@@ -181,6 +178,12 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
         .videos a:focus-visible {
           outline: 3px solid var(--md-sys-color-primary);
           outline-offset: 2px;
+        }
+
+        .online {
+          margin: 8px 0 0;
+          font-size: 15px;
+          color: var(--md-sys-color-on-surface-variant);
         }
 
         .version {
@@ -232,7 +235,7 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
         <div slot="headline">${this._(title)}</div>
         <div slot="content">
           <p class="help-text">${this._(text)}</p>
-          ${page === 'apprendre' ? '' : this._renderVideos(shown)}
+          ${this._renderVideos(shown)}
           ${racinesVersion()
             ? html`<p class="version">Racines ${racinesVersion()}</p>`
             : ''}
@@ -262,7 +265,9 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
   _renderVideos(page) {
     const link = (id, title, icon) => html`<li>
       <a
-        href="${videoPath(id)}"
+        href="${videoUrl(id)}"
+        target="_blank"
+        rel="noopener"
         @click="${() => {
           this._open = false
         }}"
@@ -271,11 +276,14 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
       >
     </li>`
     return html`<ul class="videos">
-      ${videosFor(page).map(([id, title]) =>
-        link(id, `${this._('Vidéo :')} ${title}`, mdiPlayCircle)
-      )}
-      ${link('', this._('Toutes les vidéos'), mdiPlayCircleOutline)}
-    </ul>`
+        ${videosFor(page).map(([id, title]) =>
+          link(id, `${this._('Vidéo :')} ${title}`, mdiPlayCircle)
+        )}
+        ${link('', this._('Toutes les vidéos'), mdiPlayCircleOutline)}
+      </ul>
+      <p class="online">
+        ${this._('Les vidéos s’ouvrent dans une autre fenêtre, par Internet.')}
+      </p>`
   }
 
   _tour() {

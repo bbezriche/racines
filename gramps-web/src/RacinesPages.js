@@ -61,12 +61,6 @@ export function renderRacinesPages(pages) {
       ?active=${page === 'plus-outils'}
       .appState="${appState}"
     ></racines-view-more-tools>
-    <racines-view-videos
-      class="page"
-      ?active=${page === 'apprendre'}
-      pageId="${page === 'apprendre' ? pageId : ''}"
-      .appState="${appState}"
-    ></racines-view-videos>
     <racines-view-full-tree
       class="page"
       ?active=${page === 'arbre-complet'}
