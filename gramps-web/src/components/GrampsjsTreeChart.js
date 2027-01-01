@@ -12,6 +12,7 @@ import {chartTransitionDuration, getImageUrl} from '../charts/util.js'
 import {getSymbols} from '../symbols.js'
 // RACINES: photos setting
 import {showTreePhotos} from '../RacinesApi.js'
+import {addButtonLabels} from '../RacinesAddRelative.js'
 
 // Properties that change the layout of the chart
 const layoutProperties = [
@@ -151,6 +152,7 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
       nameDisplayFormat: this.nameDisplayFormat,
       ...getSymbols(this.appState.settings, s => this._(s)),
       canEdit: this.canEdit,
+      addLabels: addButtonLabels((...args) => this._(...args)),
       duration: chartTransitionDuration(),
     }
   }

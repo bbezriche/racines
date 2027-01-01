@@ -8,6 +8,8 @@ import {
 } from './addPersonButton.js'
 import {chartPalette} from './palette.js'
 import {isHoverDevice} from './util.js'
+// RACINES: the small « + » on the sides of the cards
+import {updateAddButtons} from '../RacinesAddButtons.js'
 import {SYMBOL_SETS, SYMBOL_SET_DEFAULT} from '../symbols.js'
 
 // Pattern ids must be unique in the document, and the same person can be
@@ -261,7 +263,16 @@ export function drawChangedCards(
 // have a `person` and a `handle`, or removes them without `interactive`
 export function updatePersonCardInteraction(
   nodes,
-  {interactive, canEdit, palette = chartPalette, boxWidth, boxHeight}
+  {
+    interactive,
+    canEdit,
+    palette = chartPalette,
+    boxWidth,
+    boxHeight,
+    // RACINES: whether generations are in rows, and the texts of the buttons
+    vertical,
+    addLabels,
+  }
 ) {
   if (!interactive) {
     clearPersonCardInteraction(nodes)
@@ -275,6 +286,21 @@ export function updatePersonCardInteraction(
     canEdit,
     palette,
   })
+  // RACINES: name the main « + » too, and add those of the sides
+  if (canEdit && addLabels) {
+    const text = d => addLabels.corner(d.person)
+    const buttons = nodes.select('.add-person-btn').attr('aria-label', text)
+    buttons.selectChildren('title').remove()
+    buttons.append('title').text(text)
+  }
+  updateAddButtons(nodes, {
+    canEdit,
+    vertical,
+    labels: addLabels,
+    palette,
+    boxWidth,
+    boxHeight,
+  })
 }
 
 // Removes what `setPersonCardInteraction` added: click and hover handling,
@@ -282,5 +308,5 @@ export function updatePersonCardInteraction(
 export function clearPersonCardInteraction(nodes) {
   nodes.style('cursor', null).on('click', null)
   nodes.select('.person-card').on('mouseenter mouseleave', null)
-  nodes.selectAll('.add-person-btn').remove()
+  nodes.selectAll('.add-person-btn, .add-relative-btn').remove()
 }

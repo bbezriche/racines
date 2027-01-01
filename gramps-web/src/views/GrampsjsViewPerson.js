@@ -3,6 +3,8 @@ import {html} from 'lit'
 import {GrampsjsViewObject} from './GrampsjsViewObject.js'
 import {fireEvent} from '../util.js'
 import '../components/GrampsjsPerson.js'
+// RACINES: « Modifier la fiche » from the tree
+import {takeEditRequest} from '../RacinesAddRelative.js'
 
 export class GrampsjsViewPerson extends GrampsjsViewObject {
   static get properties() {
@@ -36,6 +38,21 @@ export class GrampsjsViewPerson extends GrampsjsViewObject {
       this._boundHandleTimelineNeeded
     )
     super.disconnectedCallback()
+  }
+
+  // RACINES: opens ready to be edited when asked from the tree
+  updated(changed) {
+    super.updated(changed)
+    if (
+      this.active &&
+      this.grampsId &&
+      this._data?.gramps_id === this.grampsId &&
+      takeEditRequest(this.grampsId) &&
+      this.canEdit &&
+      !this.edit
+    ) {
+      this._activateEditMode()
+    }
   }
 
   _clearData() {

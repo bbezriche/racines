@@ -147,11 +147,19 @@ export class ChartCanvas {
       palette,
       boxWidth,
       boxHeight,
+      // RACINES: for the small « + » on the sides of the cards
+      vertical: this.isVertical,
+      addLabels: settings.addLabels,
     })
     this.drawExtras(nodes, settings)
   }
 
   keepInPlace() {}
+
+  // RACINES: whether generations are in rows, the ancestors above
+  get isVertical() {
+    return true
+  }
 
   drawnNodes(layout) {
     return layout.nodes

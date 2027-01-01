@@ -1027,7 +1027,7 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     }
     this.renderRoot
       .querySelector('grampsjs-tree-chart-add-person')
-      ?.open(personData)
+      ?.open(personData, e.detail.side) // RACINES: side of the card
   }
 
   // Shown whenever no home person is set. An empty tree has nobody to pick, so
