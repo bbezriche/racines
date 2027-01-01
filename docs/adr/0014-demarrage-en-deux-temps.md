@@ -46,7 +46,17 @@ Même machine Linux, même arbre (royal92, 3 010 personnes), du lancement à l'�
 | Interface à lire avant l'accueil | 4,2 Mo | 2,1 Mo |
 | Fichiers ouverts au démarrage | 5 321 | 1 278 avec le paquet |
 
-Ce banc ne reproduit pas le premier lancement de la journée sous Windows. Le journal dit désormais « Écran de chargement affiché » et « Accueil affiché », en secondes après le clic : c'est la mesure à suivre chez l'utilisatrice.
+Sous Windows (machine de GitHub, Python livré, arbre vide), du lancement à l'écran :
+
+| | Écran de chargement | Accueil |
+|---|---|---|
+| Sans paquet, premier lancement puis suivant | 0,95 s puis 0,36 s | 7,5 s puis 2,5 s |
+| Avec paquet | 0,51 s puis 0,39 s | 5,1 s puis 2,1 s |
+| Avec la vraie fenêtre Edge, profil neuf puis suivants | 4,1 s puis 0,6 s | 8,4 s puis 2,3 s |
+
+La mesure « sans paquet » passe en premier, fichiers moins présents en mémoire : elle grossit un peu l'écart du premier lancement. Après installation dans le fuseau de Paris, 0 module recompilé ; la recherche des programmes ouverts porte sur 2 fichiers et prend 6 millisecondes (1 min 42 pour 1 135 fichiers chez Brice).
+
+Ces bancs ne reproduisent pas le premier lancement de la journée sous Windows. Le journal dit désormais « Écran de chargement affiché » et « Accueil affiché », en secondes après le clic : c'est la mesure à suivre chez l'utilisatrice.
 
 ### Essais, gardés ou non
 | Idée | Mesure | Verdict |
