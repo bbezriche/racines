@@ -51,6 +51,11 @@ export function renderRacinesPages(pages) {
       ?active=${page === 'certifiees'}
       .appState="${appState}"
     ></racines-view-certified>
+    <racines-view-places
+      class="page"
+      ?active=${page === 'lieux-carte'}
+      .appState="${appState}"
+    ></racines-view-places>
     <racines-view-backups
       class="page"
       ?active=${page === 'sauvegardes'}

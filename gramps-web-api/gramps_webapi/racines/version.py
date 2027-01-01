@@ -3,4 +3,4 @@
 Source unique : lue par le lanceur, l'installateur et la mise à jour.
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"

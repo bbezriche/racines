@@ -53,6 +53,9 @@ import {
 import {heatmapScale, placesDisplayMode} from '../mapHeatmap.js'
 import {personEventsUrl} from '../personEventFilters.js'
 import {PlaceVectorsController} from '../placeVectorsController.ts'
+// RACINES: the places find their own position
+import '../RacinesMapPlaces.js'
+import {mainBounds} from '../RacinesPlaces.js'
 
 const EMPTY_ARRAY = []
 const EMPTY_HANDLES = new Set()
@@ -158,6 +161,7 @@ export class GrampsjsViewMap extends GrampsjsStaleDataMixin(GrampsjsView) {
     this._eventHandlesByPlace = new Map()
     this._personRouteEvents = EMPTY_ARRAY
     this._fitPersonFilterPending = false
+    this._fitPlacesPending = false
     // A place the person panel points at while a person is selected.
     this._hoveredPlace = ''
     // Intentionally non-reactive: only read on filter-change events, never
@@ -390,6 +394,10 @@ export class GrampsjsViewMap extends GrampsjsStaleDataMixin(GrampsjsView) {
         value="${this._valueSearch}"
         >${this._renderPlaceDetails()}</grampsjs-map-searchbox
       >
+      <racines-map-places
+        .appState="${this.appState}"
+        @racines:places-located="${this._handlePlacesLocated}"
+      ></racines-map-places>
       <grampsjs-map-time-slider
         min="${this._minYear}"
         value="${this._year}"
@@ -519,6 +527,7 @@ export class GrampsjsViewMap extends GrampsjsStaleDataMixin(GrampsjsView) {
   updated(changed) {
     super.updated(changed)
     if (changed.has('active') && this.active) {
+      this._locatePlaces()
       if (this._mapEl?._map) {
         this._mapEl._map.resize()
       }
@@ -1172,9 +1181,15 @@ export class GrampsjsViewMap extends GrampsjsStaleDataMixin(GrampsjsView) {
       this.error = false
       this._dataPlaces = data.data
       this._applyPlaceFilter()
-      if (!this._personFilter && !this._selection && !getMapViewport()) {
-        const center = this._getMapCenter()
-        this._mapEl?.jumpTo(center[0], center[1], 6)
+      // RACINES: the whole family in view, on a first visit and when places
+      // have just found their position
+      const fit = this._fitPlacesPending || !getMapViewport()
+      if (!this._personFilter && !this._selection && fit) {
+        const bounds = mainBounds(this._placesForMap)
+        if (bounds) {
+          this._fitPlacesPending = false
+          this._mapEl?.fitBounds(bounds, {maxZoom: 11, duration: 0})
+        }
       }
     } else if ('error' in data) {
       this.error = true
@@ -1244,6 +1259,16 @@ export class GrampsjsViewMap extends GrampsjsStaleDataMixin(GrampsjsView) {
     }
   }
 
+  // RACINES: see RacinesMapPlaces.js
+  _locatePlaces() {
+    this.renderRoot?.querySelector('racines-map-places')?.locate()
+  }
+
+  // RACINES: the event comes before « db:changed », which loads the places
+  _handlePlacesLocated() {
+    this._fitPlacesPending = true
+  }
+
   _getMapCenter() {
     if (this._dataPlaces.length === 0) {
       const saved = getMapViewport()
@@ -1274,6 +1299,7 @@ export class GrampsjsViewMap extends GrampsjsStaleDataMixin(GrampsjsView) {
   }
 
   handleUpdateStaleData() {
+    this._locatePlaces()
     this._fetchDataAll()
     if (this._personFilter) {
       const {person, mode} = this._personFilter

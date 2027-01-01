@@ -13,6 +13,7 @@ export const RACINES_PAGES = {
   reunir: 'Réunir deux arbres',
   doublons: 'Doublons possibles',
   certifiees: 'Fiches certifiées',
+  'lieux-carte': 'Lieux sur la carte',
   sauvegardes: 'Sauvegardes',
   'plus-outils': "Plus d'outils",
   imprimer: 'Imprimer une branche',

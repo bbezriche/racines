@@ -116,7 +116,7 @@ def backup_before_import(tree: str, user_id: str) -> str:
 
 
 def post_import_updates(tree: str, user_id: str) -> None:
-    """Index de recherche et compteurs, comme l'import standard."""
+    """Lieux sur la carte, puis index et compteurs comme l'import standard."""
     from ...api.tasks import (
         run_task,
         update_media_usage_task,
@@ -124,6 +124,9 @@ def post_import_updates(tree: str, user_id: str) -> None:
     )
     from ...api.util import update_usage_people
 
+    from ..lieux.routes import locate_after_change  # import tardif : évite un cycle
+
+    locate_after_change(tree, user_id)
     update_usage_people(tree=tree, user_id=user_id)
     run_task(update_media_usage_task, tree=tree, user_id=user_id)
     update_search_indices_after_import(tree=tree, user_id=user_id)

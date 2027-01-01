@@ -616,6 +616,7 @@ async function main() {
       ['sauvegardes', '/sauvegardes'],
       ['doublons', '/doublons'],
       ['certifiees', '/certifiees'],
+      ['lieux-carte', '/lieux-carte'],
       ['imprimer', `/imprimer/${ids.person}/les-deux`],
       ['imprimer-sans-personne', '/imprimer'],
       ['import', '/importer'],
