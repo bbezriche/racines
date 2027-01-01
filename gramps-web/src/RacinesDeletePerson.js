@@ -102,7 +102,7 @@ export function consequences(
   if (isHome) {
     found.push({
       text: next
-        ? `C’est la personne de départ de l’arbre : ${next.name} prend sa place.`
+        ? `C’est la personne de départ de l’arbre : ${next.name} la remplacera.`
         : 'C’est la personne de départ de l’arbre : il faudra en choisir une autre.',
     })
   }
@@ -257,7 +257,7 @@ class RacinesDeletePerson extends GrampsjsAppStateMixin(LitElement) {
             ></grampsjs-icon>
             <span
               >${this._(
-                'Racines garde d’abord une copie de votre arbre. Et juste après, le bouton « Annuler » remet tout en place.'
+                'Racines garde d’abord une copie de votre arbre. Et juste après, le bouton « Annuler » remet tout comme avant.'
               )}</span
             >
           </p>

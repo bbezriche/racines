@@ -576,7 +576,7 @@ describe('deleting a person', () => {
       'Conjoint : MONTBRUME Julien',
       '2 personnes ne seront plus reliées au reste de l’arbre. Elles restent visibles dans « Afficher tout ».',
       'Ce qui était joint à sa fiche n’est pas effacé : 1 photo ou document et 2 notes.',
-      'C’est la personne de départ de l’arbre : MONTBRUME Julien prend sa place.',
+      'C’est la personne de départ de l’arbre : MONTBRUME Julien la remplacera.',
     ])
   })
 
