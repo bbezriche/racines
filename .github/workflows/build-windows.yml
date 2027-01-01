@@ -82,6 +82,19 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           node desktop/e2e/scenario_v01.mjs --python python
+      - name: Démarrage (écran de chargement, accueil d'abord, le reste ensuite, budgets)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          node desktop/e2e/demarrage.mjs --python python --max-fenetre 3 --max-accueil 15
+      - name: Captures du démarrage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-demarrage
+          path: docs/captures/demarrage
+          if-no-files-found: ignore
       - name: Gros arbre réel royal92.ged (API puis interface)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
@@ -220,12 +233,43 @@ jobs:
           path: ${{ runner.temp }}/racines-fumee/journaux
           if-no-files-found: ignore
 
+      - name: Navigateur d'essai
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP\pw" playwright@1.63.0
+          & "$env:RUNNER_TEMP\pw\node_modules\.bin\playwright.cmd" install chromium
+
+      - name: Démarrage sur Windows (avec et sans paquet de modules, puis avec Edge)
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"
+          $root = "${{ github.workspace }}\build\Racines"
+          $py = "$root\runtime\bin\python.exe"
+          $common = @("desktop/e2e/demarrage.mjs", "--python", $py, "--lanceur", "$root\app")
+          Write-Host "--- Sans paquet (comparaison)"
+          $env:RACINES_SANS_PAQUET = "1"
+          node @common --captures "$env:RUNNER_TEMP\captures-demarrage" --max-fenetre 30 --max-accueil 90
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Remove-Item Env:RACINES_SANS_PAQUET
+          Write-Host "--- Avec paquet"
+          node @common --captures "$env:RUNNER_TEMP\captures-demarrage" --max-fenetre 6 --max-accueil 30
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Write-Host "--- Vraie fenêtre Edge"
+          & $py desktop\e2e\demarrage_edge.py --lanceur "$root\app"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Captures du démarrage (Windows)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-demarrage-windows
+          path: ${{ runner.temp }}/captures-demarrage
+          if-no-files-found: ignore
+
       - name: 100 % français sur Windows (Python embarqué, vrai catalogue de Gramps)
         shell: pwsh
         timeout-minutes: 40
         run: |
-          npm install --prefix "$env:RUNNER_TEMP\pw" playwright@1.63.0
-          & "$env:RUNNER_TEMP\pw\node_modules\.bin\playwright.cmd" install chromium
           $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"
           node desktop/e2e/francais.mjs `
             --python "${{ github.workspace }}\build\Racines\runtime\bin\python.exe" `
@@ -311,6 +355,9 @@ jobs:
         timeout-minutes: 30
         run: |
           $exe = "dist\Racines-Setup-${{ steps.version.outputs.version }}.exe"
+          # même fuseau que chez Brice : l'installateur écrit les dates en heure
+          # locale, ce qui faisait recompiler tous les modules (ADR 0014)
+          tzutil /s "Romance Standard Time"
           # pas de -Wait : il attendrait aussi Racines, que l'installation silencieuse relance
           $p = Start-Process $exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$env:RUNNER_TEMP\install.log" -PassThru
           if (-not $p.WaitForExit(600000)) { throw "Installation bloquée (plus de 10 min)" }
@@ -330,6 +377,13 @@ jobs:
               --python "$app\runtime\bin\python.exe" --launcher "$app\app\racines_launcher.py" `
               --data-dir "$env:RUNNER_TEMP\racines-installe"
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          # le premier lancement n'a recompilé aucun module livré
+          $installed = (Get-Item "$app\unins000.exe").LastWriteTime
+          if (-not (Test-Path "$app\app\modules.paquet")) { throw "Paquet de modules absent" }
+          $pyc = @(Get-ChildItem "$app\runtime\lib" -Recurse -Filter *.pyc | Where-Object { $_.LastWriteTime -gt $installed.AddSeconds(5) })
+          Write-Host "$($pyc.Count) modules recompilés après l'installation"
+          if ($pyc.Count -gt 20) { $pyc | Select-Object -First 20 FullName; throw "Modules recompilés au premier lancement" }
+          Select-String -Path "$env:RUNNER_TEMP\install.log" -Pattern "RestartManager|using our files|CloseApplications" | ForEach-Object { $_.Line }
           New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Racines\config" | Out-Null
           "temoin" | Out-File "$env:LOCALAPPDATA\Racines\config\temoin.txt"
           $u = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru
