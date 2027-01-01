@@ -135,19 +135,6 @@ jobs:
           name: captures-fonds
           path: docs/captures/fonds
           if-no-files-found: ignore
-      - name: Ajouter un proche depuis l'arbre (menu du « + », petits « + », fiche)
-        env:
-          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-        run: |
-          node desktop/e2e/proches.mjs --python python
-      - name: Captures de l'ajout d'un proche
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: captures-proches
-          path: docs/captures/proches
-          if-no-files-found: ignore
       - name: Les lieux se placent seuls sur la carte
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
@@ -160,6 +147,19 @@ jobs:
         with:
           name: captures-lieux
           path: docs/captures/lieux
+          if-no-files-found: ignore
+      - name: Ajouter un proche depuis l'arbre (menu du « + », petits « + », fiche)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          node desktop/e2e/proches.mjs --python python
+      - name: Captures de l'ajout d'un proche
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-proches
+          path: docs/captures/proches
           if-no-files-found: ignore
       - name: Mise à jour depuis la 0.2.0 (arbre, photos et sauvegardes conservés)
         run: |
