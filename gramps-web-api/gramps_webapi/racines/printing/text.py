@@ -11,7 +11,6 @@ import os
 import re
 from functools import lru_cache
 
-from fontTools.ttLib import TTFont
 from unidecode import unidecode
 
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
@@ -25,6 +24,9 @@ ELLIPSIS = "…"
 
 @lru_cache(maxsize=2)
 def _metrics(bold: bool) -> tuple[dict[int, int], int]:
+    # chargé à l'usage : inutile au démarrage (ADR 0014)
+    from fontTools.ttLib import TTFont
+
     with TTFont(FONT_FILES[bold]) as font:
         widths = font["hmtx"].metrics
         cmap = font.getBestCmap()

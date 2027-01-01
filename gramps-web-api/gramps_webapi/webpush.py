@@ -14,26 +14,38 @@
 import base64
 import json
 from functools import lru_cache
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from flask import current_app
-from py_vapid import Vapid
-from pywebpush import WebPushException, webpush
 
 from .auth import PushSubscription, user_db
+
+if TYPE_CHECKING:
+    from py_vapid import Vapid
 
 WEB_PUSH_TIMEOUT_SECONDS = 10
 WEB_PUSH_TTL_SECONDS = 24 * 60 * 60
 VAPID_KEY_CONTEXT = b"gramps-web-api:webpush:vapid:v1"
 
 
+# RACINES: pywebpush entraîne aiohttp, chargé à l'usage (démarrage, ADR 0014)
+def webpush(**kwargs: Any) -> Any:
+    """Deliver one notification, importing pywebpush on first use."""
+    from pywebpush import webpush as deliver
+
+    return deliver(**kwargs)
+
+
 @lru_cache(maxsize=1)
-def _derive_vapid_key(secret_key: bytes) -> tuple[Vapid, str]:
+def _derive_vapid_key(secret_key: bytes) -> "tuple[Vapid, str]":
     """Derive a stable, separate signing key; secret rotation requires resubscription."""
+    # RACINES: chargé à l'usage (démarrage, ADR 0014)
+    from py_vapid import Vapid
+
     curve = ec.SECP256R1()
     material = HKDF(
         algorithm=hashes.SHA256(),
@@ -58,7 +70,7 @@ def _derive_vapid_key(secret_key: bytes) -> tuple[Vapid, str]:
     return Vapid(private_key, conf={"no-strict": True}), public_key
 
 
-def get_web_push_config() -> tuple[Vapid, str, str] | None:
+def get_web_push_config() -> "tuple[Vapid, str, str] | None":
     """Return VAPID credentials from the existing secret and HTTPS base URL."""
     secret_key = current_app.config.get("SECRET_KEY")
     base_url = current_app.config.get("BASE_URL")
@@ -90,6 +102,8 @@ def send_web_push(
     if config is None:
         current_app.logger.warning("Web Push delivery skipped: VAPID is not configured")
         return
+    from pywebpush import WebPushException
+
     vapid, _, subject = config
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 

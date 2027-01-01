@@ -23,7 +23,6 @@ from __future__ import annotations
 from dataclasses import asdict
 
 from marshmallow import Schema
-import yclade
 from gramps.gen.errors import HandleError
 from gramps.gen.lib import Person
 from webargs import fields, validate
@@ -78,6 +77,9 @@ class PersonYDnaResource(ProtectedResource):
         )
         if attribute is None:
             return {}
+        # RACINES: yclade entraîne networkx, chargé à l'usage (démarrage, ADR 0014)
+        import yclade
+
         snp_string = attribute.value
         snp_results = yclade.snps.parse_snp_results(snp_string)
         tree_data = yclade.tree.get_yfull_tree_data()
