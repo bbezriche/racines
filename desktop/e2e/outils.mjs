@@ -65,12 +65,19 @@ export async function stopLauncher(launcher, dataDir) {
   fs.mkdirSync(path.dirname(stop), {recursive: true})
   fs.writeFileSync(stop, '1')
   await new Promise(resolve => {
-    if (launcher.proc.exitCode !== null) resolve()
-    launcher.proc.on('exit', resolve)
-    setTimeout(() => {
+    if (launcher.proc.exitCode !== null) {
+      resolve()
+      return
+    }
+    const timer = setTimeout(() => {
       launcher.proc.kill()
       resolve()
     }, 60000)
+    launcher.proc.on('exit', () => {
+      // sans quoi node attendrait la minute entière avant de se terminer
+      clearTimeout(timer)
+      resolve()
+    })
   })
 }
 

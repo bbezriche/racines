@@ -3,17 +3,17 @@
 Un double-clic sur l'icône « Racines » lance ce script. Il :
 
 1. prépare le dossier de données (``%LOCALAPPDATA%\\Racines`` sous Windows) ;
-2. au premier lancement, crée l'arbre et l'utilisatrice propriétaire ;
-3. démarre l'API Gramps Web (serveur waitress) sur 127.0.0.1, sur un port
-   libre (le même d'une fois sur l'autre si possible, pour garder les
-   réglages de l'interface) ;
-4. sert l'interface construite en y injectant ``window.__RACINES__`` (secret
-   de connexion à usage local, renouvelé à chaque démarrage) ;
-5. demande à l'API la sauvegarde quotidienne (faite si la dernière date de
-   plus de 24 h) ;
-6. propose les mises à jour publiées sur GitHub ;
-7. ouvre la fenêtre de l'application (pywebview/WebView2, sinon Edge en mode
-   application) et arrête proprement le serveur quand elle se ferme.
+2. démarre le serveur local (waitress) sur 127.0.0.1, sur un port libre (le
+   même d'une fois sur l'autre si possible, pour garder les réglages de
+   l'interface), et ouvre tout de suite la fenêtre de l'application (Edge en
+   mode application) sur un écran de chargement (ADR 0014) ;
+3. pendant ce temps, charge Gramps et l'API, crée au premier lancement l'arbre
+   et l'utilisatrice propriétaire, et cherche une mise à jour sur GitHub ;
+4. passe la main à l'API : la page, qui a reçu ``window.__RACINES__`` (secret
+   de connexion à usage local, renouvelé à chaque démarrage), affiche l'accueil ;
+5. en temps masqué, charge le reste et demande la sauvegarde quotidienne (faite
+   si la dernière date de plus de 24 h) ;
+6. arrête proprement le serveur quand la fenêtre se ferme.
 
 ``--headless`` fait tout sauf la fenêtre et les mises à jour : pour les tests
 et le test de fumée de l'intégration continue.
@@ -41,6 +41,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
+from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -51,11 +52,19 @@ HOST = "127.0.0.1"
 DEFAULT_UPDATE_REPO = "bbezriche/racines"
 LOCAL_USER = "racines"
 DEFAULT_TREE_NAME = "Mon arbre"
+# nombre de modules chargés au démarrage précédent (réglages) : il étalonne la
+# barre de chargement
+MODULES_SETTING = "modules_au_demarrage"
 DELETED_TREE_FILE = "supprime"  # voir gramps_webapi/racines/trees/store.py
 INSTALLER_PREFIX = "Racines-Setup-"
 
 LAUNCHER_DIR = Path(__file__).resolve().parent
 REPO_ROOT = LAUNCHER_DIR.parent
+if str(LAUNCHER_DIR) not in sys.path:
+    sys.path.insert(0, str(LAUNCHER_DIR))
+
+import racines_demarrage as demarrage  # noqa: E402
+import racines_paquet as paquet  # noqa: E402
 
 LOG = logging.getLogger("racines.launcher")
 
@@ -374,11 +383,28 @@ class IndexInjector:
     Host désigne la boucle locale (protection contre le « DNS rebinding »).
     """
 
-    def __init__(self, app: Callable, static_dir: Path, payload: dict[str, Any]):
+    def __init__(
+        self,
+        app: Callable,
+        static_dir: Path,
+        payload: dict[str, Any],
+        is_ready: Callable[[], bool] = lambda: True,
+    ):
         self.app = app
         self.static_dir = static_dir
         raw = (static_dir / "index.html").read_text(encoding="utf-8")
-        self.body = inject_racines(brand_index(raw), payload).encode("utf-8")
+        page = demarrage.build_page(brand_index(raw), str(payload.get("version", "")))
+        # « pret » : l'API répond déjà (page rechargée), l'écran de chargement
+        # n'a pas à clignoter
+        self._bodies = {
+            ready: inject_racines(page, {**payload, "pret": ready}).encode("utf-8")
+            for ready in (False, True)
+        }
+        self._is_ready = is_ready
+
+    @property
+    def body(self) -> bytes:
+        return self._bodies[bool(self._is_ready())]
 
     def wants_index(self, environ: dict) -> bool:
         if environ.get("REQUEST_METHOD") not in ("GET", "HEAD"):
@@ -386,29 +412,34 @@ class IndexInjector:
         path = environ.get("PATH_INFO") or "/"
         if path in ("/", "/index.html"):
             return True
-        if path.startswith("/api/") or path == "/api" or path == "/ready":
+        if path.startswith("/api/") or path in ("/api", "/ready", demarrage.STATUS_PATH):
             return False
         if os.path.splitext(path)[1]:
             return False
         return not (self.static_dir / path.lstrip("/")).is_file()
 
     def __call__(self, environ: dict, start_response: Callable) -> Iterable[bytes]:
-        if not self.wants_index(environ):
+        wants_index = self.wants_index(environ)
+        if not wants_index and environ.get("PATH_INFO") != demarrage.STATUS_PATH:
             return self.app(environ, start_response)
+        # l'avancement donne le nom de l'arbre : même protection que la page
         if not _is_loopback_host(environ.get("HTTP_HOST", "")):
             start_response("403 Forbidden", [("Content-Type", "text/plain")])
             return [b"Forbidden"]
+        if not wants_index:
+            return self.app(environ, start_response)
+        body = self.body
         start_response(
             "200 OK",
             [
                 ("Content-Type", "text/html; charset=utf-8"),
-                ("Content-Length", str(len(self.body))),
+                ("Content-Length", str(len(body))),
                 ("Cache-Control", "no-store"),
                 ("X-Frame-Options", "DENY"),
                 ("Referrer-Policy", "no-referrer"),
             ],
         )
-        return [] if environ["REQUEST_METHOD"] == "HEAD" else [self.body]
+        return [] if environ["REQUEST_METHOD"] == "HEAD" else [body]
 
 
 # --------------------------------------------------------------------------
@@ -625,9 +656,57 @@ def ensure_tree(settings: Settings) -> str:
     return mgr.dirname
 
 
+_REVISION = re.compile(r"^revision\b[^=]*=\s*(.+)$", re.M)
+_DOWN_REVISION = re.compile(r"^down_revision\b[^=]*=\s*(\([^)]*\)|.+)$", re.M)
+_QUOTED = re.compile(r"""["']([^"']+)["']""")
+
+
+def latest_user_db_revision(alembic_dir: Path) -> str | None:
+    """Dernière migration livrée, lue dans les fichiers sans charger alembic.
+
+    None au moindre doute (aucune, ou plusieurs têtes) : alembic tranchera.
+    """
+    revisions: set[str] = set()
+    previous: set[str] = set()
+    for file in (alembic_dir / "alembic_users" / "versions").glob("*.py"):
+        text = file.read_text(encoding="utf-8")
+        revision = _REVISION.search(text)
+        down = _DOWN_REVISION.search(text)
+        if revision is None or down is None:
+            return None
+        revisions.update(_QUOTED.findall(revision.group(1)))
+        previous.update(_QUOTED.findall(down.group(1)))
+    heads = revisions - previous
+    return heads.pop() if len(heads) == 1 else None
+
+
+def user_db_revision(user_db: Path) -> str | None:
+    """Migration inscrite dans la base des comptes (None si illisible)."""
+    if not user_db.is_file():
+        return None
+    import sqlite3
+
+    try:
+        with closing(sqlite3.connect(user_db, timeout=5)) as connection:
+            rows = connection.execute("SELECT version_num FROM alembic_version").fetchall()
+    except sqlite3.Error:
+        return None
+    return rows[0][0] if len(rows) == 1 else None
+
+
 def migrate_user_db(paths: Paths) -> None:
-    """Crée ou met à jour la base des comptes (migrations alembic)."""
+    """Crée ou met à jour la base des comptes (migrations alembic).
+
+    Alembic tourne dans un second Python, qui recharge toute l'API : plusieurs
+    secondes à froid. On ne le lance que s'il a quelque chose à faire, c'est-à-
+    dire au premier lancement et après certaines mises à jour.
+    """
     alembic_dir = find_alembic_dir()
+    if alembic_dir is not None:
+        current = user_db_revision(paths.user_db)
+        if current and current == latest_user_db_revision(alembic_dir):
+            LOG.info("Base des comptes à jour (%s)", current)
+            return
     uri = f"sqlite:///{paths.user_db.as_posix()}"
     if alembic_dir is None:
         LOG.warning("Migrations alembic introuvables : création directe des tables")
@@ -719,14 +798,24 @@ def sync_open_tree(app: Any, paths: Paths, settings: Settings) -> None:
 
 
 def create_wsgi_app(
-    paths: Paths, settings: Settings, secret: str, static_dir: Path, port: int
+    paths: Paths,
+    settings: Settings,
+    secret: str,
+    static_dir: Path,
+    port: int,
+    startup: demarrage.Startup | None = None,
 ):
     """Prépare l'arbre, les comptes et l'application Flask."""
+    startup = startup or demarrage.Startup()
+    startup.begin(demarrage.STEP_ENGINE)
     from gramps_webapi.app import create_app
 
+    settings.extra[MODULES_SETTING] = startup.modules_loaded()
+    startup.begin(demarrage.STEP_ACCOUNT)
     resolve_tree(paths, settings)
     ensure_tree(settings)
     migrate_user_db(paths)
+    startup.begin(demarrage.STEP_TREE, f"« {settings.tree_name} »")
     config = build_app_config(paths, settings, secret, static_dir, port)
     override = paths.config / "avance.cfg"
     if override.is_file():
@@ -772,11 +861,20 @@ class Server:
 
     def stop(self, timeout: float = 10.0) -> None:
         LOG.info("Arrêt du serveur")
-        try:
-            self._server.close()
-        finally:
-            self._server.task_dispatcher.shutdown(timeout=timeout)
-        self._thread.join(timeout)
+        # les réponses en cours se terminent, puis tout se ferme
+        self._server.task_dispatcher.shutdown(timeout=timeout)
+        if self._thread.is_alive():
+            # le fil du serveur ne s'arrête qu'une fois sa dernière connexion
+            # fermée : celles que la fenêtre garde ouvertes sans s'en servir
+            # le retenaient jusqu'au bout du délai (10 s, journal du 01/01/2027)
+            self._server.trigger.pull_trigger(self._close_all)
+            self._thread.join(timeout)
+        else:
+            self._close_all()
+
+    def _close_all(self) -> None:
+        for dispatcher in list(self._server._map.values()):  # pylint: disable=protected-access
+            dispatcher.close()
 
     def is_alive(self) -> bool:
         return self._thread.is_alive()
@@ -924,9 +1022,9 @@ def backup_running(client: ApiClient) -> list[str]:
 
 
 def start_backup_after_window(
-    client: ApiClient, settings: Settings, paths: Paths, app: Any, delay: float = 2.0
+    client: ApiClient, settings: Settings, paths: Paths, app: Any, delay: float = 8.0
 ) -> threading.Thread:
-    """Lance la sauvegarde quotidienne juste après l'ouverture de la fenêtre."""
+    """Lance la sauvegarde quotidienne une fois l'accueil affiché et utilisable."""
 
     def work() -> None:
         time.sleep(delay)
@@ -1671,25 +1769,68 @@ def run_update_steps(
     return None
 
 
+def find_update(settings: Settings, current: str) -> UpdateInfo | None:
+    """Mise à jour publiée, vérifiable et plus récente, sinon None."""
+    if not settings.check_updates:
+        return None
+    if not load_public_keys():
+        LOG.warning("Pas de clé %s : mises à jour automatiques désactivées", PUBLIC_KEY_FILE)
+        return None
+    token = settings.update_token or os.environ.get("RACINES_UPDATE_TOKEN") or None
+    return check_for_update(settings.update_repo, current, token)
+
+
+class UpdateCheck:
+    """Recherche d'une mise à jour pendant que Racines se prépare.
+
+    L'attente d'Internet (3 s au plus) ne retarde plus l'ouverture : si la
+    réponse n'est pas là quand l'arbre est prêt, l'accueil s'affiche et la
+    question est posée à son arrivée.
+    """
+
+    def __init__(self, settings: Settings, current: str):
+        self.info: UpdateInfo | None = None
+        self.taken = False
+        self._thread = threading.Thread(
+            target=self._run, args=(settings, current), name="recherche-maj", daemon=True
+        )
+        self._thread.start()
+
+    def _run(self, settings: Settings, current: str) -> None:
+        try:
+            self.info = find_update(settings, current)
+        except Exception:  # jamais d'échec du démarrage à cause d'Internet
+            LOG.exception("Recherche de mise à jour impossible")
+
+    def take(self) -> UpdateInfo | None:
+        """La mise à jour trouvée, une seule fois, et sans attendre."""
+        if self.taken or self._thread.is_alive():
+            return None
+        self.taken = True
+        return self.info
+
+
 def handle_update(
-    client: ApiClient, settings: Settings, paths: Paths, app: Any, current: str
+    client: ApiClient,
+    settings: Settings,
+    paths: Paths,
+    app: Any,
+    current: str,
+    info: UpdateInfo | None = None,
+    on_accept: Callable[[], None] = lambda: None,
 ) -> bool:
     """Propose et installe une mise à jour. True si le lanceur doit quitter.
 
     Ordre : release plus récente → question → téléchargement et vérification
     (signature, empreinte) → sauvegarde obligatoire → revérification et
-    lancement de l'installateur.
+    lancement de l'installateur. ``info`` est la mise à jour déjà trouvée par
+    ``UpdateCheck`` ; ``on_accept`` est appelé après « Oui » (fermer la fenêtre).
     """
-    if not settings.check_updates:
-        return False
-    keys = load_public_keys()
-    if not keys:
-        LOG.warning("Pas de clé %s : mises à jour automatiques désactivées", PUBLIC_KEY_FILE)
-        return False
-    token = settings.update_token or os.environ.get("RACINES_UPDATE_TOKEN") or None
-    info = check_for_update(settings.update_repo, current, token)
+    info = info or find_update(settings, current)
     if info is None:
         return False
+    keys = load_public_keys()
+    token = settings.update_token or os.environ.get("RACINES_UPDATE_TOKEN") or None
     app.config["RACINES_UPDATE_AVAILABLE"] = info.version
     question = (
         f"Une mise à jour de Racines est disponible (version {info.version}).\n\n"
@@ -1698,6 +1839,7 @@ def handle_update(
     )
     if not ask_yes_no(APP_NAME, question):
         return False
+    on_accept()
     view = make_progress_view(info.version)
     progress = UpdateProgress(view, info.version)
     # la recherche de la nouvelle version vient de réussir
@@ -1766,32 +1908,6 @@ class WindowFocus:
 WINDOW = WindowFocus()
 
 
-def open_window_webview(url: str, paths: Paths) -> bool:
-    try:
-        import webview
-    except ImportError:
-        return False
-    LOG.info("Ouverture de la fenêtre (pywebview)")
-    window = webview.create_window(APP_NAME, url, width=1280, height=860, min_size=(900, 600))
-
-    def bring_to_front() -> None:
-        window.restore()
-        window.show()
-        # passer devant les autres fenêtres, puis redevenir une fenêtre normale
-        window.on_top = True
-        window.on_top = False
-
-    WINDOW.set(url, bring_to_front)
-    kwargs: dict[str, Any] = {
-        "private_mode": False,
-        "storage_path": str(paths.cache / "fenetre"),
-    }
-    if sys.platform == "win32":
-        kwargs["gui"] = "edgechromium"
-    webview.start(**kwargs)
-    return True
-
-
 def edge_app_args(browser: str, url: str, profile: Path) -> list[str]:
     return [
         browser,
@@ -1806,28 +1922,20 @@ def edge_app_args(browser: str, url: str, profile: Path) -> list[str]:
     ]
 
 
-def open_window_app_browser(url: str, paths: Paths) -> bool:
-    browser = find_edge()
-    if not browser:
-        return False
-    profile = paths.cache / "fenetre-edge"
-    args = edge_app_args(browser, url, profile)
-    # Edge, relancé avec le même profil, confie la demande à la fenêtre déjà
-    # ouverte : c'est elle qui revient devant
-    WINDOW.set(url, lambda: subprocess.Popen(args))
-    LOG.info("Ouverture de la fenêtre (%s --app)", Path(browser).name)
-    started = time.monotonic()
-    proc = subprocess.Popen(args)
-    proc.wait()
-    if time.monotonic() - started < 3:
-        # Edge a confié la fenêtre à une instance déjà ouverte : on attend
-        # que le profil de Racines soit libéré.
-        wait_profile_closed(profile)
-    return True
+def wait_profile_closed(profile: Path, poll: float = 2.0, appear: float = 15.0) -> None:
+    """Attend la fin de la fenêtre quand Edge l'a confiée à un autre processus.
 
-
-def wait_profile_closed(profile: Path, poll: float = 2.0) -> None:
+    Edge peut rendre la main aussitôt (relancé par lui-même, souvent juste
+    après une installation) : son verrou de profil n'apparaît qu'un instant plus
+    tard. Ne pas l'attendre fermait Racines sous les yeux de l'utilisatrice
+    (journaux des 22, 30 et 31/12/2026).
+    """
     lock = profile / "lockfile"
+    deadline = time.monotonic() + appear
+    while not lock.exists():
+        if time.monotonic() >= deadline:
+            return
+        time.sleep(min(poll, 0.2))
     while lock.exists():
         try:
             lock.unlink()
@@ -1836,20 +1944,139 @@ def wait_profile_closed(profile: Path, poll: float = 2.0) -> None:
             time.sleep(poll)
 
 
+def process_windows(pid: int) -> list[int]:
+    """Fenêtres visibles d'un processus (Windows)."""
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    found: list[int] = []
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def visit(hwnd, _param):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(wintypes.HWND(hwnd)):
+            found.append(hwnd)
+        return True
+
+    user32.EnumWindows(callback_type(visit), 0)
+    return found
+
+
+def raise_process_window(pid: int) -> bool:
+    """Remet devant la fenêtre d'un processus (Windows). Faux s'il n'en a pas."""
+    windows = process_windows(pid)
+    if not windows:
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    hwnd = wintypes.HWND(windows[0])
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    user32.SetForegroundWindow(hwnd)
+    return True
+
+
+# Edge qui rend la main avant ce délai a confié la fenêtre à un autre processus
+HANDED_OVER_SECONDS = 3.0
+
+
+class AppWindow:
+    """Fenêtre de Racines : ouverte dès le début, attendue, puis fermée."""
+
+    def __init__(self, url: str, paths: Paths):
+        self.url = url
+        self.profile = paths.cache / "fenetre-edge"
+        self.proc: subprocess.Popen | None = None
+        self._args: list[str] = []
+        self._opened = 0.0
+        # durée de vie du processus ouvert ici, une fois terminé
+        self._lifetime: float | None = None
+
+    def open(self) -> None:
+        """Ouvre la fenêtre sans attendre qu'elle se ferme."""
+        self._opened = time.monotonic()
+        self._lifetime = None
+        browser = find_edge()
+        if browser:
+            self._args = edge_app_args(browser, self.url, self.profile)
+            WINDOW.set(self.url, self.show)
+            LOG.info("Ouverture de la fenêtre (%s --app)", Path(browser).name)
+            self.proc = subprocess.Popen(self._args)
+            threading.Thread(
+                target=self._watch, args=(self.proc,), name="fenetre", daemon=True
+            ).start()
+            return
+        LOG.info("Ouverture dans le navigateur par défaut")
+        WINDOW.set(self.url, lambda: webbrowser.open(self.url))
+        webbrowser.open(self.url)
+
+    def _watch(self, proc: subprocess.Popen) -> None:
+        opened = self._opened
+        proc.wait()
+        if proc is self.proc:  # pas rouverte entre-temps
+            self._lifetime = time.monotonic() - opened
+
+    def show(self) -> None:
+        """Devant les autres fenêtres ; rouverte si elle a disparu."""
+        if self.proc is not None and self._lifetime is None:
+            if raise_process_window(self.proc.pid):
+                return
+            if time.monotonic() - self._opened < 10:
+                return  # elle est encore en train d'apparaître
+        subprocess.Popen(self._args)
+
+    def _handed_over(self) -> bool:
+        """Edge a rendu la main aussitôt : la fenêtre est à un autre processus."""
+        return self._lifetime is not None and self._lifetime < HANDED_OVER_SECONDS
+
+    def closed(self) -> bool:
+        """Vrai si l'utilisatrice a fermé la fenêtre."""
+        return self._lifetime is not None and not self._handed_over()
+
+    def wait(self, tick: Callable[[], bool] = lambda: False, poll: float = 0.25) -> None:
+        """Attend la fermeture ; ``tick`` est appelé souvent, et l'attente
+        s'arrête s'il renvoie vrai."""
+        if self.proc is None:
+            print(f"{APP_NAME} est ouvert sur {self.url} — Ctrl+C pour quitter")
+        try:
+            while self._lifetime is None:
+                if tick():
+                    return
+                time.sleep(poll)
+        except KeyboardInterrupt:
+            return
+        if self._handed_over():
+            LOG.info("Edge a confié la fenêtre à un autre de ses processus")
+            wait_profile_closed(self.profile)
+
+    def close(self, timeout: float = 3.0) -> None:
+        """Ferme la fenêtre (avant une mise à jour ou après un échec)."""
+        if self.proc is None or self._lifetime is not None:
+            return
+        for hwnd in process_windows(self.proc.pid):
+            import ctypes
+            from ctypes import wintypes
+
+            ctypes.WinDLL("user32").PostMessageW(wintypes.HWND(hwnd), 0x10, 0, 0)  # WM_CLOSE
+        if sys.platform != "win32":
+            self.proc.terminate()
+        try:
+            self.proc.wait(timeout)
+        except subprocess.TimeoutExpired:
+            self.proc.terminate()
+
+
 def open_window(url: str, paths: Paths) -> None:
-    if os.environ.get("RACINES_WINDOW") != "edge" and open_window_webview(url, paths):
-        return
-    if open_window_app_browser(url, paths):
-        return
-    LOG.info("Ouverture dans le navigateur par défaut")
-    WINDOW.set(url, lambda: webbrowser.open(url))
-    webbrowser.open(url)
-    print(f"{APP_NAME} est ouvert sur {url} — Ctrl+C pour quitter")
-    try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        pass
+    """Ouvre une fenêtre et attend sa fermeture."""
+    window = AppWindow(url, paths)
+    window.open()
+    window.wait()
 
 
 # --------------------------------------------------------------------------
@@ -1936,9 +2163,13 @@ def running_instance_url(paths: Paths) -> str | None:
     url = data.get("url") if isinstance(data, dict) else None
     if not url:
         return None
-    if ApiClient(url).wait_ready(timeout=1.5):
-        return url
-    return None
+    # la fenêtre existe avant que l'API soit prête : on interroge l'avancement
+    # du démarrage, qui répond dès la première seconde (ADR 0014)
+    try:
+        status, _ = ApiClient(url).request("GET", demarrage.STATUS_PATH, timeout=1.5)
+    except (urllib.error.URLError, OSError):
+        return None
+    return url if status == 200 else None
 
 
 def write_instance(paths: Paths, url: str) -> None:
@@ -1947,7 +2178,35 @@ def write_instance(paths: Paths, url: str) -> None:
 
 def clear_run_files(paths: Paths) -> None:
     for path in (paths.instance_file, paths.server_file, paths.stop_file, paths.show_file):
-        path.unlink(missing_ok=True)
+        unlink_when_free(path)
+
+
+def unlink_when_free(path: Path, timeout: float = 2.0) -> None:
+    """Supprime un fichier, même si un second lancement est en train de le lire.
+
+    Sous Windows, supprimer un fichier ouvert ailleurs échoue : deux clics
+    rapprochés sur l'icône arrêtaient Racines sur un message d'erreur (journal
+    du 31/12/2026, 21 h 35). Ce fichier n'est lu qu'un instant : on réessaie.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                LOG.warning("Fichier occupé, laissé en place : %s", path)
+                return
+            time.sleep(0.05)
+
+
+def allow_foreground() -> None:
+    """Le clic vient d'ici : Windows n'accorde qu'à ce processus le droit de
+    passer devant. On le cède au premier lanceur."""
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
 
 
 def hand_over_to_running_instance(
@@ -1980,6 +2239,7 @@ def hand_over_to_running_instance(
             "la fenêtre va apparaître."
         )
         return 0
+    allow_foreground()
     paths.show_file.write_text(str(os.getpid()), encoding="utf-8")
     ack_deadline = time.monotonic() + ack_timeout
     while time.monotonic() < ack_deadline:
@@ -2057,11 +2317,26 @@ def wait_for_operations(
 
 
 def racines_version() -> str:
+    """Version de Racines, lue sans charger l'API.
+
+    ``from gramps_webapi.racines.version import …`` chargeait tout Gramps avant
+    même la première ligne du journal (plusieurs secondes à froid).
+    """
+    import importlib.util
+
     try:
-        from gramps_webapi.racines.version import __version__
-    except ImportError:
+        spec = importlib.util.find_spec("gramps_webapi")
+    except (ImportError, ValueError):
         return "0.0.0"
-    return __version__
+    for folder in (spec.submodule_search_locations or []) if spec else []:
+        try:
+            text = (Path(folder) / "racines" / "version.py").read_text(encoding="utf-8")
+        except OSError:
+            continue
+        match = re.search(r'^__version__ = "([^"]+)"', text, re.M)
+        if match:
+            return match.group(1)
+    return "0.0.0"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -2095,7 +2370,14 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # dossier de données inaccessible
         show_error(f"Racines n'a pas pu préparer son dossier {paths.root}.\n\n({exc})")
         return 1
-    LOG.info("Démarrage de %s %s (données : %s)", APP_NAME, racines_version(), paths.root)
+    age = demarrage.process_age()
+    LOG.info(
+        "Démarrage de %s %s (données : %s)%s",
+        APP_NAME,
+        racines_version(),
+        paths.root,
+        f", {age:.1f} s après le clic" if age is not None else "",
+    )
     lock = InstanceLock(paths.lock_file)
     if not lock.acquire():
         return hand_over_to_running_instance(paths, lock, args.headless)
@@ -2114,48 +2396,89 @@ def main(argv: list[str] | None = None) -> int:
         lock.release()
 
 
+def prepare_api(
+    args: argparse.Namespace,
+    paths: Paths,
+    settings: Settings,
+    secret: str,
+    static_dir: Path,
+    port: int,
+    startup: demarrage.Startup,
+) -> tuple[Any, demarrage.DeferredModules | None]:
+    """La partie longue du démarrage : Gramps, l'API, l'arbre."""
+    setup_environment(paths)
+    if paquet.install(LAUNCHER_DIR / paquet.PACKAGE_FILE) is None:
+        LOG.info("Modules lus un par un (pas de paquet)")
+    deferred = demarrage.defer_date_languages()
+    app = create_wsgi_app(paths, settings, secret, static_dir, port, startup)
+    settings.save(paths.settings_file)
+    return app, deferred
+
+
 def run(args: argparse.Namespace, paths: Paths) -> int:
-    """Démarre le serveur et la fenêtre (le verrou d'instance est déjà pris)."""
+    """Ouvre la fenêtre, prépare l'API derrière, attend la fermeture.
+
+    Le verrou d'instance est déjà pris. Ordre voulu (ADR 0014) : serveur et
+    fenêtre tout de suite, puis ce qui est long, puis ce qui peut attendre.
+    """
     clear_run_files(paths)
     settings = Settings.load(paths.settings_file)
     port = choose_port(settings.port if args.port is None else args.port)
     secret = generate_secret()
+    version = racines_version()
+    modules = settings.extra.get(MODULES_SETTING)
+    startup = demarrage.Startup(modules if isinstance(modules, int) else None)
     try:
         static_dir = find_frontend_dir(args.frontend_dir)
-        setup_environment(paths)
-        app = create_wsgi_app(paths, settings, secret, static_dir, port)
-    except TreeMissingError as exc:
-        LOG.error("%s", exc)
-        show_error(str(exc))
-        return 1
+        boot = demarrage.BootApp(static_dir, startup)
+        injector = IndexInjector(
+            boot, static_dir, {"secret": secret, "version": version}, lambda: startup.ready
+        )
+        server = Server(injector, port)
     except Exception as exc:
         LOG.exception("Démarrage impossible")
-        show_error(
-            "Racines n'a pas pu démarrer. Appelez Brice ; le détail est dans "
-            f"{paths.logs / 'racines.log'}.\n\n({exc})"
-        )
+        show_error(startup_error(paths, exc))
         return 1
-    settings.save(paths.settings_file)
-
-    wsgi = IndexInjector(app.wsgi_app, static_dir, {"secret": secret, "version": racines_version()})
-    app.wsgi_app = wsgi
-    server = Server(app, port)
     server.start()
-    client = ApiClient(server.url)
-    if not client.wait_ready():
-        show_error("Le serveur de Racines ne répond pas.")
-        server.stop()
-        return 1
     write_instance(paths, server.url)
-    LOG.info("Serveur prêt sur %s", server.url)
     WINDOW.url = server.url
     stop_watch = threading.Event()
     watch_show_requests(paths, WINDOW.show, stop_watch)
-
+    window = None
+    client = None
+    updates = None
     exit_code = 0
     try:
+        if not args.headless:
+            window = AppWindow(server.url, paths)
+            window.open()
+            if not args.no_update_check:
+                updates = UpdateCheck(settings, version)
+        try:
+            app, deferred = prepare_api(
+                args, paths, settings, secret, static_dir, port, startup
+            )
+        except TreeMissingError as exc:
+            LOG.error("%s", exc)
+            startup.fail("Votre arbre est introuvable sur cet ordinateur.")
+            show_error(str(exc))
+            return 1
+        except Exception as exc:
+            LOG.exception("Démarrage impossible")
+            startup.fail("Racines n'a pas pu démarrer.")
+            show_error(startup_error(paths, exc))
+            return 1
+        if window is not None and window.closed():
+            LOG.info("Fenêtre fermée pendant le démarrage")
+            return 0
+        boot.hand_over(app)
+        client = ApiClient(server.url)
+        LOG.info(
+            "Serveur prêt sur %s en %.1f s (%s)", server.url, startup.elapsed(), startup.summary()
+        )
         if not client.local_login(secret):
             raise RuntimeError("connexion locale refusée")
+        demarrage.load_secondary(deferred, stop=stop_watch)
         if args.headless:
             if not args.no_backup:
                 maybe_backup(client, settings, paths, app)
@@ -2163,15 +2486,30 @@ def run(args: argparse.Namespace, paths: Paths) -> int:
             write_json_atomic(paths.server_file, info)
             LOG.info("Mode sans fenêtre : en attente de %s", paths.stop_file)
             wait_for_stop(paths, server)
-        else:
-            if not args.no_update_check and handle_update(
-                client, settings, paths, app, racines_version()
-            ):
-                return 0
-            if not args.no_backup:
-                # la fenêtre d'abord, la sauvegarde ensuite (en tâche de fond)
-                start_backup_after_window(client, settings, paths, app)
-            open_window(server.url, paths)
+            return 0
+        if not args.no_backup:
+            # l'accueil d'abord, la sauvegarde ensuite (en tâche de fond)
+            start_backup_after_window(client, settings, paths, app)
+
+        def install_update() -> bool:
+            """Propose la mise à jour dès qu'elle est connue ; vrai si acceptée."""
+            info = updates.take() if updates is not None else None
+            if info is None:
+                return False
+            closed_here: list[bool] = []
+
+            def close_window() -> None:
+                closed_here.append(True)
+                window.close()
+
+            if handle_update(client, settings, paths, app, version, info, close_window):
+                return True
+            if closed_here:
+                # mise à jour abandonnée en route : Racines continue
+                window.open()
+            return False
+
+        window.wait(install_update)
     except Exception as exc:
         LOG.exception("Erreur pendant l'exécution")
         show_error(f"Racines a rencontré un problème : {exc}")
@@ -2180,11 +2518,21 @@ def run(args: argparse.Namespace, paths: Paths) -> int:
         stop_watch.set()
         # la fenêtre est fermée : on laisse finir import, sauvegarde ou
         # restauration avant d'arrêter le serveur (revue v0.1, I7)
-        wait_for_operations(client)
+        if client is not None:
+            wait_for_operations(client)
+        if window is not None:
+            window.close()
         server.stop()
         clear_run_files(paths)
         LOG.info("Racines est fermé")
     return exit_code
+
+
+def startup_error(paths: Paths, exc: Exception) -> str:
+    return (
+        "Racines n'a pas pu démarrer. Appelez Brice ; le détail est dans "
+        f"{paths.logs / 'racines.log'}.\n\n({exc})"
+    )
 
 
 if __name__ == "__main__":

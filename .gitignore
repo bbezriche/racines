@@ -4,3 +4,5 @@ desktop/windows/dist/
 __pycache__/
 *.pyc
 .coverage
+# construit par desktop/windows/faire_paquet.py
+desktop/modules.paquet
