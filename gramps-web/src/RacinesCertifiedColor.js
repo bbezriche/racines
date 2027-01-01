@@ -1,35 +1,38 @@
 /*
-The choice of the colour of certified people: in « Personnaliser », next to the
-other colours of the tree, and on the page « Fiches certifiées ».
+The colour of all the certified people, and that of all the others: in
+« Personnaliser », next to the other colours of the tree. The first one is also
+on the page « Fiches certifiées ».
 */
 
 import {html, css, LitElement} from 'lit'
 import {GrampsjsAppStateMixin} from './mixins/GrampsjsAppStateMixin.js'
 import {
-  BUBBLE_COLORS,
-  applyCertifiedColor,
-  certifiedColor,
+  COLOR_GROUPS,
+  chooseGroupColor,
+  groupChoices,
 } from './RacinesBubbleColors.js'
 import {CERTIFIED} from './RacinesCertification.js'
 import {renderSeal} from './RacinesSeal.js'
 import './RacinesColorChoice.js'
 
-// A small card with its seal
-const swatch = key => {
+// A small card, with its seal for a certified person
+const swatch = (key, certified) => {
   const color = part => `var(--racines-bubble-${key}-${part})`
+  const card = key ? color('card') : 'var(--grampsjs-chart-person-box)'
+  const border = key ? color('border') : 'var(--md-sys-color-outline)'
   return html`<span
-    style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 62px; height: 32px; border-radius: 7px; background: ${color(
-      'card'
-    )}; border: 1.5px solid ${color('border')}"
-    >${renderSeal(CERTIFIED, 22, {
-      seal: color('seal'),
-      mark: color('mark'),
-      card: color('card'),
-    })}</span
+    style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 62px; height: 32px; border-radius: 7px; background: ${card}; border: 1.5px solid ${border}"
+    >${certified
+      ? renderSeal(CERTIFIED, 22, {
+          seal: color('seal'),
+          mark: color('mark'),
+          card: color('card'),
+        })
+      : ''}</span
   >`
 }
 
-class RacinesCertifiedColor extends GrampsjsAppStateMixin(LitElement) {
+class RacinesGroupColor extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
     return css`
       :host {
@@ -40,23 +43,29 @@ class RacinesCertifiedColor extends GrampsjsAppStateMixin(LitElement) {
   }
 
   render() {
+    const {group} = this.constructor
+    const {label, selected} = COLOR_GROUPS[group]
+    const settings = this.appState?.settings
     return html`<racines-color-choice
-      label="${this._('Couleur des fiches certifiées')}"
-      .options="${Object.entries(BUBBLE_COLORS).map(([key, {label}]) => ({
+      label="${this._(label)}"
+      .options="${groupChoices(group, settings).map(([key, name]) => ({
         key,
-        label: this._(label),
-        swatch: swatch(key),
+        label: this._(name),
+        swatch: swatch(key, group === 'certified'),
       }))}"
-      selected="${certifiedColor(this.appState?.settings)}"
-      @choose="${this._choose}"
+      selected="${selected(settings)}"
+      @choose="${e => chooseGroupColor(this.appState, group, e.detail.key)}"
     ></racines-color-choice>`
-  }
-
-  _choose(e) {
-    const settings = {racinesCertifiedColor: e.detail.key}
-    applyCertifiedColor(settings)
-    this.appState.updateSettings(settings)
   }
 }
 
+class RacinesCertifiedColor extends RacinesGroupColor {
+  static group = 'certified'
+}
+
+class RacinesPlainColor extends RacinesGroupColor {
+  static group = 'plain'
+}
+
 window.customElements.define('racines-certified-color', RacinesCertifiedColor)
+window.customElements.define('racines-plain-color', RacinesPlainColor)

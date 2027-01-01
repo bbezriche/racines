@@ -61,6 +61,7 @@ from .api.telemetry import (
     should_send_telemetry,
     update_telemetry_timestamp,
 )
+from .api import write_lock  # RACINES
 from .api.util import close_db, get_tree_from_jwt
 from .auth import user_db
 from .auth.oidc import init_oidc
@@ -401,8 +402,11 @@ def create_app(config: Optional[Dict[str, Any]] = None, config_from_env: bool = 
             if db:
                 close_db(db)
         finally:
-            if db_write:
-                close_db(db_write)
+            try:
+                if db_write:
+                    close_db(db_write)
+            finally:
+                write_lock.release()  # RACINES: the next writer's turn
 
     @app.teardown_request
     def close_user_db_connection(exception) -> None:

@@ -687,6 +687,37 @@ async function main() {
               await openSelects(page, record, `${name}-options`)
             }
           }
+          // le clic droit sur une bulle et ses fenêtres
+          if (name === 'arbre') {
+            const tools = page
+              .locator('racines-bubble-tools')
+              .filter({has: page.locator('#menu')})
+            const choose = async id => {
+              await page
+                .locator('.person-card')
+                .filter({visible: true})
+                .first()
+                .click({button: 'right'})
+              await page.locator('#menu').filter({visible: true}).waitFor()
+              if (!id) return
+              await tools.locator(`#${id}`).click()
+              await page.waitForTimeout(1200)
+            }
+            await choose()
+            await record('bulle-menu', `${theme}-bulle-menu`)
+            await page.keyboard.press('Escape')
+            for (const [id, screen] of [
+              ['edit', 'bulle-modifier'],
+              ['choose-content', 'bulle-contenu'],
+              ['remove', 'personne-supprimer'],
+            ]) {
+              await choose(id)
+              await record(screen, `${theme}-${screen}`)
+              if (id === 'edit') await openSelects(page, record, screen)
+              await page.keyboard.press('Escape')
+              await page.waitForTimeout(500)
+            }
+          }
           // l'arbre entier : panneau d'une personne, puis de plusieurs
           if (name === 'arbre-complet') {
             const find = page.getByRole('combobox', {

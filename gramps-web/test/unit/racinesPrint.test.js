@@ -110,6 +110,19 @@ describe('choix', () => {
     expect(query.get('title')).toBe('Pour Mamie & moi')
   })
 
+  it('reprend les couleurs communes des bulles', () => {
+    const colors = settings => {
+      const query = new URLSearchParams(
+        printQuery('I0001', DEFAULT_CHOICES, settings)
+      )
+      return [query.get('certified_color'), query.get('plain_color')]
+    }
+    // sans choix, le papier reste blanc
+    expect(colors()).toEqual([null, null])
+    expect(colors({racinesPlainColor: 'vert'})).toEqual(['or', 'vert'])
+    expect(colors({racinesCertifiedColor: 'bleu'})).toEqual(['bleu', ''])
+  })
+
   it('part du graphique affiché dans l’arbre', () => {
     expect(printPath('I1', 'ancestor')).toBe('imprimer/I1/ancetres')
     expect(printPath('I1', 'descendant')).toBe('imprimer/I1/descendants')

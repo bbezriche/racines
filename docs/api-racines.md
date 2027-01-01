@@ -38,6 +38,7 @@ Voir `docs/adr/0006-sauvegardes.md` (médias partagés, conservation, restaurati
 Voir `docs/adr/0010-impression-pdf.md`. Code : `gramps_webapi/racines/printing/`.
 - `GET /api/racines/print/preview` → `{"title","file_name","width","height","pages":[...],"images":{clé: "data:image/jpeg;base64,…"},"summary":{"pages","people","generations","living_masked","private_masked","shortened","more"},"per_page","max_per_page"}`. Chaque page a `number`, `title`, `shortened` et `items`, des éléments `rect`, `line`, `text` ou `image` placés en millimètres.
 - `GET /api/racines/print/pdf` → les mêmes pages en PDF (`application/pdf`, nom de fichier sans accent).
+- Paramètres facultatifs des deux : `certified_color` et `plain_color`, la couleur des cartes certifiées et celle des autres (clé de la palette, vide = blanc). La couleur donnée à une personne passe devant.
 - Paramètres, identiques pour les deux routes :
   - `person` : identifiant Gramps de la personne de départ (obligatoire) ;
   - `direction` = `ancetres` (défaut) | `descendants` | `les-deux` ; `side` = `tous` (défaut) | `pere` | `mere`, pour les ancêtres ;
@@ -64,6 +65,15 @@ Voir `docs/adr/0020-certification.md`. Module `racines/certification.py`. La cer
 - `DELETE /api/racines/people/<handle>/certification` → `{"certification":null}`. Ces deux requêtes demandent le droit de modifier ; 404 si la personne n'existe pas.
 - `GET /api/racines/certifications/review` → `{"certified","to_check":[…],"marked_ok":[…]}` : le nombre de fiches certifiées sans rien à revoir, celles à revérifier (avec `changed`), et celles dont le nom finit par « OK » et qui n'ont pas encore de certification. Une personne : `{"handle","gramps_id","name","sex","birth":{"year"?},"death":{"year"?}}`, par nom de famille.
 - `POST /api/racines/certifications` `{"handles":[…],"certified":true}` → `{"count"}` : certifie plusieurs fiches en une seule modification, ou retire leur badge avec `"certified": false`. Une personne qui n'est plus dans l'arbre est ignorée ; 422 si `handles` est vide ou mal formé.
+
+## Bulles de l'arbre et suppression d'une personne
+Voir `docs/adr/0023-bulles-au-clic-droit.md`. Modules `racines/bulles.py`, `racines/bulles_couleurs.py` et `racines/suppression.py`. La couleur et le petit texte sont les attributs « Couleur de la bulle » et « Texte de la bulle » de la personne.
+- `GET /api/racines/bubbles` → `{"people":{"<handle>":{"color"?,"text"?,"occupation"?}}}` : seulement les personnes qui ont l'un des trois. `color` : `or`, `corail`, `rose`, `violet`, `bleu`, `turquoise`, `vert` ou `gris`.
+- `PUT /api/racines/people/<handle>/bubble` `{"color"?,"text"?}` → `{"bubble":{…}}`. Une valeur vide retire ; 422 pour une couleur inconnue ou un texte de plus de 60 caractères.
+- `GET /api/racines/people/<handle>/essentials` → `{"given","surname","text","birth":{"date","place","place_name"},"death":{…}}`. `date` est une date Gramps, `place` un handle ou `""`.
+- `PUT /api/racines/people/<handle>/essentials` : les mêmes champs, seulement ceux qui changent, enregistrés en une seule opération ou pas du tout. Ajoute la naissance ou le décès s'il manquait. 422 pour une date impossible ou un lieu inconnu.
+- `GET /api/racines/people/<handle>/deletion?home=<gramps_id>` → `{"name","gramps_id","parents":[…],"partners":[…],"children":[…],"events","media","notes","cut_off","is_home","next"}` : ce qu'entraîne la suppression. `cut_off` : les personnes qui ne seront plus reliées au reste de l'arbre (du côté de la personne de départ, sinon au plus grand morceau). `next` : le proche à montrer ensuite (`{"gramps_id","name"}`), ou `null`.
+- `DELETE /api/racines/people/<handle>` → `{"name","transaction"}`. Sauvegarde `avant-suppression-fiche` d'abord (celle de moins de 15 minutes ressert) ; 500 si elle échoue, et rien n'est supprimé. Efface la personne et les événements qui n'appartiennent qu'à elle. `POST /api/transactions/?undo=1` avec `transaction` remet tout.
 
 ## Plusieurs arbres (menu « Fichier »)
 Voir `docs/adr/0011-plusieurs-arbres.md`. Code : `gramps_webapi/racines/trees/`. Mode local seulement (403 `local_mode_off` sinon), rôle propriétaire. Un arbre : `{"id","name","people","current","opened_at","changed_at","source_file","merged_from"}`. Une réponse avec `tokens` (`access_token`, `refresh_token`) veut dire que l'arbre ouvert a changé : la page garde ces jetons et se recharge.

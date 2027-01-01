@@ -58,8 +58,14 @@ import {
 } from '../treeDefaults.js'
 // RACINES: colours and photos of the charts
 import '../RacinesTreeStyle.js'
+// RACINES: the menu of the bubbles
+import '../RacinesBubbleTools.js'
+import {openBubbleMenu} from '../RacinesBubbles.js'
 // RACINES: « Imprimer » button
 import {printPath} from '../RacinesPrint.js'
+
+// RACINES: the charts made of bubbles
+const BUBBLE_CHARTS = ['ancestor', 'descendant', 'hourglass', 'relationship']
 
 // Zoom factor of one zoom step, distance of one pan step in pixels, and the
 // duration of a zoom or pan in milliseconds
@@ -375,6 +381,7 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     this._chartState = {}
     // The timers of number settings waiting to be saved, by setting key
     this._settingTimers = new Map()
+    this._leavePerson = this._leavePerson.bind(this) // RACINES
     this._boundSelectPerson = this._selectPerson.bind(this)
     this._boundToggleEditMode = this._toggleEditMode.bind(this)
     this._boundDisableEditMode = this._disableEditMode.bind(this)
@@ -556,13 +563,24 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     const {editable} = this.definition
     return html`
       <div id="tabs">${this.renderTabs()}</div>
-      <div style="position: relative;">
+      <!-- RACINES: a right click on a bubble opens its menu -->
+      <div
+        style="position: relative;"
+        @racines:bubble-menu="${this._openBubbleTools}"
+      >
         <div id="controls">${this.renderControls()}</div>
         <div id="chart" @pedigree:expand-branch=${this._expandBranch}>
           ${this.renderChart()}
         </div>
         ${this.renderSelectedPerson()}
       </div>
+      <racines-bubble-tools
+        .appState="${this.appState}"
+        .people="${BUBBLE_CHARTS.includes(this.chart) ? this._data : null}"
+        .nameDisplayFormat="${this.settingValues.nameDisplayFormat}"
+        .undoPath="${this._treePath(this.grampsId)}"
+        .leave="${this._leavePerson}"
+      ></racines-bubble-tools>
       ${editable && this.appState.permissions.canEdit && !this._editMode
         ? this.renderFab()
         : ''}
@@ -572,6 +590,52 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           ></grampsjs-tree-chart-add-person>`
         : ''}
     `
+  }
+
+  // RACINES: the menu of a bubble
+  _openBubbleTools(e) {
+    const {profile} =
+      this._data.find(p => p.handle === e.detail.handle) ??
+      this._selectedPerson ??
+      {}
+    this.renderRoot
+      .querySelector('racines-bubble-tools')
+      .open(e, formatChartName(profile, this.settingValues.nameDisplayFormat))
+  }
+
+  // RACINES: the same menu on the selected person, also from the keyboard
+  _handleChipMenu(e) {
+    const {handle, gramps_id: grampsId} = this._selectedPerson
+    openBubbleMenu(e.currentTarget, e, {handle, grampsId})
+  }
+
+  // RACINES: the address of a person in the chart on the screen
+  _treePath(grampsId) {
+    return treeViewPath(
+      this.chart,
+      grampsId,
+      this.chart === 'relationship' ? this._connectedId : ''
+    )
+  }
+
+  // RACINES: after the deletion of a person, the tree goes to a relative if it
+  // showed them
+  async _leavePerson({grampsId, next}) {
+    this._history = this._history.filter(id => id !== grampsId)
+    if (this._connectedId === grampsId) {
+      this._navigate(this.chart, this.grampsId, true, '')
+    }
+    if (this.grampsId !== grampsId) return
+    const other =
+      next?.gramps_id ?? this._history.at(-1) ?? this.settings.homePerson ?? ''
+    this._selectedPerson = undefined
+    this.grampsId = ''
+    this._data = []
+    this._dataUrl = ''
+    this._loadedUrl = ''
+    if (other && other !== grampsId) this._navigate(this.chart, other, true, '')
+    else fireEvent(this, 'nav', {path: 'tree', replace: true})
+    await this.updateComplete
   }
 
   // RACINES: every person on one page (RacinesViewFullTree.js)
@@ -747,7 +811,12 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       <md-dialog id="menu-controls" class="racines-customize-dialog">
         <div slot="headline">${this._('Personnaliser l’arbre')}</div>
         <div slot="content">
-          <racines-tree-style .appState="${this.appState}"></racines-tree-style>
+          <racines-tree-style
+            .appState="${this.appState}"
+            .person="${this._selectedPerson}"
+            .nameDisplayFormat="${this.settingValues.nameDisplayFormat}"
+            ?bubbles="${BUBBLE_CHARTS.includes(this.chart)}"
+          ></racines-tree-style>
           <h3 class="racines-h3">${this._('Affichage')}</h3>
           <table class="racines-settings">
             ${repeat(
@@ -790,6 +859,7 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       <a
         id="selected-person"
         href="/${this._selectedPersonPath}"
+        @contextmenu="${this._handleChipMenu}"
         aria-label="${this._('Person Details')}: ${name}"
       >
         <span class="avatar"

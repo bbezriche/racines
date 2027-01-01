@@ -99,6 +99,8 @@ export class ChartCanvas {
       palette: options.palette ?? chartPalette,
     }
     const {interactive, palette} = settings
+    // RACINES: bubbles with more lines are taller, as in the layout
+    this._cardHeight = options.cardHeight
     // Only a new layout is animated. Chart components pass the same layout
     // object when only the size, edit mode or name format changes.
     const newLayout = layout !== this._layout
@@ -140,7 +142,10 @@ export class ChartCanvas {
       palette,
       boxWidth,
       boxHeight,
-      certification: settings.certification, // RACINES
+      // RACINES
+      certification: settings.certification,
+      lines: settings.lines,
+      color: settings.color,
     })
     updatePersonCardInteraction(people, {
       interactive,

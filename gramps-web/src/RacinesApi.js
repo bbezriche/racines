@@ -156,6 +156,7 @@ const BACKUP_REASONS = {
   'avant-fusion': 'Avant la réunion de deux fiches',
   'avant-restauration': 'Avant une restauration',
   'avant-suppression': "Avant la suppression d'un arbre",
+  'avant-suppression-fiche': "Avant la suppression d'une personne",
   'avant-mise-a-jour': 'Avant une mise à jour de Racines',
 }
 

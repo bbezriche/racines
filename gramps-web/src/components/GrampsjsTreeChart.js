@@ -17,6 +17,7 @@ import {
   CertificationController,
   certificationState,
 } from '../RacinesCertification.js'
+import {BubbleCards} from '../RacinesBubbleCards.js'
 
 // Properties that change the layout of the chart
 const layoutProperties = [
@@ -58,6 +59,7 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
     this.expanded = new Set()
     this._chart = new TreeChart()
     this._certifications = new CertificationController(this) // RACINES
+    this._bubbles = new BubbleCards(this)
   }
 
   render() {
@@ -84,7 +86,9 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
 
   willUpdate(changed) {
     super.willUpdate(changed)
-    if (!layoutProperties.some(name => changed.has(name))) {
+    // RACINES: the lines of the bubbles can make them taller
+    const taller = this._bubbles.heightChanged()
+    if (!taller && !layoutProperties.some(name => changed.has(name))) {
       return
     }
     // A selected person who is not in the data yet is still being fetched, so
@@ -93,6 +97,7 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
     const layout = this._computeLayout()
     if (layout || changed.has('data')) {
       this._layout = layout
+      this._layoutCardHeight = this._bubbles.height // RACINES
     }
   }
 
@@ -105,6 +110,7 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
     if (!handle) {
       return null
     }
+    const boxHeight = this._bubbles.height
     if (this.ancestors && this.descendants) {
       return layoutHourglass(this._graph, handle, {
         ancestorDepth: this.nAnc,
@@ -112,6 +118,7 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
         gapX: this.gapX,
         vertical: this.vertical,
         expanded: this.expanded,
+        boxHeight, // RACINES
       })
     }
     if (this.descendants) {
@@ -120,6 +127,7 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
         gapX: this.gapX,
         vertical: this.vertical,
         expanded: this.expanded,
+        boxHeight, // RACINES
       })
     }
     return layoutAncestors(this._graph, handle, {
@@ -127,6 +135,7 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
       gapX: this.gapX,
       vertical: this.vertical,
       expanded: this.expanded,
+      boxHeight, // RACINES
     })
   }
 
@@ -159,6 +168,8 @@ class GrampsjsTreeChart extends GrampsjsChartBase {
       canEdit: this.canEdit,
       addLabels: addButtonLabels((...args) => this._(...args)),
       certification: d => certificationState(d.handle),
+      ...this._bubbles.options,
+      cardHeight: this._layoutCardHeight,
       duration: chartTransitionDuration(),
     }
   }

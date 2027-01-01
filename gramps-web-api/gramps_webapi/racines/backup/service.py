@@ -87,6 +87,9 @@ EVENT_KEEP = 10  # sauvegardes gardées par raison (avant-import, avant-fusion�
 EVENT_MIN_AGE = timedelta(days=30)  # et toutes celles de moins de 30 jours
 # une sauvegarde « avant-fusion » sert pour toutes les fusions de la séance
 MERGE_SESSION = timedelta(minutes=15)
+# raisons dont une sauvegarde récente resert
+BEFORE_DELETION = "avant-suppression-fiche"
+SESSION_REASONS = ("avant-fusion", BEFORE_DELETION)
 # un fichier temporaire ou un média non référencé plus récent que ceci
 # appartient peut-être à une sauvegarde en cours : on n'y touche pas
 STALE_AFTER = timedelta(hours=6)
@@ -427,13 +430,16 @@ def has_changed(tree: str) -> bool:
     return saved is None or saved != signature(tree)
 
 
-def recent_merge_backup(tree: str, now: datetime | None = None) -> str | None:
+def recent_merge_backup(
+    tree: str, now: datetime | None = None, reason: str = "avant-fusion"
+) -> str | None:
     """Return the path of an « avant-fusion » backup of the current session.
 
     Merging 35 pairs in an afternoon makes one backup, not 35: the state
-    before the session is what the user wants to come back to.
+    before the session is what the user wants to come back to. The same goes
+    for the people deleted one after the other (``SESSION_REASONS``).
     """
-    entry = get_state(tree).get("by_reason", {}).get("avant-fusion")
+    entry = get_state(tree).get("by_reason", {}).get(reason)
     if not isinstance(entry, dict):
         return None
     created = _parse_date(entry.get("created_at"))

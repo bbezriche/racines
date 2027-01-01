@@ -152,6 +152,53 @@ export function certifiedColor(settings) {
   return Object.hasOwn(BUBBLE_COLORS, key ?? '') ? key : DEFAULT_CERTIFIED_COLOR
 }
 
+// The colour of all the others, or '' while they have none. They never have
+// that of the certified people, who would not stand out any more.
+export function plainColor(settings) {
+  const key = settings?.racinesPlainColor
+  return Object.hasOwn(BUBBLE_COLORS, key ?? '') &&
+    key !== certifiedColor(settings)
+    ? key
+    : ''
+}
+
+// The two groups of bubbles whose colour is chosen at once
+export const COLOR_GROUPS = {
+  certified: {
+    label: 'Toutes les bulles certifiées',
+    setting: 'racinesCertifiedColor',
+    selected: certifiedColor,
+    other: plainColor,
+    first: [],
+  },
+  plain: {
+    label: 'Toutes les bulles non certifiées',
+    setting: 'racinesPlainColor',
+    selected: plainColor,
+    other: certifiedColor,
+    first: [['', 'Sans couleur']],
+  },
+}
+
+// What a group can take, as [key, label]: all but the colour of the other one
+export function groupChoices(group, settings) {
+  const {first, other} = COLOR_GROUPS[group]
+  const taken = other(settings)
+  return [
+    ...first,
+    ...Object.entries(BUBBLE_COLORS)
+      .filter(([key]) => key !== taken)
+      .map(([key, {label}]) => [key, label]),
+  ]
+}
+
+// Gives its colour to a group, on all the screens
+export function chooseGroupColor(appState, group, key) {
+  const change = {[COLOR_GROUPS[group].setting]: key}
+  applyCertifiedColor({...appState.settings, ...change})
+  appState.updateSettings(change)
+}
+
 // Gives the certified people their colour, in both themes
 export function applyCertifiedColor(settings, root = document.documentElement) {
   const key = certifiedColor(settings)

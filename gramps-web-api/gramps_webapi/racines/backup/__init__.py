@@ -48,18 +48,19 @@ def backup_now(
     For the other Racines features: call with ``reason="avant-import"`` or
     ``reason="avant-fusion"`` before changing the tree. Requires the app context.
 
-    An « avant-fusion » backup made less than 15 minutes ago is reused
-    (``"reused": true``): one backup per merge session, not one per merge.
+    An « avant-fusion » or « avant-suppression-fiche » backup made less than 15
+    minutes ago is reused (``"reused": true``): one backup per session, not one
+    per merge or per deleted person.
     """
     if only_if_due and not service.is_due(tree):
         return None
-    if reason == "avant-fusion":
-        recent = service.recent_merge_backup(tree)
+    if reason in service.SESSION_REASONS:
+        recent = service.recent_merge_backup(tree, reason=reason)
         if recent:
             return {
                 "file": os.path.basename(recent),
                 "size": os.path.getsize(recent),
-                "created_at": service.get_state(tree)["by_reason"]["avant-fusion"][
+                "created_at": service.get_state(tree)["by_reason"][reason][
                     "created_at"
                 ],
                 "reason": reason,

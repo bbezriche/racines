@@ -10,7 +10,10 @@ import './GrampsjsRefDetails.js'
 import {fireEvent, linkUrls} from '../util.js'
 // RACINES: shown as a badge on the page
 import {CERTIFIED_ATTRIBUTE} from '../RacinesCertification.js'
+import {COLOR_ATTRIBUTE, TEXT_ATTRIBUTE} from '../RacinesBubbles.js'
 import {renderPrivacyIcon, rowPrivacy} from '../objectRender.js'
+
+const hiddenAttributes = [CERTIFIED_ATTRIBUTE, COLOR_ATTRIBUTE, TEXT_ATTRIBUTE]
 
 export class GrampsjsAttributes extends GrampsjsEditableList {
   static get styles() {
@@ -50,7 +53,7 @@ export class GrampsjsAttributes extends GrampsjsEditableList {
       <md-list-item
         type="${this.edit ? 'button' : 'text'}"
         class="${classMap({selected: i === this._selectedIndex})}"
-        style="${obj.type === CERTIFIED_ATTRIBUTE ? 'display: none' : ''}"
+        style="${hiddenAttributes.includes(obj.type) ? 'display: none' : ''}"
         @click="${() => {
           if (this.edit) {
             this._handleSelected(i)

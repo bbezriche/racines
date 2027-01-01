@@ -7,7 +7,7 @@ import {
 } from './familyMarker.js'
 import {relationshipLayoutDefaults} from './layout/relationshipLayout.js'
 
-const {boxWidth, boxHeight} = relationshipLayoutDefaults
+const {boxWidth} = relationshipLayoutDefaults
 
 // A link runs from the marker of a family, or the bottom of a single
 // parent's card, to the top of the child's card, along the right-angled
@@ -230,7 +230,11 @@ export class RelationshipChart extends ChartCanvas {
   }
 
   get boxSize() {
-    return {boxWidth, boxHeight}
+    // RACINES: the height depends on the lines of the bubbles
+    return {
+      boxWidth,
+      boxHeight: this._cardHeight ?? relationshipLayoutDefaults.boxHeight,
+    }
   }
 
   get nodeClass() {

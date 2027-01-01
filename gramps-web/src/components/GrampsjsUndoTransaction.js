@@ -20,13 +20,14 @@ class GrampsjsUndoTransaction extends GrampsjsAppStateMixin(LitElement) {
     return null
   }
 
-  async _undo(transaction, redirect) {
+  async _undo(transaction, redirect, undone) {
     if (transaction.length > 0) {
       const res = await this.appState.apiPost(
         '/api/transactions/?undo=1',
         transaction
       )
       if ('data' in res) {
+        undone?.() // RACINES: what the sender has to put back too
         fireEvent(this, 'nav', {path: redirect})
       } else if ('error' in res) {
         fireEvent(this, 'grampsjs:error', {message: res.error})
@@ -37,13 +38,15 @@ class GrampsjsUndoTransaction extends GrampsjsAppStateMixin(LitElement) {
   _handleEvent(event) {
     const transaction = event.detail.transaction || []
     const redirect = event.detail.redirect || ''
+    // RACINES: more time for a whole person, and what to put back
+    const {timeout = UNDO_TIMEOUT, undone} = event.detail
     fireEvent(this, 'grampsjs:notification', {
       message: this._(event.detail.message),
       action: {
         label: this._('Undo'),
-        handler: () => this._undo(transaction, redirect),
+        handler: () => this._undo(transaction, redirect, undone),
       },
-      timeout: UNDO_TIMEOUT,
+      timeout,
       dismissible: true,
       keep: true,
     })

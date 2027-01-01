@@ -69,6 +69,7 @@ from ..const import DB_CONFIG_ALLOWED_KEYS, LOCALE_MAP, PRIMARY_GRAMPS_OBJECTS
 from ..dbmanager import WebDbManager
 from ..single_tree import get_single_tree_id
 from ..util.task_state import progress_reporter
+from . import write_lock  # RACINES
 from .access import AccessPolicy, RestrictedDb
 from .auth import has_permissions
 
@@ -386,6 +387,7 @@ def get_db_handle(readonly: bool = True) -> DbReadBase:
         # the request
         # cache the db instance for the duration of
         # the request
+        write_lock.acquire(tree)  # RACINES: one writer at a time
         db_write = get_db_outside_request(
             tree=tree,
             view_private=view_private,

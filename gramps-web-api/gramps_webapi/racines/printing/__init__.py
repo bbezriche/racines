@@ -15,10 +15,10 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 from io import BytesIO
-from typing import Any
+from typing import Any, Callable
 
 from flask import jsonify, request, send_file
-from gramps.gen.lib import Date
+from gramps.gen.lib import Date, Person
 from unidecode import unidecode
 
 from ...api.media import get_media_handler
@@ -29,6 +29,7 @@ from ...api.util import (
     get_tree_from_jwt_or_fail,
 )
 from .. import racines_bp
+from ..bulles_couleurs import COLORS, color_of
 from ..common import require
 from ..formats import DATE_FORMAT_DAY_MONTH_YEAR
 from .data import (
@@ -93,6 +94,9 @@ class Options:
     include_private: bool
     photos: bool
     title: str
+    # les couleurs communes des bulles, comme à l'écran ; vide = carte blanche
+    certified_color: str
+    plain_color: str
     settings: Settings
 
 
@@ -146,6 +150,8 @@ def read_options() -> Options:
         include_private=_flag("private", False),
         photos=_flag("photos", True),
         title=" ".join(request.args.get("title", "").split())[:MAX_TITLE],
+        certified_color=_choice("certified_color", "", ("", *COLORS)),
+        plain_color=_choice("plain_color", "", ("", *COLORS)),
         settings=Settings(
             per_page=per_page,
             paper=paper,
@@ -184,6 +190,22 @@ def _legend(pages: list[dict[str, Any]], numbers: bool) -> str:
     return "  ·  ".join(used).replace("  ", "\u00a0 ")
 
 
+def _card_color(db, options: Options) -> Callable[[Person], str]:
+    """La couleur d'une carte : la sienne, sinon celle de son groupe."""
+    # certification.py se sert de printing/data.py
+    from ..certification import is_certified
+
+    groups = options.certified_color, options.plain_color
+
+    def color(person: Person) -> str:
+        own = color_of(person)
+        if own or not any(groups):
+            return own
+        return groups[0] if is_certified(db, person) else groups[1]
+
+    return color
+
+
 def build(options: Options) -> Document:
     """Le document demandé, en lisant l'arbre de l'utilisatrice."""
     db = get_db_handle()
@@ -200,6 +222,7 @@ def build(options: Options) -> Document:
         living=options.living,
         include_private=options.include_private,
         photo_key=photos.key if photos else None,
+        color=_card_color(db, options),
     )
     directions = [options.direction]
     if options.direction == BOTH:

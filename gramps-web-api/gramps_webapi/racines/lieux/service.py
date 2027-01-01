@@ -18,7 +18,7 @@ import json
 import os
 import threading
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from typing import Any, Iterable, Iterator
 
 from gramps.gen.db import DbTxn
@@ -26,6 +26,7 @@ from gramps.gen.lib import Place
 
 from ...api.resources.util import get_place_coordinates
 from ...api.util import close_db, get_db_outside_request
+from ...api.write_lock import writing
 from ..common import get_tree_data_dir, known_name, read_json, write_json_atomic
 from .annuaire import DATA_FILE, Directory, Spot, directory, distance_km, key
 from .moteur import AREA, ASK, PLACED, UNKNOWN, Found, Locator, PlaceIn
@@ -215,7 +216,7 @@ def opened(tree: str, user_id: str, readonly: bool) -> Iterator[Any]:
     Une base ouverte en écriture écrit aussi en se fermant : deux à la fois se
     bloqueraient l'une l'autre (« database is locked »).
     """
-    with _lock:
+    with nullcontext() if readonly else writing(tree), _lock:
         db = get_db_outside_request(
             tree=tree, view_private=True, readonly=readonly, user_id=user_id
         )
@@ -254,7 +255,7 @@ def locate_tree(tree: str, user_id: str) -> dict[str, int]:
 
     L'arbre n'est ouvert en écriture que s'il y a quelque chose à écrire.
     """
-    with _lock:
+    with writing(tree), _lock:
         state = State(tree)
         with opened(tree, user_id, readonly=True) as db:
             work = Tree(db, state)

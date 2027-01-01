@@ -18,6 +18,7 @@ import {CARD_HEIGHT, CARD_WIDTH} from './RacinesFullTreeLayout.js'
 import {marksOf, scalesInView} from './RacinesFullTreeTime.js'
 import {CERTIFIED} from './RacinesCertification.js'
 import {drawSeal} from './RacinesSeal.js'
+import {BUBBLE_COLORS} from './RacinesBubbleColors.js'
 
 // Space around the page when all of it is shown, in pixels: the title and the
 // zoom buttons are above and below it
@@ -232,6 +233,16 @@ export function readPalette(element) {
       seal: read('var(--racines-certified-seal)', '#a87400'),
       mark: read('var(--racines-certified-mark)', '#ffffff'),
     },
+    // The colours given by hand, by key
+    bubbles: Object.fromEntries(
+      Object.entries(BUBBLE_COLORS).map(([key, {light}]) => [
+        key,
+        {
+          card: read(`var(--racines-bubble-${key}-card)`, light.card),
+          border: read(`var(--racines-bubble-${key}-border)`, light.border),
+        },
+      ])
+    ),
     lines: LINE_COLORS[dark ? 'dark' : 'light'],
     font: doc.defaultView.getComputedStyle(element).fontFamily || 'sans-serif',
   }
@@ -243,11 +254,12 @@ export class FullTreeCanvas {
   // `texts(id)` gives the {surname, given, years} of a person, `sex(id)` their
   // sex, `photo(id)` the address of their photo or an empty string.
   // `certification(id)` the state of their certification (see
-  // RacinesCertification.js),
+  // RacinesCertification.js), `bubble(id)` the key of the colour given by hand,
   // `birthYear(id)` their year of birth if it is known. `onZoom(k)`,
   // `onHover(id, point)`, `onScale(row, point)`, `onPick(id, {add})` and
   // `onArea(ids)` tell what happens: `add` when a key asks to add a person to
-  // those already chosen, `onArea` after a drag with that key.
+  // those already chosen, `onArea` after a drag with that key. `onMenu(id, e)`
+  // is a right click on a person.
   constructor(
     canvas,
     {
@@ -255,6 +267,7 @@ export class FullTreeCanvas {
       sex,
       photo,
       certification = () => '',
+      bubble = () => '',
       birthYear,
       titles,
       onZoom,
@@ -262,6 +275,7 @@ export class FullTreeCanvas {
       onScale,
       onPick,
       onArea,
+      onMenu,
     }
   ) {
     this.canvas = canvas
@@ -269,6 +283,7 @@ export class FullTreeCanvas {
     this._sex = sex
     this._photo = photo
     this._certification = certification
+    this._bubble = bubble
     this._birthYear = birthYear
     this._titleText = titles
     this._onZoom = onZoom
@@ -276,6 +291,7 @@ export class FullTreeCanvas {
     this._onScale = onScale
     this._onPick = onPick
     this._onArea = onArea
+    this._onMenu = onMenu
     this._view = {width: 0, height: 0}
     this._gutters = {left: 0, right: 0}
     this._covered = {right: 0, bottom: 0}
@@ -331,6 +347,12 @@ export class FullTreeCanvas {
           add: e.shiftKey || e.ctrlKey || e.metaKey,
         })
       })
+      .on('contextmenu', e => {
+        const card = this._sideAt(e) ? null : this._cardAt(e)
+        if (!card) return
+        this._setHover(-1)
+        this._onMenu?.(card.id, e)
+      })
       .on('dblclick', e => {
         const [x, y] = this._point(e)
         this.zoomBy(2, {at: [x, y], duration: 250})
@@ -354,7 +376,7 @@ export class FullTreeCanvas {
     cancelAnimationFrame(this._frame)
     this._selection.on('.zoom', null).on('.hover', null).on('.area', null)
     this._stopArea?.()
-    this._selection.on('click', null).on('dblclick', null)
+    this._selection.on('click contextmenu dblclick', null)
   }
 
   get transform() {
@@ -1067,22 +1089,25 @@ export class FullTreeCanvas {
     // A card greyed by the filter is not gold
     const state = grey ? '' : this._certification(id)
     const certified = state === CERTIFIED
+    // The colour given by hand comes before gold, whose edge stays
+    const given = grey ? undefined : palette.bubbles[this._bubble(id)]
     if (level.name === 'blocks') {
       ctx.fillStyle = color
       ctx.fillRect(x, y, CARD_WIDTH, CARD_HEIGHT)
-      if (certified) {
-        // From far away: gold over all but the band of colour
-        ctx.fillStyle = palette.certified.border
+      if (given || certified) {
+        // From far away: that colour over all but the band
+        ctx.fillStyle = (given ?? palette.certified).border
         ctx.fillRect(x + CARD_WIDTH / 3, y, (2 * CARD_WIDTH) / 3, CARD_HEIGHT)
       }
       return
     }
     ctx.beginPath()
     ctx.roundRect(x, y, CARD_WIDTH, CARD_HEIGHT, RADIUS)
-    ctx.fillStyle = certified ? palette.certified.card : palette.card
+    const colors = given ?? (certified ? palette.certified : palette)
+    ctx.fillStyle = colors.card
     ctx.fill()
-    ctx.lineWidth = certified ? 1.5 : 1
-    ctx.strokeStyle = certified ? palette.certified.border : palette.border
+    ctx.lineWidth = certified || given ? 1.5 : 1
+    ctx.strokeStyle = (certified ? palette.certified : colors).border
     ctx.stroke()
     ctx.beginPath()
     ctx.roundRect(x, y, 8, CARD_HEIGHT, [RADIUS, 0, 0, RADIUS])

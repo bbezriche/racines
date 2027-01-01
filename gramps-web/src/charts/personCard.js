@@ -1,7 +1,5 @@
 import {local, select} from 'd3-selection'
-import {chartNameDisplayFormat, fireEvent} from '../util.js'
-// RACINES: naming convention
-import {displaySurname, leadingSurname} from '../personName.js'
+import {fireEvent} from '../util.js'
 import {
   appendAddPersonButton,
   colorAddPersonButtons,
@@ -13,7 +11,8 @@ import {updateAddButtons} from '../RacinesAddButtons.js'
 // RACINES: certified people have a gold card and a seal
 import {CERTIFIED} from '../RacinesCertification.js'
 import {appendSeal} from '../RacinesSeal.js'
-import {SYMBOL_SETS, SYMBOL_SET_DEFAULT} from '../symbols.js'
+// RACINES: the colour and the lines chosen for the bubbles
+import {LINE_HEIGHT, bubbleLines, openBubbleMenu} from '../RacinesBubbles.js'
 
 // Pattern ids must be unique in the document, and the same person can be
 // shown in several cards
@@ -35,6 +34,13 @@ export function clipString(s, length) {
   return `${s.slice(0, nChar - 2)}…`
 }
 
+// RACINES: whether a text can be read whole in a card, with a photo or not
+const photoSize = 70
+export function fitsCard(text, {photo = false, boxWidth = 190} = {}) {
+  const width = boxWidth - (photo ? photoSize + 20 : 20)
+  return clipString(text, width) === text
+}
+
 // Appends the visible part of a person card, centred on each node of the
 // selection. `profile(d)` returns the person's profile, and `imageUrl(d)`
 // returns the URL of their image or an empty string. Colours come from
@@ -47,16 +53,22 @@ export function appendPersonCard(
     boxWidth = 190,
     boxHeight = 90,
     imgPadding = 10,
-    nameDisplayFormat = chartNameDisplayFormat.surnameThenGiven,
-    birthSymbol = SYMBOL_SETS[SYMBOL_SET_DEFAULT].birthSymbol,
-    deathSymbol = SYMBOL_SETS[SYMBOL_SET_DEFAULT].deathSymbol,
+    nameDisplayFormat,
+    birthSymbol,
+    deathSymbol,
     palette = chartPalette,
     certification = () => '',
+    // RACINES: the lines of a card, and the key of its colour or ''
+    lines = d =>
+      bubbleLines(profile(d), {nameDisplayFormat, birthSymbol, deathSymbol}),
+    color = () => '',
   }
 ) {
   const left = -boxWidth / 2
   const top = -boxHeight / 2
-  const imgRadius = (boxHeight - imgPadding * 2) / 2
+  // RACINES: a card with more lines keeps the usual size of the photo
+  const imgRadius = Math.min(photoSize, boxHeight - imgPadding * 2) / 2
+  const certified = d => certification(d) === CERTIFIED
   const textPadding = d =>
     imageUrl(d) ? 2 * imgRadius + 2 * imgPadding : 2 * imgPadding
 
@@ -74,12 +86,18 @@ export function appendPersonCard(
     .append('rect')
     .attr('class', 'person-box')
     .attr('fill', d =>
-      certification(d) === CERTIFIED
+      // RACINES: the chosen colour first, then gold for a certified person,
+      // who keeps the gold edge in any case
+      color(d)
+        ? palette.bubbles[color(d)].card
+        : certified(d)
         ? palette.certified.card
         : palette.personBox
     )
     .attr('stroke', d =>
-      certification(d) === CERTIFIED ? palette.certified.border : null
+      certified(d)
+        ? palette.certified.border
+        : palette.bubbles[color(d)]?.border ?? null
     )
     .attr('x', left)
     .attr('y', top)
@@ -88,48 +106,19 @@ export function appendPersonCard(
     .attr('rx', 8)
     .attr('ry', 8)
 
-  const surnameFirst =
-    nameDisplayFormat === chartNameDisplayFormat.surnameThenGiven
-  const hasName = p => p?.name_given || p?.name_surname
-  const lines = [
-    {
-      show: hasName,
-      // RACINES: surname as the naming convention says (« DUPONT »)
-      text: p =>
-        surnameFirst ? leadingSurname(p.name_surname) : p.name_given || '…',
-      weight: 500,
-    },
-    {
-      show: hasName,
-      text: p =>
-        surnameFirst
-          ? p.name_given || '…'
-          : displaySurname(p.name_surname) || '…',
-      weight: 500,
-    },
-    {
-      show: p => p?.birth?.date,
-      text: p => `${birthSymbol} ${p.birth.date}`,
-      weight: 350,
-    },
-    {
-      show: p => p?.death?.date,
-      text: p => `${deathSymbol} ${p.death.date}`,
-      weight: 350,
-    },
-  ]
-  lines.forEach((line, i) => {
-    nodes
-      .filter(d => line.show(profile(d)))
-      .append('text')
-      .attr('x', d => left + textPadding(d))
-      .attr('y', top + 25 + 17 * i)
-      .attr('text-anchor', 'start')
-      .attr('font-weight', line.weight)
-      .attr('fill', palette.text)
-      .attr('paint-order', 'stroke')
-      .text(d => clipString(line.text(profile(d)), boxWidth - textPadding(d)))
-  })
+  // RACINES: the lines come from RacinesBubbles.js
+  nodes
+    .selectAll(null)
+    .data(d => lines(d).map(line => ({...line, left: left + textPadding(d)})))
+    .join('text')
+    .attr('x', line => line.left + (line.indent ?? 0))
+    .attr('y', (line, i) => top + 25 + LINE_HEIGHT * i)
+    .attr('text-anchor', 'start')
+    .attr('font-weight', line => line.weight)
+    .attr('font-style', line => (line.italic ? 'italic' : null))
+    .attr('fill', palette.text)
+    .attr('paint-order', 'stroke')
+    .text(line => clipString(line.text, -left - line.left - (line.indent ?? 0)))
 
   nodes
     .filter(d => imageUrl(d))
@@ -186,6 +175,13 @@ export function setPersonCardInteraction(
         fireEvent(this, 'pedigree:person-selected', {grampsId})
       }
     })
+  // RACINES: a right click opens the menu of the bubble
+  nodes.on('contextmenu', function (event, d) {
+    openBubbleMenu(this, event, {
+      handle: handle(d),
+      grampsId: profile(d)?.gramps_id,
+    })
+  })
   // The preview shows while the pointer is on the card itself, so buttons
   // next to the card in the node do not show it
   nodes
@@ -242,6 +238,13 @@ export function drawChangedCards(
     boxWidth,
     boxHeight,
     certification = () => '', // RACINES
+    lines = d =>
+      bubbleLines(d.person?.profile, {
+        nameDisplayFormat,
+        birthSymbol,
+        deathSymbol,
+      }),
+    color = () => '',
   }
 ) {
   const changed = new Set()
@@ -254,6 +257,9 @@ export function drawChangedCards(
       deathSymbol,
       palette,
       certification: certification(d),
+      lines: JSON.stringify(lines(d)),
+      color: color(d),
+      boxHeight,
     }
     const previous = cardInputs.get(this)
     cardInputs.set(this, inputs)
@@ -280,6 +286,8 @@ export function drawChangedCards(
     deathSymbol,
     palette,
     certification,
+    lines,
+    color,
   })
 }
 
@@ -330,7 +338,7 @@ export function updatePersonCardInteraction(
 // Removes what `setPersonCardInteraction` added: click and hover handling,
 // cursors and add person buttons
 export function clearPersonCardInteraction(nodes) {
-  nodes.style('cursor', null).on('click', null)
+  nodes.style('cursor', null).on('click contextmenu', null)
   nodes.select('.person-card').on('mouseenter mouseleave', null)
   nodes.selectAll('.add-person-btn, .add-relative-btn').remove()
 }
