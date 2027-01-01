@@ -16,6 +16,8 @@ import {zoom, zoomIdentity, zoomTransform} from 'd3-zoom'
 import 'd3-transition'
 import {CARD_HEIGHT, CARD_WIDTH} from './RacinesFullTreeLayout.js'
 import {marksOf, scalesInView} from './RacinesFullTreeTime.js'
+import {CERTIFIED} from './RacinesCertification.js'
+import {drawSeal} from './RacinesSeal.js'
 
 // Space around the page when all of it is shown, in pixels: the title and the
 // zoom buttons are above and below it
@@ -224,6 +226,12 @@ export function readPalette(element) {
       X: read('var(--color-other)', '#8c7bb0'),
       U: read('var(--color-unknown)', '#a3aaa5'),
     },
+    certified: {
+      card: read('var(--racines-certified-card)', '#fdf0c4'),
+      border: read('var(--racines-certified-border)', '#d3a933'),
+      seal: read('var(--racines-certified-seal)', '#a87400'),
+      mark: read('var(--racines-certified-mark)', '#ffffff'),
+    },
     lines: LINE_COLORS[dark ? 'dark' : 'light'],
     font: doc.defaultView.getComputedStyle(element).fontFamily || 'sans-serif',
   }
@@ -234,6 +242,8 @@ export function readPalette(element) {
 export class FullTreeCanvas {
   // `texts(id)` gives the {surname, given, years} of a person, `sex(id)` their
   // sex, `photo(id)` the address of their photo or an empty string.
+  // `certification(id)` the state of their certification (see
+  // RacinesCertification.js),
   // `birthYear(id)` their year of birth if it is known. `onZoom(k)`,
   // `onHover(id, point)`, `onScale(row, point)`, `onPick(id, {add})` and
   // `onArea(ids)` tell what happens: `add` when a key asks to add a person to
@@ -244,6 +254,7 @@ export class FullTreeCanvas {
       texts,
       sex,
       photo,
+      certification = () => '',
       birthYear,
       titles,
       onZoom,
@@ -257,6 +268,7 @@ export class FullTreeCanvas {
     this._texts = texts
     this._sex = sex
     this._photo = photo
+    this._certification = certification
     this._birthYear = birthYear
     this._titleText = titles
     this._onZoom = onZoom
@@ -1052,17 +1064,25 @@ export class FullTreeCanvas {
     const {x, y, id} = card
     const palette = this._palette
     const color = this._cardColor(id, grey)
+    // A card greyed by the filter is not gold
+    const state = grey ? '' : this._certification(id)
+    const certified = state === CERTIFIED
     if (level.name === 'blocks') {
       ctx.fillStyle = color
       ctx.fillRect(x, y, CARD_WIDTH, CARD_HEIGHT)
+      if (certified) {
+        // From far away: gold over all but the band of colour
+        ctx.fillStyle = palette.certified.border
+        ctx.fillRect(x + CARD_WIDTH / 3, y, (2 * CARD_WIDTH) / 3, CARD_HEIGHT)
+      }
       return
     }
     ctx.beginPath()
     ctx.roundRect(x, y, CARD_WIDTH, CARD_HEIGHT, RADIUS)
-    ctx.fillStyle = palette.card
+    ctx.fillStyle = certified ? palette.certified.card : palette.card
     ctx.fill()
-    ctx.lineWidth = 1
-    ctx.strokeStyle = palette.border
+    ctx.lineWidth = certified ? 1.5 : 1
+    ctx.strokeStyle = certified ? palette.certified.border : palette.border
     ctx.stroke()
     ctx.beginPath()
     ctx.roundRect(x, y, 8, CARD_HEIGHT, [RADIUS, 0, 0, RADIUS])
@@ -1084,6 +1104,23 @@ export class FullTreeCanvas {
       ctx.font = line.font
       ctx.fillStyle = line.muted ? palette.muted : palette.text
       ctx.fillText(line.text, x + left, y + line.y)
+    }
+    if (state) {
+      // In the corner, a little outside. The number of a chosen person is on
+      // the left: the seal then goes to the right.
+      const radius = Math.min(18, Math.max(11, 8 / k))
+      const numbered =
+        this._chosen.length > 1 &&
+        this._chosen.length <= MAX_BADGES &&
+        this._chosen.includes(id)
+      drawSeal(
+        ctx,
+        state,
+        palette.certified,
+        numbered ? x + CARD_WIDTH - 4 : x + 4,
+        y + 4,
+        radius
+      )
     }
   }
 

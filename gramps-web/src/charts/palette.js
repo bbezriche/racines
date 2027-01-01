@@ -1,4 +1,6 @@
 import {sexColor} from '../util.js'
+// RACINES
+import {BUBBLE_COLORS, DEFAULT_CERTIFIED_COLOR} from '../RacinesBubbleColors.js'
 
 // Colours of chart content. The values are CSS variables, so charts follow
 // the app theme.
@@ -20,6 +22,13 @@ export const chartPalette = {
   fanNoValue: 'var(--grampsjs-color-shade-220)',
   fanText: 'var(--grampsjs-body-font-color-70)',
   legendText: 'var(--grampsjs-body-font-color)',
+  // RACINES: certified people
+  certified: {
+    card: 'var(--racines-certified-card)',
+    border: 'var(--racines-certified-border)',
+    seal: 'var(--racines-certified-seal)',
+    mark: 'var(--racines-certified-mark)',
+  },
 }
 
 // Colours of categories, such as matches or event types, in a fixed order.
@@ -56,4 +65,6 @@ export const exportPalette = {
   fanNoValue: '#dcdcdc',
   fanText: '#4d4d4d',
   legendText: '#333333',
+  // RACINES: the default, see svgExport.js
+  certified: BUBBLE_COLORS[DEFAULT_CERTIFIED_COLOR].light,
 }

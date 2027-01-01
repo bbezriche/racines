@@ -9,6 +9,8 @@ contrasts of text colours against their surfaces are at least 4.5:1 (see
 test/unit/racinesTheme.test.js).
 */
 
+import {applyCertifiedColor, bubbleVariables} from './RacinesBubbleColors.js'
+
 // Forest green, and a terracotta accent for links and action icons
 export const RACINES_PRIMARY = '#2e5e4e'
 export const RACINES_SECONDARY = '#9c4a26'
@@ -64,6 +66,7 @@ export const RACINES_EXTRA = {
     '--racines-warning-container': '#fbefd9',
     '--racines-danger-color': '#b3261e',
     '--racines-danger-container': '#fbe4e2',
+    ...bubbleVariables('light'),
     '--racines-shadow-1':
       '0 1px 2px rgba(28, 32, 30, 0.06), 0 1px 3px rgba(28, 32, 30, 0.05)',
     '--racines-shadow-2':
@@ -94,6 +97,7 @@ export const RACINES_EXTRA = {
     '--racines-warning-container': '#3b2c10',
     '--racines-danger-color': '#ffb4ab',
     '--racines-danger-container': '#4a1714',
+    ...bubbleVariables('dark'),
     '--racines-shadow-1': '0 1px 2px rgba(0, 0, 0, 0.4)',
     '--racines-shadow-2': '0 4px 16px rgba(0, 0, 0, 0.35)',
     '--racines-shadow-3': '0 12px 40px rgba(0, 0, 0, 0.5)',
@@ -219,7 +223,9 @@ export function installRacinesStyles(doc = document) {
     sheet.replaceSync(racinesStyleSheetText())
     doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet]
     installed = true
-    applyTreePalette(storedTreePalette())
+    const settings = storedSettings()
+    applyTreePalette(settings.racinesTreePalette)
+    applyCertifiedColor(settings)
   } catch (e) {
     // Constructable style sheets are missing: the Gramps Web look remains
   }
@@ -312,13 +318,12 @@ export const TREE_PALETTES = {
 
 export const DEFAULT_TREE_PALETTE = 'forest'
 
-// The palette chosen in the settings of this device
-function storedTreePalette() {
+// The settings of this device
+function storedSettings() {
   try {
-    return JSON.parse(localStorage.getItem('grampsjs_settings'))
-      ?.racinesTreePalette
+    return JSON.parse(localStorage.getItem('grampsjs_settings')) ?? {}
   } catch (e) {
-    return undefined
+    return {}
   }
 }
 

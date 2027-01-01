@@ -10,6 +10,9 @@ import {chartPalette} from './palette.js'
 import {isHoverDevice} from './util.js'
 // RACINES: the small « + » on the sides of the cards
 import {updateAddButtons} from '../RacinesAddButtons.js'
+// RACINES: certified people have a gold card and a seal
+import {CERTIFIED} from '../RacinesCertification.js'
+import {appendSeal} from '../RacinesSeal.js'
 import {SYMBOL_SETS, SYMBOL_SET_DEFAULT} from '../symbols.js'
 
 // Pattern ids must be unique in the document, and the same person can be
@@ -48,6 +51,7 @@ export function appendPersonCard(
     birthSymbol = SYMBOL_SETS[SYMBOL_SET_DEFAULT].birthSymbol,
     deathSymbol = SYMBOL_SETS[SYMBOL_SET_DEFAULT].deathSymbol,
     palette = chartPalette,
+    certification = () => '',
   }
 ) {
   const left = -boxWidth / 2
@@ -68,7 +72,15 @@ export function appendPersonCard(
 
   nodes
     .append('rect')
-    .attr('fill', palette.personBox)
+    .attr('class', 'person-box')
+    .attr('fill', d =>
+      certification(d) === CERTIFIED
+        ? palette.certified.card
+        : palette.personBox
+    )
+    .attr('stroke', d =>
+      certification(d) === CERTIFIED ? palette.certified.border : null
+    )
     .attr('x', left)
     .attr('y', top)
     .attr('width', boxWidth)
@@ -142,6 +154,15 @@ export function appendPersonCard(
         .attr('cy', top + imgPadding + imgRadius)
         .attr('fill', `url(#${patternId})`)
     })
+
+  // RACINES: in the corner that neither the texts, nor the photo, nor the
+  // buttons of the edit mode use
+  appendSeal(nodes, {
+    state: certification,
+    palette: palette.certified,
+    x: left + 7,
+    y: top + 7,
+  })
 }
 
 // Sets click and hover handling on each node of the selection, and adds the
@@ -220,6 +241,7 @@ export function drawChangedCards(
     palette = chartPalette,
     boxWidth,
     boxHeight,
+    certification = () => '', // RACINES
   }
 ) {
   const changed = new Set()
@@ -231,6 +253,7 @@ export function drawChangedCards(
       birthSymbol,
       deathSymbol,
       palette,
+      certification: certification(d),
     }
     const previous = cardInputs.get(this)
     cardInputs.set(this, inputs)
@@ -256,6 +279,7 @@ export function drawChangedCards(
     birthSymbol,
     deathSymbol,
     palette,
+    certification,
   })
 }
 

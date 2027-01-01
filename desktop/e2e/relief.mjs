@@ -64,6 +64,7 @@ const SCREENS = {
   sauvegardes: '/sauvegardes',
   'plus-outils': '/plus-outils',
   doublons: '/doublons',
+  certifiees: '/certifiees',
   reunir: '/reunir',
   importer: '/importer',
   arbres: '/arbres',

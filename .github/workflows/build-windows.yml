@@ -148,6 +148,19 @@ jobs:
           name: captures-proches
           path: docs/captures/proches
           if-no-files-found: ignore
+      - name: Certifier une fiche (sceau doré, cartes dorées, fiche à revérifier)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          node desktop/e2e/certification.mjs --python python
+      - name: Captures de la certification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-certification
+          path: docs/captures/certification
+          if-no-files-found: ignore
       - name: Mise à jour depuis la 0.2.0 (arbre, photos et sauvegardes conservés)
         run: |
           git fetch --depth 1 origin refs/tags/v0.2.0:refs/tags/v0.2.0

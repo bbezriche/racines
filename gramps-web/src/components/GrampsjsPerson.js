@@ -25,6 +25,8 @@ import './GrampsjsFormExternalSearch.js'
 import {fireEvent, objectIconPath, menuSelectionHandler} from '../util.js'
 // RACINES: « Imprimer sa branche » button
 import {printPath} from '../RacinesPrint.js'
+// RACINES: the gold badge of certified people
+import '../RacinesCertificationBadge.js'
 // RACINES: naming convention
 import {
   displaySurname,
@@ -209,6 +211,14 @@ export class GrampsjsPerson extends GrampsjsObject {
         ${this._displayName()}
       </h2>
       ${this._renderBirth()} ${this._renderDeath()} ${this._renderRelation()}
+      <!-- RACINES -->
+      <racines-certification-badge
+        handle="${this.data.handle}"
+        ?canEdit="${this.appState?.permissions?.canEdit &&
+        !this.edit &&
+        !this.preview}"
+        .appState="${this.appState}"
+      ></racines-certification-badge>
       ${this.preview ? '' : this._renderButtons()}
     `
   }

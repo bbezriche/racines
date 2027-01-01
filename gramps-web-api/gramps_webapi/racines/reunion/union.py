@@ -37,7 +37,14 @@ from gramps.gen.lib.json_utils import data_to_object, object_to_dict
 from gramps.gen.utils.id import create_id
 
 from ..common import known_name
-from ..duplicates.engine import Veto, almost_same, bare_surname, date_info, date_value
+from ..duplicates.engine import (
+    Veto,
+    almost_same,
+    bare_surname,
+    date_info,
+    date_value,
+    is_marked_ok,
+)
 from ..duplicates.phonetic import normalize
 from ..gedcom import rawstore
 from ..gedcom.exporter import raw_note_type_matches
@@ -147,12 +154,6 @@ def _same_name(first: Name, second: Name) -> bool:
     return pairs[2][0] == pairs[2][1] and all(
         a == b or not a or not b for a, b in pairs[:2]
     )
-
-
-def _checked(name: Name) -> bool:
-    """Le nom porte-t-il la marque « OK » d'une fiche vérifiée ?"""
-    written = normalize(" ".join(s.get_surname() for s in name.get_surname_list()))
-    return bool(written) and written != bare_surname(written)
 
 
 def _load(db: Any) -> dict[str, dict[str, Any]]:
@@ -843,7 +844,7 @@ class Union:
             name.set_first_name(more.get_first_name())
         if not _name_parts(name)[1]:
             name.set_surname_list([Surname(s) for s in more.get_surname_list()])
-        checked = any(_checked(n) for n in (name, more))
+        checked = any(is_marked_ok(n) for n in (name, more))
         pairs = list(zip(name.get_surname_list(), more.get_surname_list()))
         if (
             _name_parts(name) == _name_parts(more)
@@ -853,7 +854,7 @@ class Union:
             name.set_first_name(more.get_first_name())
             for surname, better in pairs:
                 surname.set_surname(better.get_surname())
-        if checked and not _checked(name) and name.get_surname_list():
+        if checked and not is_marked_ok(name) and name.get_surname_list():
             # « MOREL OK » : elle a vérifié cette fiche, la marque reste
             last = name.get_surname_list()[-1]
             last.set_surname(f"{last.get_surname()} OK")

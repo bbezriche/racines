@@ -140,6 +140,7 @@ export class ChartCanvas {
       palette,
       boxWidth,
       boxHeight,
+      certification: settings.certification, // RACINES
     })
     updatePersonCardInteraction(people, {
       interactive,

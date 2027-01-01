@@ -12,6 +12,7 @@ export const RACINES_PAGES = {
   ouvrir: 'Ouvrir un fichier',
   reunir: 'Réunir deux arbres',
   doublons: 'Doublons possibles',
+  certifiees: 'Fiches certifiées',
   sauvegardes: 'Sauvegardes',
   'plus-outils': "Plus d'outils",
   imprimer: 'Imprimer une branche',

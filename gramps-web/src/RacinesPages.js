@@ -46,6 +46,11 @@ export function renderRacinesPages(pages) {
       ?active=${page === 'doublons'}
       .appState="${appState}"
     ></racines-view-duplicates>
+    <racines-view-certified
+      class="page"
+      ?active=${page === 'certifiees'}
+      .appState="${appState}"
+    ></racines-view-certified>
     <racines-view-backups
       class="page"
       ?active=${page === 'sauvegardes'}

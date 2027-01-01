@@ -74,6 +74,11 @@ import {
   linkBetween,
   stepText,
 } from '../RacinesKinship.js'
+import {
+  CertificationController,
+  certificationState,
+} from '../RacinesCertification.js'
+import {renderSeal, sealLabel, sealLineStyles} from '../RacinesSeal.js'
 import {chartTransitionDuration, getImageUrl} from '../charts/util.js'
 import {displaySurname, personProfileName} from '../personName.js'
 import {RACINES_NAME_CONVENTION} from '../RacinesFormats.js'
@@ -135,6 +140,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     return [
       super.styles,
       racinesStyles,
+      sealLineStyles,
       css`
         :host {
           margin: 0;
@@ -755,6 +761,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
 
   constructor() {
     super()
+    this._certifications = new CertificationController(this)
     this.homePersonGrampsId = ''
     // 'loading', 'ready', 'empty' or 'error'
     this._state = 'loading'
@@ -1151,6 +1158,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         ${photo ? html`<img src="${photo}" alt="" />` : ''}
         <strong>${this._name(id)}</strong>
       </header>
+      ${this._renderCertification(person)}
       ${lifeFacts(person).map(({label, text}) => line(this._(label), text))}
       ${origin ? line(this._('Vient de'), origin) : ''}
       ${parents.length ? line(this._('Parents'), names(parents)) : ''}
@@ -1253,6 +1261,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           ${this._renderPanelButtons()}
         </header>
         <div ?hidden="${this._folded}">
+          ${this._renderCertification(person)}
           ${lifeFacts(person).map(
             ({label, text}) => html`<p>${this._(label)} : ${text}</p>`
           )}
@@ -1395,6 +1404,16 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     return personProfileName(this._tree.people[id], {unnamed: UNKNOWN})
   }
 
+  // « Fiche certifiée », if it is
+  _renderCertification({handle}) {
+    const state = certificationState(handle)
+    return state
+      ? html`<p class="certified-line">
+          ${renderSeal(state, 22)} ${this._(sealLabel(state))}
+        </p>`
+      : ''
+  }
+
   // The address of a person's photo, or an empty string
   _photo(id) {
     const {media} = this._tree.people[id]
@@ -1422,6 +1441,7 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       },
       sex: id => this._tree.people[id]?.sex,
       photo: id => this._photo(id),
+      certification: id => certificationState(this._tree.people[id]?.handle),
       birthYear: id => this._tree.people[id]?.birth?.year,
       titles: ({kind, count}) =>
         kind === 'others'
@@ -1542,7 +1562,8 @@ export class RacinesViewFullTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     if (changed.has('homePersonGrampsId') && this._layout) {
       this._chart.setHome(this._homeId())
     }
-    if (changed.has('appState')) this._chart?.draw()
+    // The theme or the certifications may have changed
+    this._chart?.draw()
     if (changed.has('_tip') && this._tip) this._placeTip()
   }
 
