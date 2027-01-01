@@ -6,6 +6,7 @@ import {chartTransitionDuration, getImageUrl} from '../charts/util.js'
 import {getSymbols} from '../symbols.js'
 // RACINES: photos setting
 import {showTreePhotos} from '../RacinesApi.js'
+import {addButtonLabels} from '../RacinesAddRelative.js'
 
 class GrampsjsRelationshipChart extends GrampsjsChartBase {
   static get properties() {
@@ -73,6 +74,7 @@ class GrampsjsRelationshipChart extends GrampsjsChartBase {
       nameDisplayFormat: this.nameDisplayFormat,
       ...getSymbols(this.appState.settings, s => this._(s)),
       canEdit: this.canEdit,
+      addLabels: addButtonLabels((...args) => this._(...args)),
       duration: chartTransitionDuration(),
       bboxWidth: this.containerWidth,
       bboxHeight: this.containerHeight,
