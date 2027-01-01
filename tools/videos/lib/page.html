@@ -92,8 +92,12 @@ const choisir = (v, lire) => {
   const suite = VIDEOS[VIDEOS.indexOf(v) + 1]
   $('suivante').hidden = !suite
   if (suite) $('suivante').textContent = `Vidéo suivante : ${suite.titre}`
-  for (const c of [...(piste.cues ?? [])]) piste.removeCue(c)
+  // piste éteinte pendant l'échange : sinon le sous-titre affiché reste à l'écran de la vidéo suivante
+  const mode = piste.mode
+  piste.mode = 'hidden'
+  for (const c of [...piste.cues]) piste.removeCue(c)
   for (const [de, a, texte] of v.paroles) piste.addCue(new VTTCue(de, a, texte))
+  piste.mode = mode
   video.poster = `images/${v.id}-titre.jpg`
   video.src = `${v.id}.mp4`
   marquer()
