@@ -4,6 +4,7 @@ import base64
 import io
 import itertools
 import re
+from collections import Counter
 
 import pytest
 from PIL import Image
@@ -573,3 +574,45 @@ def test_bubble_color_on_paper(racines):
     finally:
         paint(dead, "")
         paint(alive, "")
+
+
+def test_group_colors_on_paper(racines):
+    """Les certifiées d'une couleur, les autres d'une autre, comme à l'écran."""
+    headers = racines.headers(ROLE_OWNER)
+    people = {
+        p["gramps_id"]: p["handle"]
+        for p in racines.client.get("/api/people/", headers=headers).json
+    }
+
+    def fills(**params):
+        document = preview(
+            racines, person="I0001", direction="ancetres", living="tout", **params
+        )
+        cards = {card: key for key, (card, _) in COLORS.items()}
+        return Counter(
+            cards[item["fill"]]
+            for page in document["pages"]
+            for item in page["items"]
+            if item["t"] == "rect" and item["fill"] in cards
+        )
+
+    url = f"/api/racines/people/{people['I0004']}"
+    groups = {"certified_color": "or", "plain_color": "vert"}
+    everybody = fills(**groups)
+    assert set(everybody) == {"vert"}
+    try:
+        rv = racines.client.put(f"{url}/certification", headers=headers)
+        assert rv.status_code == 200, rv.json
+        assert fills() == {}
+        assert fills(certified_color="or") == {"or": 1}
+        assert fills(**groups) == {"or": 1, "vert": everybody["vert"] - 1}
+        # la couleur donnée à une personne passe devant
+        racines.client.put(f"{url}/bubble", json={"color": "rose"}, headers=headers)
+        assert fills(**groups) == {"rose": 1, "vert": everybody["vert"] - 1}
+    finally:
+        racines.client.put(f"{url}/bubble", json={"color": ""}, headers=headers)
+        racines.client.delete(f"{url}/certification", headers=headers)
+    rv = racines.client.get(
+        "/api/racines/print/preview?person=I0001&plain_color=fuchsia", headers=headers
+    )
+    assert rv.status_code == 422

@@ -38,6 +38,7 @@ Voir `docs/adr/0006-sauvegardes.md` (médias partagés, conservation, restaurati
 Voir `docs/adr/0010-impression-pdf.md`. Code : `gramps_webapi/racines/printing/`.
 - `GET /api/racines/print/preview` → `{"title","file_name","width","height","pages":[...],"images":{clé: "data:image/jpeg;base64,…"},"summary":{"pages","people","generations","living_masked","private_masked","shortened","more"},"per_page","max_per_page"}`. Chaque page a `number`, `title`, `shortened` et `items`, des éléments `rect`, `line`, `text` ou `image` placés en millimètres.
 - `GET /api/racines/print/pdf` → les mêmes pages en PDF (`application/pdf`, nom de fichier sans accent).
+- Paramètres facultatifs des deux : `certified_color` et `plain_color`, la couleur des cartes certifiées et celle des autres (clé de la palette, vide = blanc). La couleur donnée à une personne passe devant.
 - Paramètres, identiques pour les deux routes :
   - `person` : identifiant Gramps de la personne de départ (obligatoire) ;
   - `direction` = `ancetres` (défaut) | `descendants` | `les-deux` ; `side` = `tous` (défaut) | `pere` | `mere`, pour les ancêtres ;

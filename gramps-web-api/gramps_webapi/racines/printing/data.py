@@ -129,12 +129,14 @@ class Reader:
         living: str = LIVING_HIDE,
         include_private: bool = False,
         photo_key: Callable[[Any], str] | None = None,
+        color: Callable[[Person], str] = color_of,
     ):
         self.db = db
         self.date_displayer = locale.date_displayer
         self.living = living
         self.include_private = include_private
         self.photo_key = photo_key
+        self.color = color
         self._alive: dict[str, bool] = {}
         self._infos: dict[str, Info] = {}
         self.masked_living: set[str] = set()
@@ -198,7 +200,7 @@ class Reader:
             if self.living == LIVING_HIDE:
                 return Info(LABEL_LIVING, "X", masked=True)
             return Info(
-                name, self.sex(person), masked=True, color=color_of(person)
+                name, self.sex(person), masked=True, color=self.color(person)
             )
         return Info(
             name,
@@ -206,7 +208,7 @@ class Reader:
             birth=self.fact(get_birth_or_fallback(self.db, person), "°"),
             death=self.fact(get_death_or_fallback(self.db, person), "†"),
             photo=self.photo_key(person) if self.photo_key else "",
-            color=color_of(person),
+            color=self.color(person),
         )
 
     @staticmethod

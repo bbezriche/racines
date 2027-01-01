@@ -252,6 +252,12 @@ def changes(
     ]
 
 
+def is_certified(db: DbReadBase, person: Person) -> bool:
+    """Vrai si la personne porte le badge et que rien n'a changé depuis."""
+    certification = certification_of(person)
+    return certification is not None and not changes(db, person, certification)
+
+
 def set_certification(person: Person, certification: Certification | None) -> None:
     """Pose, remplace ou retire l'attribut."""
     attributes = [a for a in person.get_attribute_list() if not _is_certification(a)]
