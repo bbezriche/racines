@@ -292,9 +292,9 @@ async function monter(sc) {
     'ffmpeg',
     ['-v', 'error', '-y', '-f', 'mjpeg', '-framerate', String(IPS), '-i', '-',
       '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', son,
-      '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-threads', '3', '-tune', 'animation', '-pix_fmt', 'yuv420p',
+      '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '30', '-threads', '3', '-tune', 'animation', '-pix_fmt', 'yuv420p',
       '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-      '-g', '150', '-af', 'loudnorm=I=-17:TP=-1.5:LRA=9', '-ar', '48000', '-c:a', 'aac', '-b:a', '96k',
+      '-g', '300', '-af', 'loudnorm=I=-17:TP=-1.5:LRA=9', '-ar', '48000', '-c:a', 'aac', '-b:a', '64k',
       '-metadata', `title=${film.titre}`, '-metadata:s:a:0', 'language=fra',
       '-movflags', '+faststart', '-shortest', mp4],
     {stdio: ['pipe', 'inherit', 'inherit']}

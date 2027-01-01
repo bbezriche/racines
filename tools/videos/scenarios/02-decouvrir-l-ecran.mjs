@@ -19,6 +19,8 @@ export default {
     await v.etape('En haut : « Fichier »', 'En haut, Fichier sert à changer d’arbre, ou à ouvrir celui de quelqu’un d’autre.', () => v.montrer(bouton(page, 'Fichier'), {zoom: 1.5}), {compte: false})
     await v.etape('Un doute ? Cliquez sur « Aide »', 'Un doute sur un écran ? Cliquez sur Aide, en haut à droite. Une petite explication s’affiche.', () =>
       v.clic(tour('help-button')), {compte: false})
+    await v.etape('Il y a aussi les vidéos', 'Vous y trouvez aussi les vidéos qui expliquent cet écran.', () =>
+      v.montrer(page.locator('racines-help-button .videos').filter({visible: true}).first(), {zoom: 1.5}), {compte: false})
     await v.etape('Puis sur « J’ai compris »', 'Quand vous avez lu, cliquez sur : J’ai compris.', () => v.clic(page.locator('md-filled-button', {hasText: 'compris'}).filter({visible: true}).first()), {compte: false})
     await v.etape('L’écran vous éblouit ? Cliquez sur la lune', 'Si l’écran vous éblouit, cliquez sur la petite lune. L’écran devient sombre.', () =>
       v.clic(page.locator('racines-theme-toggle').filter({visible: true}).first(), {zoom: 1.3}), {compte: false})

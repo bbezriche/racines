@@ -9,6 +9,15 @@ node tools/videos/fabriquer.mjs 04 --apercu # une planche d'images, sans vidéo 
 node tools/videos/fabriquer.mjs --page      # seulement la page
 ```
 
+## Mettre en ligne
+
+```sh
+rsync -a --delete --exclude '*.vtt' tools/videos/sortie/ videos/
+node tools/videos/verifier.mjs              # la page et chaque vidéo se lisent
+```
+
+Le dossier `videos/` est mis en ligne par `page-videos.yml` à chaque changement sur `main` : <https://bbezriche.github.io/racines/>. Le bouton « Aide » de Racines y mène ([ADR 0018](../../docs/adr/0018-videos-en-ligne.md)) ; la liste des titres et des écrans est dans `gramps-web/src/RacinesVideos.js`. Ne remplacez une vidéo que si elle a vraiment changé : le dépôt garde toutes les anciennes.
+
 Résultat dans `sortie/` : `index.html` (à ouvrir d'un double-clic, sans Internet), une vidéo `.mp4` et ses sous-titres `.vtt` par scénario. `sortie/` et `travail/` ne sont pas versionnés. Comptez environ 15 minutes pour tout refaire sur 4 cœurs.
 
 ## Préparer la machine

@@ -1,6 +1,6 @@
 /*
 The « Aide » button of the app bar: explains the current screen in two
-sentences and can start the guided tour again.
+sentences, offers the videos about it and can start the guided tour again.
 */
 
 import {html, css, LitElement} from 'lit'
@@ -8,12 +8,19 @@ import '@material/web/button/text-button.js'
 import '@material/web/button/filled-button.js'
 import '@material/web/button/outlined-button.js'
 import '@material/web/dialog/dialog.js'
-import {mdiHelpCircleOutline, mdiMapMarkerPath} from '@mdi/js'
+import {
+  mdiHelpCircleOutline,
+  mdiMapMarkerPath,
+  mdiPlayCircle,
+  mdiPlayCircleOutline,
+} from '@mdi/js'
 import {GrampsjsAppStateMixin} from './mixins/GrampsjsAppStateMixin.js'
 import {sharedStyles} from './SharedStyles.js'
 import {fireEvent} from './util.js'
 import './components/GrampsjsIcon.js'
+import {relief, reliefPressed} from './RacinesRelief.js'
 import {isTreeClosed} from './RacinesTrees.js'
+import {videoUrl, videosFor} from './RacinesVideos.js'
 
 // Two sentences per screen, by page
 export const HELP_TEXTS = {
@@ -81,6 +88,10 @@ export const HELP_TEXTS = {
     'Imprimer une branche',
     'Choisissez une personne, puis ses ancêtres ou ses descendants. À droite, vous voyez les pages telles qu’elles sortiront de l’imprimante. « Générations par page » règle ce que montre chaque feuille : quand la branche continue, la case indique la page où trouver la suite. Les personnes vivantes sont masquées, sauf si vous en décidez autrement.',
   ],
+  export: [
+    'Exporter mon arbre',
+    'Cet écran crée un fichier de votre arbre, pour le donner à quelqu’un ou l’ouvrir dans un autre logiciel. Laissez les personnes vivantes masquées, puis cliquez sur « Générer » et sur « Télécharger ».',
+  ],
   settings: [
     'Réglages',
     'Dans le cadre « Fond de l’écran », cliquez sur une couleur ou une image : elle s’affiche tout de suite. « Choisir une photo sur ce PC » met votre propre photo. « Remettre le fond d’origine » annule tout.',
@@ -123,12 +134,56 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
 
         md-dialog {
           max-width: 520px;
+          max-height: min(720px, calc(100% - 32px));
         }
 
         .help-text {
           font-size: 17px;
           line-height: 1.55;
           margin: 0;
+        }
+
+        .videos {
+          display: grid;
+          gap: 8px;
+          margin: 20px 0 0;
+          padding: 0;
+          list-style: none;
+        }
+
+        .videos a {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          min-height: 48px;
+          box-sizing: border-box;
+          padding: 8px 16px;
+          border-radius: 12px;
+          background-color: var(--md-sys-color-surface-container-highest);
+          color: var(--md-sys-color-on-surface);
+          font-size: 17px;
+          line-height: 1.3;
+          text-decoration: none;
+          ${relief}
+        }
+
+        .videos grampsjs-icon {
+          color: var(--md-sys-color-primary);
+        }
+
+        .videos a:active {
+          ${reliefPressed}
+        }
+
+        .videos a:focus-visible {
+          outline: 3px solid var(--md-sys-color-primary);
+          outline-offset: 2px;
+        }
+
+        .online {
+          margin: 8px 0 0;
+          font-size: 15px;
+          color: var(--md-sys-color-on-surface-variant);
         }
 
         .version {
@@ -154,9 +209,8 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
   render() {
     const page = this.appState?.path?.page
     // without an open tree, the home page is the list of the trees
-    const [title, text] = helpFor(
-      page === 'home' && isTreeClosed() ? 'arbres' : page
-    )
+    const shown = page === 'home' && isTreeClosed() ? 'arbres' : page
+    const [title, text] = helpFor(shown)
     return html`
       <md-text-button
         data-tour="help-button"
@@ -181,6 +235,7 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
         <div slot="headline">${this._(title)}</div>
         <div slot="content">
           <p class="help-text">${this._(text)}</p>
+          ${this._renderVideos(shown)}
           ${racinesVersion()
             ? html`<p class="version">Racines ${racinesVersion()}</p>`
             : ''}
@@ -205,6 +260,30 @@ class RacinesHelpButton extends GrampsjsAppStateMixin(LitElement) {
         </div>
       </md-dialog>
     `
+  }
+
+  _renderVideos(page) {
+    const link = (id, title, icon) => html`<li>
+      <a
+        href="${videoUrl(id)}"
+        target="_blank"
+        rel="noopener"
+        @click="${() => {
+          this._open = false
+        }}"
+        ><grampsjs-icon path="${icon}" color="currentColor"></grampsjs-icon
+        >${title}</a
+      >
+    </li>`
+    return html`<ul class="videos">
+        ${videosFor(page).map(([id, title]) =>
+          link(id, `${this._('Vidéo :')} ${title}`, mdiPlayCircle)
+        )}
+        ${link('', this._('Toutes les vidéos'), mdiPlayCircleOutline)}
+      </ul>
+      <p class="online">
+        ${this._('Les vidéos s’ouvrent dans une autre fenêtre, par Internet.')}
+      </p>`
   }
 
   _tour() {
