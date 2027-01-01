@@ -40,6 +40,19 @@ import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 import '../RacinesHelp.js'
 // RACINES: light / dark switch next to the help button
 import '../RacinesThemeToggle.js'
+// RACINES: previous page, next page, and the size of everything
+import '../RacinesHistory.js'
+import '../RacinesZoomButton.js'
+import {zoomFrame} from '../RacinesZoom.js'
+
+// RACINES: the buttons at the top fill the bar. As it gets narrower, or as the
+// zoom makes everything in it larger, the search field becomes a button, then
+// « Ajouter » loses its label, so that the title of the page stays readable.
+// Under a strong zoom, what is also elsewhere leaves the bar.
+const ROOM_FOR_SEARCH = 1180
+const ROOM_FOR_ADD_LABEL = 1060
+const ROOM_FOR_ALL = 720
+const ROOM_FOR_HOME = 560
 
 class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
   static get styles() {
@@ -94,9 +107,19 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
           }
 
           /* RACINES: no room left; « Accueil » is the menu's first line */
-          racines-home-button {
+          racines-home-button,
+          racines-history-buttons {
             display: none;
           }
+        }
+
+        /* RACINES: strong zoom, see ROOM_FOR_ALL. The settings give the theme
+           and lead to the notifications; the menu begins with « Accueil ». */
+        header.tight racines-theme-toggle,
+        header.tight grampsjs-notification-menu,
+        header.tiny racines-home-button,
+        header.tiny grampsjs-settings-menu {
+          display: none;
         }
 
         header.edit {
@@ -261,6 +284,7 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
       pageTitle: {attribute: false},
       _scrolled: {state: true},
       _searching: {state: true},
+      _room: {state: true},
     }
   }
 
@@ -278,6 +302,8 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
     this.showTreeName = false
     this.pageTitle = null
     this._scrolled = false
+    // RACINES: the width of the bar
+    this._room = Infinity
     // the search field fills the bar on small screens
     this._searching = false
     this._handleScroll = this._handleScroll.bind(this)
@@ -292,23 +318,34 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
     return this.appState.screenSize === 'small'
   }
 
+  // RACINES: no room for the search field: a button opens it
+  get _searchButton() {
+    return this._small || this._room < ROOM_FOR_SEARCH
+  }
+
   render() {
-    if (this._searching && this._small && !this.editMode) {
+    if (this._searching && this._searchButton && !this.editMode) {
       return this._renderSearching()
     }
     const classes = [
       this.editMode ? 'edit' : '',
       this._scrolled ? 'scrolled' : '',
       this.menuButton ? 'menu' : '',
+      zoomFrame() && this._room < ROOM_FOR_ALL ? 'tight' : '',
+      zoomFrame() && this._room < ROOM_FOR_HOME ? 'tiny' : '',
     ].join(' ')
     return html`
       <header class="${classes}">
         ${this.editMode ? this._renderCloseButton() : this._renderMenuButton()}
         ${
-          /* RACINES: the way out, then the classic « Fichier » menu */
+          /* RACINES: the previous and next pages, the way out, then the
+             classic « Fichier » menu */
           this.editMode
             ? ''
-            : html`<racines-home-button
+            : html`<racines-history-buttons
+                  .appState="${this.appState}"
+                ></racines-history-buttons>
+                <racines-home-button
                   .appState="${this.appState}"
                   ?labelled="${!this._small}"
                 ></racines-home-button>
@@ -367,7 +404,7 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
   _focusSearch() {
     if (this.editMode || this.appState.path.page === 'search') {
       this._handleNav('search')
-    } else if (this._small) {
+    } else if (this._searchButton) {
       this._openSearch()
     } else {
       this.renderRoot.querySelector('grampsjs-search-box')?.focus()
@@ -400,7 +437,7 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
       path.page === 'plugin'
         ? this._pluginTitleParts(path)
         : pageTitleParts(path, pageTitleDetail(path, this.pageTitle))
-    const parts = this._small ? allParts.slice(-1) : allParts
+    const parts = this._searchButton ? allParts.slice(-1) : allParts
     const treeName = this.showTreeName ? getTreeName(this.appState) : ''
     return html`
       ${treeName
@@ -482,7 +519,8 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
 
   _renderEditActions() {
     return html`
-      <!-- RACINES: the light / dark switch stays while editing -->
+      <!-- RACINES: the size and the light / dark switch stay while editing -->
+      <racines-zoom-button .appState="${this.appState}"></racines-zoom-button>
       <racines-theme-toggle .appState="${this.appState}"></racines-theme-toggle>
       ${this.hideDeleteButton
         ? ''
@@ -510,18 +548,23 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
   _renderActions() {
     const onSearchPage = this.appState.path.page === 'search'
     return html`
-      ${this._small || onSearchPage ? '' : this._renderSearchField()}
-      ${this._small && !onSearchPage ? this._renderSearchButton() : ''}
+      ${this._searchButton || onSearchPage ? '' : this._renderSearchField()}
+      ${this._searchButton && !onSearchPage ? this._renderSearchButton() : ''}
       ${this.appState.permissions.canAdd
         ? html`<grampsjs-add-menu
             .appState="${this.appState}"
-            ?labelled="${!this._small}"
+            ?labelled="${!this._small && this._room >= ROOM_FOR_ADD_LABEL}"
           ></grampsjs-add-menu>`
         : ''}
+      <!-- RACINES: the size of everything on the screen -->
+      <racines-zoom-button .appState="${this.appState}"></racines-zoom-button>
       <!-- RACINES: light / dark switch, always next to the help button -->
       <racines-theme-toggle .appState="${this.appState}"></racines-theme-toggle>
       <!-- RACINES: help on the current screen and the guided tour -->
-      <racines-help-button .appState="${this.appState}"></racines-help-button>
+      <racines-help-button
+        .appState="${this.appState}"
+        ?compact="${this._room < ROOM_FOR_ALL}"
+      ></racines-help-button>
       <grampsjs-notification-menu
         .appState="${this.appState}"
         id="button-notifications"
@@ -672,6 +715,11 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
 
   connectedCallback() {
     super.connectedCallback()
+    // RACINES: how much fits in the bar
+    this._roomObserver = new ResizeObserver(([entry]) => {
+      this._room = entry.contentRect.width
+    })
+    this._roomObserver.observe(this)
     window.addEventListener('scroll', this._handleScroll, {passive: true})
     window.addEventListener('search:focus', this._focusSearch)
     window.addEventListener('edit-mode:on', this._enableEditMode)
@@ -682,6 +730,7 @@ class GrampsjsAppBar extends GrampsjsAppStateMixin(LitElement) {
 
   disconnectedCallback() {
     super.disconnectedCallback()
+    this._roomObserver.disconnect()
     window.removeEventListener('scroll', this._handleScroll)
     window.removeEventListener('plugins:changed', this._handlePluginsChanged)
     window.removeEventListener('search:focus', this._focusSearch)

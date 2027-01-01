@@ -13,6 +13,8 @@ import './RacinesFileMenu.js'
 import './RacinesHomeButton.js'
 import './RacinesThemeToggle.js'
 import './RacinesHelp.js'
+import './RacinesHistory.js'
+import './RacinesZoomButton.js'
 import './RacinesTreeList.js'
 import './views/RacinesViewImport.js'
 import './views/RacinesViewMerge.js'
@@ -115,6 +117,9 @@ export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
           ></grampsjs-icon
           ><span class="name">Racines</span></span
         >
+        <racines-history-buttons
+          .appState="${this.appState}"
+        ></racines-history-buttons>
         <racines-home-button
           .appState="${this.appState}"
           ?labelled="${this.appState.screenSize !== 'small'}"
@@ -124,6 +129,7 @@ export class RacinesClosedShell extends GrampsjsAppStateMixin(LitElement) {
           labelled
         ></racines-file-menu>
         <span class="spacer"></span>
+        <racines-zoom-button .appState="${this.appState}"></racines-zoom-button>
         <racines-theme-toggle
           .appState="${this.appState}"
         ></racines-theme-toggle>
