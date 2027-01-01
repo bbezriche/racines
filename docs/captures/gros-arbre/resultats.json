@@ -4,61 +4,103 @@
       "name": "accueil",
       "ok": true,
       "file": "01-accueil.png",
-      "s": 2.533
+      "s": 2.467
     },
     {
       "name": "import-analyse",
       "ok": true,
       "file": "02-import-analyse.png",
-      "s": 8.334
+      "s": 8.326
     },
     {
       "name": "import-rapport",
       "ok": true,
       "file": "03-import-rapport.png",
-      "s": 10.32
+      "s": 10.52
     },
     {
       "name": "arbre",
       "ok": true,
       "file": "04-arbre.png",
-      "s": 3.146
+      "s": 3.108
+    },
+    {
+      "name": "afficher-tout",
+      "ok": true,
+      "file": "05-afficher-tout.png",
+      "s": 0.901
+    },
+    {
+      "name": "afficher-tout-agrandi",
+      "ok": true,
+      "file": "06-afficher-tout-agrandi.png",
+      "s": 1.444
+    },
+    {
+      "name": "afficher-tout-personne",
+      "ok": true,
+      "file": "07-afficher-tout-personne.png",
+      "s": 0.885
+    },
+    {
+      "name": "afficher-tout-lignee",
+      "ok": true,
+      "file": "08-afficher-tout-lignee.png",
+      "s": 0.776
+    },
+    {
+      "name": "afficher-tout-survol",
+      "ok": true,
+      "file": "09-afficher-tout-survol.png",
+      "s": 0.051
+    },
+    {
+      "name": "afficher-tout-echelle",
+      "ok": true,
+      "file": "10-afficher-tout-echelle.png",
+      "s": 0.088
+    },
+    {
+      "name": "afficher-tout-plusieurs",
+      "ok": true,
+      "file": "11-afficher-tout-plusieurs.png",
+      "s": 4.175
     },
     {
       "name": "liste-des-personnes",
       "ok": true,
-      "file": "05-liste-des-personnes.png",
-      "s": 0.356
+      "file": "12-liste-des-personnes.png",
+      "s": 0.324
     },
     {
       "name": "recherche",
       "ok": true,
-      "file": "06-recherche.png",
-      "s": 1.371
+      "file": "13-recherche.png",
+      "s": 1.374
     },
     {
       "name": "fiche-personne-vivante",
       "ok": true,
-      "file": "07-fiche-personne-vivante.png",
-      "s": 0.347
+      "file": "14-fiche-personne-vivante.png",
+      "s": 0.357
     },
     {
       "name": "doublons",
       "ok": true,
-      "file": "08-doublons.png",
-      "s": 1.892
+      "file": "15-doublons.png",
+      "s": 1.617
     },
     {
       "name": "export-vivants-masques",
       "ok": true,
-      "file": "09-export-vivants-masques.png",
-      "s": 0.821
+      "file": "16-export-vivants-masques.png",
+      "s": 0.82
     },
     {
       "name": "export-fichier-verifie",
       "ok": true,
-      "file": "10-export-fichier-verifie.png",
-      "s": 13.968
+      "file": "17-export-fichier-verifie.png",
+      "s": 13.55
     }
   ],
   "errors": []

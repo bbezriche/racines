@@ -117,6 +117,16 @@ rm -rf "$RT"/lib/pkgconfig "$RT"/lib/cmake "$RT"/share/doc "$RT"/share/man \
   "$PYLIB"/test "$PYLIB"/idlelib "$PYLIB"/tkinter "$PYLIB"/turtledemo \
   "$PYLIB"/ensurepip
 find "$RT/lib" -name '*.a' -delete
+# Fichiers jamais lus par Racines, qui ralentissaient l'installation (plus de
+# 10 000 fichiers ; mise à jour de 4 min 20 chez Brice le 31/12/2026) :
+# descriptions de terminaux (pas de console), fuseaux horaires en double
+# (« right », « posix »), serveur PostgreSQL (seule libpq.dll sert), Tcl/Tk
+# (tkinter est déjà retiré), pip (rien ne s'installe après coup).
+rm -rf "$RT"/share/terminfo "$RT"/lib/terminfo \
+  "$RT"/share/zoneinfo/right "$RT"/share/zoneinfo/posix \
+  "$RT"/share/postgresql "$RT"/lib/postgresql \
+  "$RT"/lib/tcl8* "$RT"/lib/tk8* "$RT"/lib/tcl9* "$RT"/lib/tk9* \
+  "$PYLIB"/site-packages/pip "$PYLIB"/site-packages/pip-*.dist-info
 find "$PYLIB" -type d -name tests -path '*site-packages/*' -prune -exec rm -rf {} + || true
 # Traductions : toutes celles de Gramps, les autres seulement en français.
 find "$RT/share/locale" -name '*.mo' ! -name 'gramps.mo' \
@@ -138,6 +148,11 @@ if [[ -f "$REPO_ROOT/desktop/cle-mise-a-jour.pub" ]]; then
 else
   echo "AVERTISSEMENT : desktop/cle-mise-a-jour.pub absente, mises à jour automatiques désactivées" >&2
 fi
+# outils de Brice (clé de signature des mises à jour) : rien dans le menu
+mkdir -p "$DEST/outils"
+cp "$REPO_ROOT/desktop/windows/signer_mise_a_jour.py" \
+  "$REPO_ROOT/desktop/windows/creer_cle_mise_a_jour.py" \
+  "$REPO_ROOT/desktop/windows/Créer la clé de mise à jour.cmd" "$DEST/outils/"
 cp -a "$REPO_ROOT/gramps-web/dist" "$DEST/app/frontend"
 mkdir -p "$DEST/app/alembic"
 cp "$REPO_ROOT/gramps-web-api/alembic.ini" "$DEST/app/alembic/"
@@ -147,4 +162,5 @@ cp "$REPO_ROOT/gramps-web-api/LICENSE" "$DEST/LICENCE-AGPL.txt"
 
 log "Taille"
 du -sh "$DEST" "$RT" "$DEST/app"
+echo "Fichiers : $(find "$DEST" -type f | wc -l)"
 echo "Construction terminée : $DEST"

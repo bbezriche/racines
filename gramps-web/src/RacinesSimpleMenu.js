@@ -22,6 +22,8 @@ import {
   mdiImageMultiple,
   mdiImageMultipleOutline,
   mdiMagnify,
+  mdiPrinter,
+  mdiPrinterOutline,
 } from '@mdi/js'
 import {sharedStyles} from './SharedStyles.js'
 import {GrampsjsAppStateMixin} from './mixins/GrampsjsAppStateMixin.js'
@@ -33,6 +35,9 @@ export const MORE_TOOLS_PAGES = [
   'plus-outils',
   'doublons',
   'importer',
+  'arbres',
+  'ouvrir',
+  'reunir',
   'timeline',
   'map',
   'families',
@@ -75,7 +80,7 @@ export const SIMPLE_MENU = [
   {
     id: 'tree',
     href: '/tree',
-    pages: ['tree'],
+    pages: ['tree', 'arbre-complet'],
     label: 'Arbre',
     icons: [mdiFamilyTree],
     tour: 'nav-tree',
@@ -100,6 +105,13 @@ export const SIMPLE_MENU = [
     pages: ['medialist', 'media', 'new_media'],
     label: 'Photos',
     icons: [mdiImageMultipleOutline, mdiImageMultiple],
+  },
+  {
+    id: 'print',
+    href: '/imprimer',
+    pages: ['imprimer'],
+    label: 'Imprimer',
+    icons: [mdiPrinterOutline, mdiPrinter],
   },
   {
     id: 'add',

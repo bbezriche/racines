@@ -22,7 +22,7 @@ export const TOUR_STEPS = [
   {
     target: 'nav',
     title: 'Le menu',
-    text: 'À gauche se trouvent les actions de base : votre arbre, les personnes, les photos et la sauvegarde. Le reste est rangé dans « Plus d’outils ».',
+    text: 'À gauche se trouvent les actions de base : votre arbre, les personnes, les photos et la sauvegarde. Le reste est rangé dans « Plus d’outils ». En haut, « Fichier » sert à ouvrir, importer ou exporter un arbre.',
   },
   {
     target: 'home-search',

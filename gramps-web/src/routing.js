@@ -134,10 +134,15 @@ export const PAGE_TITLES = {
   anniversaries: 'Anniversaries',
   // RACINES: the Racines pages
   dashboard: 'Tableau de bord',
+  'arbre-complet': 'Tout l’arbre',
   importer: 'Importer mon ancien arbre',
+  arbres: 'Vos arbres',
+  ouvrir: 'Ouvrir un fichier',
+  reunir: 'Réunir deux arbres',
   doublons: 'Doublons possibles',
   sauvegardes: 'Sauvegardes',
   'plus-outils': "Plus d'outils",
+  imprimer: 'Imprimer une branche',
 }
 
 // Pages listed under "Lists" in the main menu

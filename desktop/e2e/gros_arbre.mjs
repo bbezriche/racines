@@ -7,7 +7,7 @@ encodage ANSEL, 1992), dans le vrai lanceur et un vrai navigateur.
 
 Mêmes prérequis que scenario_v01.mjs. Une capture 1366×768 par étape dans
 docs/captures/gros-arbre/, avec la durée de chaque étape dans
-resultats.json : import par l'assistant, arbre, liste des personnes,
+resultats.json : import par l'assistant, arbre, « Afficher tout », liste des personnes,
 recherche, fiche d'une personne vivante, doublons, écran d'export (vivants
 masqués par défaut) et fichier exporté vérifié.
 */
@@ -145,7 +145,8 @@ async function pageText(page) {
 async function waitForText(page, text, timeout = 30000) {
   const deadline = Date.now() + timeout
   for (;;) {
-    const body = await pageText(page)
+    // la connexion automatique recharge la page : on relit au tour suivant
+    const body = await pageText(page).catch(() => '')
     if (typeof text === 'string' ? body.includes(text) : text.test(body))
       return body
     if (Date.now() > deadline) throw new Error(`texte attendu absent : ${text}`)
@@ -253,6 +254,161 @@ async function main() {
       await page.waitForTimeout(3000)
       const body = await pageText(page)
       check(/[A-Z]{3,}/.test(body), "noms affichés dans l'arbre")
+    })
+
+    // « Afficher tout » : l'état de la page, lu dans la vue elle-même
+    const fullTree = () =>
+      page.evaluate(() => {
+        let view = null
+        const walk = root => {
+          for (const el of root.querySelectorAll('*')) {
+            if (el.localName === 'racines-view-full-tree') view = el
+            if (el.shadowRoot) walk(el.shadowRoot)
+          }
+        }
+        walk(document)
+        const {_chart: chart, _layout: layout} = view
+        const {k, x, y} = chart.transform
+        const {width, height} = chart._view
+        return {
+          k,
+          cards: new Set(layout.cards.map(card => card.id)).size,
+          inView: layout.cards.filter(
+            card =>
+              x + k * card.x >= 0 &&
+              y + k * card.y >= 0 &&
+              x + k * (card.x + 200) <= width &&
+              y + k * (card.y + 72) <= height
+          ).length,
+          selected: view._tree.people[view._selected]?.name_given ?? '',
+          chosen: view._chosen.length,
+          marks: chart._visibleScales().length,
+          row: view._row?.row.known ?? 0,
+        }
+      })
+
+    // Où se trouve une personne à l'écran, par son prénom et sa naissance
+    const spot = (given, year) =>
+      page.evaluate(
+        ([name, born]) => {
+          let view = null
+          const walk = root => {
+            for (const el of root.querySelectorAll('*')) {
+              if (el.localName === 'racines-view-full-tree') view = el
+              if (el.shadowRoot) walk(el.shadowRoot)
+            }
+          }
+          walk(document)
+          const {_chart: chart, _tree: tree} = view
+          const id = tree.people.findIndex(
+            p => p.name_given.startsWith(name) && p.birth?.year === born
+          )
+          const card = chart._cards.get(id)
+          const box = chart.canvas.getBoundingClientRect()
+          return {
+            x: box.left + chart.transform.applyX(card.x + 100),
+            y: box.top + chart.transform.applyY(card.y + 36),
+          }
+        },
+        [given, year]
+      )
+    const findPerson = async text => {
+      await page
+        .getByRole('combobox', {name: 'Trouver une personne'})
+        .fill(text)
+      await page.waitForTimeout(200)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(800)
+    }
+
+    await step(page, 'afficher-tout', async () => {
+      await visibleText(page, 'Afficher tout').click()
+      await waitForText(page, /3\s?010 personnes, 80 générations/)
+      await visibleText(page, 'Tout voir').waitFor()
+      const {cards, inView} = await fullTree()
+      check(cards === 3010, `3 010 personnes sur la page (${cards})`)
+      check(inView === 3010, `toutes visibles d'un coup (${inView})`)
+    })
+
+    await step(page, 'afficher-tout-agrandi', async () => {
+      const before = await fullTree()
+      await page.locator('#page').hover({position: {x: 480, y: 420}})
+      for (let i = 0; i < 8; i++) {
+        await page.mouse.wheel(0, -240)
+        await page.waitForTimeout(40)
+      }
+      const wheel = await fullTree()
+      check(wheel.k > before.k * 5, 'la molette agrandit')
+      check(wheel.inView < 3010, "une partie de l'arbre à l'écran")
+      await visibleButton(page, 'Agrandir').click()
+      await page.waitForTimeout(400)
+      const button = await fullTree()
+      check(button.k > wheel.k * 1.2, 'le bouton « + » agrandit')
+      await visibleButton(page, 'Réduire').click()
+      await page.waitForTimeout(400)
+      check((await fullTree()).k < button.k, 'le bouton « − » réduit')
+    })
+
+    await step(page, 'afficher-tout-personne', async () => {
+      await page
+        .getByRole('combobox', {name: 'Trouver une personne'})
+        .fill('victoria 1819')
+      await waitForText(page, 'HANOVER Victoria')
+      await page.keyboard.press('Enter')
+      const body = await waitForText(
+        page,
+        /340\s+ancêtres\s*,\s*331\s+descendants/
+      )
+      check(body.includes('24 mai 1819'), 'naissance en français')
+      check((await fullTree()).selected === 'Victoria', 'Victoria choisie')
+      await page.waitForTimeout(800)
+    })
+
+    await step(page, 'afficher-tout-lignee', async () => {
+      await visibleText(page, 'Tout voir').click()
+      await page.waitForTimeout(700)
+      const {inView} = await fullTree()
+      check(inView === 3010, `tout l'arbre de nouveau visible (${inView})`)
+    })
+
+    await step(page, 'afficher-tout-survol', async () => {
+      await page.keyboard.press('Escape')
+      const {x, y} = await spot('Victoria', 1819)
+      await page.mouse.move(x, y)
+      const body = await waitForText(page, 'à 81 ans')
+      check(body.includes('Kensington'), 'lieu de naissance au survol')
+      check(body.includes('mariage en 1840'), 'mariage au survol')
+      check((await fullTree()).selected === '', 'survoler ne choisit personne')
+    })
+
+    await step(page, 'afficher-tout-echelle', async () => {
+      const {marks} = await fullTree()
+      check(marks > 0, 'échelle de temps affichée')
+      const box = await page.locator('#page').boundingBox()
+      const {y} = await spot('Victoria', 1819)
+      for (const x of [box.x + 30, box.x + box.width - 30]) {
+        await page.mouse.move(x, y)
+        await waitForText(page, /années de naissance connues/)
+        check((await fullTree()).row > 50, 'la rangée est expliquée')
+      }
+    })
+
+    await step(page, 'afficher-tout-plusieurs', async () => {
+      await visibleText(page, 'Choisir plusieurs personnes').click()
+      await findPerson('victoria 1819')
+      await findPerson('elizabeth 1926')
+      let body = await waitForText(page, '2 personnes choisies')
+      check(
+        /Pour Victoria : son\s+arrière-arrière-petite-fille/.test(body),
+        'lien de parenté en français'
+      )
+      check(body.includes('Le chemin qui les relie'), 'chemin entre les deux')
+      await findPerson('philip 1921')
+      body = await waitForText(page, '3 personnes choisies')
+      await visibleText(page, 'Les voir ensemble').click()
+      await page.waitForTimeout(900)
+      check((await fullTree()).chosen === 3, 'trois personnes choisies')
+      check(!body.includes('undefined'), 'pas de texte manquant')
     })
 
     await step(page, 'liste-des-personnes', async () => {

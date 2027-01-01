@@ -55,6 +55,8 @@ LicenseFile={#SourceDir}\LICENCE-AGPL.txt
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Messages]
+; fenêtre d'installation (installation normale et mise à jour /SILENT)
+fr.InstallingLabel=Patientez pendant l'installation de Racines. Ne fermez pas cette fenêtre.
 fr.WelcomeLabel2=Racines va être installé sur cet ordinateur.%n%nUne icône « Racines » sera ajoutée sur le bureau.
 
 [InstallDelete]
@@ -87,6 +89,28 @@ begin
   if WizardSilent then
     Sleep(4000);
   Result := True;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  { Mise à jour lancée par Racines (/SILENT) : la fenêtre montre sa barre,
+    puis dit ce qui va se passer avant de se fermer (Brice, 31/12/2026). }
+  if WizardSilent and (CurStep = ssInstall) then
+  begin
+    WizardForm.Caption := 'Mise à jour de Racines';
+    WizardForm.PageNameLabel.Caption := 'Mise à jour de Racines';
+    WizardForm.PageDescriptionLabel.Caption :=
+      'Ne fermez rien : Racines se rouvrira tout seul à la fin.';
+  end;
+  if WizardSilent and (CurStep = ssPostInstall) then
+  begin
+    WizardForm.StatusLabel.Caption :=
+      'Installation terminée. Racines va se rouvrir tout seul dans un instant.';
+    WizardForm.FilenameLabel.Caption := '';
+    WizardForm.ProgressGauge.Position := WizardForm.ProgressGauge.Max;
+    WizardForm.Refresh;
+    Sleep(3000);
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

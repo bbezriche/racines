@@ -209,3 +209,12 @@ describe('langue des fiches demandées à l’API', async () => {
     expect(racinesWithLocale('/api/metadata/')).toBe('/api/metadata/')
   })
 })
+
+describe('raccourcis clavier en mode avancé seulement', async () => {
+  const {racinesShortcutsEnabled} = await import('../../src/RacinesApi.js')
+  it('ne fait rien quand on tape hors d’une case en mode simple', () => {
+    expect(racinesShortcutsEnabled({})).toBe(false)
+    expect(racinesShortcutsEnabled({racinesAdvanced: false})).toBe(false)
+    expect(racinesShortcutsEnabled({racinesAdvanced: true})).toBe(true)
+  })
+})

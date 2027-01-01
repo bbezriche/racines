@@ -3,7 +3,7 @@
 ## Ouvrir Racines
 Double-cliquez sur l'icône **Racines** du bureau. Attendez quelques secondes : la page **Accueil** s'ouvre. Il n'y a ni mot de passe ni compte à créer.
 
-Pour revenir à l'accueil à tout moment : cliquez sur **Accueil**, en haut à gauche.
+Vous êtes entrée quelque part par erreur ? Cliquez sur **← Accueil**, tout en haut à gauche : ce bouton est sur tous les écrans. Quand aucun arbre n'est ouvert, il ramène à la liste de vos arbres. Les assistants (ouvrir, importer, réunir) ont aussi un bouton **Annuler**.
 
 ## Apprendre en vidéo
 Chaque opération a sa petite vidéo d'une minute environ : ouvrez la page **Apprendre Racines en vidéo** et cliquez sur celle qui vous intéresse.
@@ -11,12 +11,61 @@ Chaque opération a sa petite vidéo d'une minute environ : ouvrez la page **App
 ## Écran clair ou écran sombre
 En haut à droite, à côté de **Aide**, un petit bouton montre un soleil et une lune. Cliquez dessus pour passer en écran sombre (plus doux le soir) ; cliquez encore pour revenir à l'écran clair. Racines se souvient de votre choix.
 
+## Le menu « Fichier »
+Il est en haut, à gauche. Il sert à changer d'arbre, à ouvrir un fichier, à envoyer le vôtre ou à le fermer.
+
+### Ouvrir un autre arbre
+1. Cliquez sur **Fichier**, puis **Ouvrir un fichier…**
+2. Choisissez le fichier (il se termine par **.ged**), puis cliquez sur **Continuer**.
+3. Vérifiez le nom de l'arbre, puis cliquez sur **Ouvrir cet arbre**.
+
+Chaque arbre est rangé à part : ouvrir le second ne change rien au premier.
+
+### Passer d'un arbre à l'autre
+Cliquez sur **Fichier** : le nom de vos arbres est dans le menu, une coche verte montre celui qui est ouvert. Cliquez sur l'autre. **Tous vos arbres…** en montre la liste, avec un crayon pour changer un nom et une corbeille pour supprimer.
+
+### Fermer un arbre sans quitter Racines
+Cliquez sur **Fichier**, puis **Fermer cet arbre**. Il n'y a rien à enregistrer : Racines l'a déjà fait. Choisissez ensuite l'arbre à ouvrir.
+
+### Ajouter un fichier à l'arbre ouvert
+Cliquez sur **Fichier**, puis **Importer dans cet arbre…** Si votre arbre contient déjà des personnes, Racines vous demande quoi faire. En cas de doute, choisissez **Ouvrir comme un nouvel arbre**.
+
+## Réunir deux arbres
+Par exemple celui de votre père et celui de votre mère.
+1. Ouvrez d'abord les deux fichiers, l'un après l'autre (voir plus haut).
+2. Cliquez sur **Fichier**, puis **Réunir deux arbres…** Vérifiez que les deux arbres sont cochés, puis cliquez sur **Chercher les personnes en commun**.
+3. Racines vous montre les personnes qui sont dans les deux arbres. Quand il hésite, répondez **C'est la même personne** ou **Ce sont deux personnes**. Si vous ne savez pas, ne répondez pas : les deux fiches restent séparées.
+4. Donnez un nom au nouvel arbre, puis cliquez sur **Réunir les deux arbres**.
+
+Vous obtenez un troisième arbre. Les deux premiers sont toujours là, tels quels. Continuez votre travail dans le nouveau.
+
 ## Chercher une personne
 1. Sur l'accueil, cliquez dans le cadre **Chercher une personne…**
 2. Tapez le début du nom ou du prénom, par exemple « Lefèvre ».
 3. Cliquez sur la bonne personne dans la liste : sa fiche s'ouvre.
 
 Les noms s'écrivent « LEFÈVRE Pierre » : le nom de famille en capitales, puis le prénom.
+
+## Voir tout l'arbre sur une page
+1. Cliquez sur **Arbre** à gauche, puis sur le bouton vert **Afficher tout**. Toutes les personnes apparaissent, même celles qui n'ont aucun lien avec les autres (elles sont en bas).
+2. Pour agrandir, tournez la molette de la souris au-dessus de l'endroit qui vous intéresse, ou cliquez sur **+** en bas à droite. Pour réduire, cliquez sur **−**.
+3. Pour vous déplacer, gardez le bouton de la souris appuyé et faites glisser la page.
+4. Cliquez sur une personne : ses ancêtres et ses descendants restent en couleur, les autres pâlissent. À droite s'affichent ses parents, son conjoint et ses enfants ; cliquez sur un nom pour aller à cette personne.
+
+5. Posez la souris sur une personne, sans cliquer : une petite fiche s'ouvre avec ses dates, ses lieux, l'âge à son décès, son métier, ses parents, son conjoint et ses enfants. Les traits qui mènent à sa famille s'épaississent.
+
+Vous êtes perdue ? Cliquez sur **Tout voir** : l'arbre entier revient à l'écran. Pour quitter cette vue, cliquez sur **← Arbre**.
+
+### Lire les années sur les côtés
+À gauche et à droite, une échelle donne les années de naissance, les plus anciennes en haut. Chaque ligne de l'arbre est une génération : les années indiquées sont donc celles du milieu de la ligne, pas celles de chacun. Quand la souris est sur une personne, son année de naissance exacte s'affiche sur l'échelle. Quand elle est sur l'échelle, Racines dit de quelle année à quelle année vont les naissances de cette ligne, et combien sont connues.
+
+### Choisir plusieurs personnes
+1. En haut, cliquez sur **Choisir plusieurs personnes**.
+2. Cliquez sur les personnes dans l'arbre, ou tapez leur nom dans **Trouver une personne**. Chacune reçoit un numéro. Un deuxième clic l'enlève.
+3. Leurs ancêtres et leurs descendants restent en couleur, et un trait épais montre le chemin qui les relie. À droite, Racines dit ce que chacune est pour la première (« sa tante », « son cousin germain »…) et donne leurs ancêtres communs les plus proches.
+4. **Les voir ensemble** les met toutes à l'écran. **Tout enlever** recommence. La croix termine.
+
+Pour aller plus vite : gardez la touche **Ctrl** appuyée et cliquez sur plusieurs personnes, ou gardez **Maj** appuyée et entourez-les avec la souris.
 
 ## Ajouter une personne
 1. À gauche, cliquez sur **Ajouter une personne**.
@@ -37,11 +86,25 @@ Pour sauvegarder tout de suite : sur l'accueil, cliquez sur **Sauvegarder mainte
 
 Le mieux : branchez de temps en temps votre disque externe. Racines y fait une copie sans rien demander.
 
+## Imprimer une branche
+1. À gauche, cliquez sur **Imprimer**. Ou bien, sur la fiche d'une personne, cliquez sur **Imprimer sa branche**.
+2. Sous **À partir de**, vérifiez la personne. Pour en changer : **Choisir une autre personne**.
+3. Choisissez **Ses ancêtres**, **Ses descendants** ou **Les deux**.
+4. Avec **−** et **+**, réglez les **Générations par page**. L'aperçu, à droite, change aussitôt.
+5. Pour n'imprimer qu'une partie de la branche, choisissez un nombre sous **Combien de générations ?**
+6. Cliquez sur **Imprimer**, ou sur **Enregistrer en PDF** pour garder le fichier ou l'envoyer.
+
+Quand la branche ne tient pas sur une page, une petite étiquette « → p. 5 » indique la page où elle continue.
+
+Les personnes encore en vie sont remplacées par « Personne vivante ». Laissez ce réglage si vous donnez les pages à quelqu'un.
+
 ## Envoyer votre arbre à quelqu'un
-Cliquez sur **Plus d'outils**, puis **Exporter mon arbre**. Laissez **Les masquer** coché sous **Personnes vivantes** : les personnes encore en vie apparaissent sous le nom « Vivant », sans dates ni lieux. Cliquez sur **Générer**, puis sur le bouton de téléchargement. Vous obtenez le fichier **mon-arbre.ged**, que vous pouvez envoyer à un cousin ou mettre sur Geneanet.
+Cliquez sur **Fichier**, puis **Exporter cet arbre…** Laissez **Les masquer** coché sous **Personnes vivantes** : les personnes encore en vie apparaissent sous le nom « Vivant », sans dates ni lieux. Cliquez sur **Générer**, puis sur le bouton de téléchargement. Vous obtenez un fichier qui porte le nom de votre arbre, par exemple **Durand.ged**, que vous pouvez envoyer à un cousin ou mettre sur Geneanet.
 
 ## Si vous avez fait une erreur
 Cliquez sur **Sauvegarde** à gauche. Dans la liste, chaque sauvegarde porte sa date. Cliquez sur **Restaurer** à côté de la bonne, puis sur **Oui, restaurer**. Votre arbre revient comme il était ce jour-là.
+
+Vous avez supprimé un arbre par erreur ? Il est dans la même liste, sous son nom : Racines le rouvre à part.
 
 ## Si quelque chose ne va pas
 - La fenêtre ne s'ouvre pas : attendez une minute, puis double-cliquez de nouveau sur l'icône.

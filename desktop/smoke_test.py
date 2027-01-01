@@ -4,7 +4,8 @@ Démarre le lanceur dans un dossier de données neuf, puis vérifie :
 la page d'accueil (secret injecté), local-login (et son refus avec un faux
 secret), status, le refus d'un second lanceur sur le même dossier, l'import
 Racines du GEDCOM qui imite ELIE (et le refus de l'importer une seconde
-fois), la sauvegarde (run + list), la restauration, et l'arrêt propre.
+fois), la sauvegarde (run + list), la restauration, plusieurs arbres (ouvrir,
+réunir, supprimer) et l'arrêt propre.
 Utilisé sous Linux en développement et sur le runner Windows de
 l'intégration continue (avec le Python embarqué) : c'est là que se voient
 les défauts propres à Windows (fsync, verrous, chemins).
@@ -31,6 +32,76 @@ ELIE = HERE.parent / "tools" / "gedcom-bench" / "corpus" / "elie-6.2-ansi-cp1252
 PETIT = HERE / "tests" / "data" / "petit.ged"
 if not ELIE.is_file():  # dossier installé : le corpus est livré à côté
     ELIE = HERE / "tests" / "data" / "elie-6.2-ansi-cp1252.ged"
+
+
+def small_tree(father: str, mother: str) -> bytes:
+    """Un petit arbre : Zoé Témoin, ses parents, et un grand-parent en plus."""
+    lines = (
+        "0 HEAD|1 SOUR Racines|1 GEDC|2 VERS 5.5.1|2 FORM LINEAGE-LINKED|1 CHAR UTF-8|"
+        "0 @I1@ INDI|1 NAME Zoé /Témoin/|1 SEX F|1 BIRT|2 DATE 14 MAR 1968|1 FAMC @F1@|"
+        "0 @I2@ INDI|1 NAME Noël /Témoin/|1 SEX M|1 BIRT|2 DATE 2 SEP 1938|1 FAMS @F1@|"
+        "0 @I3@ INDI|1 NAME Inès /Garçon/|1 SEX F|1 BIRT|2 DATE 21 JUN 1943|1 FAMS @F1@|"
+        f"{father}{mother}"
+        "0 @F1@ FAM|1 HUSB @I2@|1 WIFE @I3@|1 CHIL @I1@|0 TRLR"
+    )
+    return lines.replace("|", "\r\n").encode()
+
+
+def check_trees(base: str, token: str, people: int) -> None:
+    """Deux fichiers ouverts à part, réunis, puis supprimés (verrous Windows)."""
+    trees = base + "/api/racines/trees"
+    status, before = call("GET", trees, token=token)
+    check(status == 200 and len(before) == 1, "un seul arbre au départ")
+    opened = []
+    for name, extra in (
+        ("Côté père", ("0 @I4@ INDI|1 NAME Aimé /Témoin/|1 SEX M|", "")),
+        ("Côté mère", ("", "0 @I4@ INDI|1 NAME Léa /Forêt/|1 SEX F|")),
+    ):
+        body, ctype = multipart({}, f"{name}.ged", small_tree(*extra))
+        status, result = call(
+            "POST", trees + "/open-file", token=token, data=body, ctype=ctype, timeout=600
+        )
+        check(status == 201, f"« {name} » ouvert comme arbre à part ({status})")
+        check(result["tree"]["name"] == name, f"nom de l'arbre : {result['tree']['name']}")
+        token = result["tokens"]["access_token"]
+        opened.append(result["tree"]["id"])
+    first, second = opened
+    status, preview = call(
+        "POST", trees + "/merge/preview", token=token, body={"first": first, "second": second}
+    )
+    check(
+        status == 200 and [p["sure"] for p in preview["pairs"]] == [True] * 3,
+        "trois personnes reconnues dans les deux arbres",
+    )
+    status, union = call(
+        "POST",
+        trees + "/merge",
+        token=token,
+        body={
+            "first": first,
+            "second": second,
+            "name": "Réunis",
+            "pairs": [[p["first"]["handle"], p["second"]["handle"]] for p in preview["pairs"]],
+        },
+        timeout=600,
+    )
+    check(status == 201, f"deux arbres réunis ({status})")
+    token = union["tokens"]["access_token"]
+    status, listed = call("GET", trees, token=token)
+    counts = {t["name"]: t["people"] for t in listed}
+    check(
+        counts["Réunis"] == 5 and counts["Côté père"] == counts["Côté mère"] == 4,
+        f"cinq personnes réunies, arbres de départ intacts ({counts})",
+    )
+    for tree in (union["tree"]["id"], first, second):
+        status, gone = call("DELETE", f"{trees}/{tree}", token=token, timeout=600)
+        check(status == 200, f"arbre supprimé ({status})")
+        token = (gone.get("tokens") or {}).get("access_token", token)
+    status, state = call("GET", base + "/api/racines/status", token=token)
+    check(
+        state["people_count"] == people and state["tree_id"] == before[0]["id"],
+        "le premier arbre est revenu, intact",
+    )
 
 
 def multipart(fields: dict, file_name: str, content: bytes) -> tuple[bytes, str]:
@@ -199,6 +270,17 @@ def main() -> int:
             any(ch in "".join(surnames) for ch in "éèÈÉ"), f"accents conservés : {sorted(surnames)}"
         )
 
+        # impression d'une branche : la police et fpdf2 sont bien livrés
+        status, everyone = call("GET", base + "/api/people/?keys=gramps_id", **auth)
+        query = f"person={everyone[0]['gramps_id']}&direction=les-deux"
+        status, preview = call("GET", base + f"/api/racines/print/preview?{query}", **auth)
+        check(
+            status == 200 and preview["summary"]["pages"] >= 2,
+            f"aperçu avant impression ({status})",
+        )
+        status, pdf = call("GET", base + f"/api/racines/print/pdf?{query}", **auth)
+        check(status == 200 and pdf.startswith("%PDF-"), f"branche en PDF ({status})")
+
         status, made = call(
             "POST",
             base + "/api/racines/backup/run",
@@ -224,6 +306,7 @@ def main() -> int:
         check(status == 200, f"restauration ({status} {restored})")
         status, state = call("GET", base + "/api/racines/status", **auth)
         check(state["people_count"] == people, f"{people} personnes après restauration")
+        check_trees(base, token, people)
     finally:
         stop_file.parent.mkdir(parents=True, exist_ok=True)
         stop_file.write_text("1")

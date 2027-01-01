@@ -86,8 +86,15 @@ class TestRacinesGedcomRoutes(unittest.TestCase):
         rv = self._post("analyze", b"%PDF-1.4 pas un gedcom")
         self.assertEqual(rv.status_code, 422)
         self.assertIn("GEDCOM", rv.json["error"]["message"])
-        rv = self._post("analyze", b"0 HEAD\n1 GEDC\n2 VERS 7.0\n0 TRLR\n")
-        self.assertEqual(rv.status_code, 422)
+
+    def test_analyze_gedcom_7(self):
+        data = (
+            b"0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Jean /Durand/\n0 TRLR\n"
+        )
+        rv = self._post("analyze", data)
+        self.assertEqual(rv.status_code, 200, rv.json)
+        self.assertEqual(rv.json["format"], "gedcom7")
+        self.assertEqual(rv.json["people"], 1)
 
     def test_analyze_elie(self):
         rv = self._post("analyze", ELIE.read_bytes())

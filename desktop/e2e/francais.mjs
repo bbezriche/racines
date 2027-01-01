@@ -7,6 +7,10 @@ visible, infobulle, étiquette ou texte d'aide qui contient de l'anglais.
 
   node desktop/e2e/francais.mjs [--python python3] [--keep] [--rapport f.json]
                                 [--captures dossier] [--serveur-anglais]
+                                [--ecrans EXPRESSION]
+
+--ecrans : seulement les écrans dont le nom répond à cette expression (par
+exemple « ^fiche- »), pour vérifier une correction sans tout refaire.
 
 --serveur-anglais : le serveur répond en anglais aux demandes de traduction
 (catalogue de Gramps introuvable, comme sur certains PC) ; l'interface doit
@@ -44,11 +48,12 @@ function arg(name, fallback) {
 }
 const python = arg('--python', process.env.RACINES_PYTHON || 'python3')
 const rapport = arg('--rapport', null)
+const only = arg('--ecrans', '') && new RegExp(arg('--ecrans', ''))
 const keep = process.argv.includes('--keep')
 // Pire des cas : le serveur ne trouve pas le catalogue français de Gramps et
 // renvoie les textes en anglais (ce qui arrivait sur un PC Windows)
 const serverEnglish = process.argv.includes('--serveur-anglais')
-// ~200 captures (53 écrans, clair et sombre) : hors du dépôt par défaut
+// ~200 captures (55 écrans, clair et sombre) : hors du dépôt par défaut
 const SHOTS = path.resolve(
   arg('--captures', path.join(os.tmpdir(), 'racines-captures-francais'))
 )
@@ -109,7 +114,11 @@ function englishWords(text) {
   // un identifiant (« be865b74-4a7c-… ») aussi
   if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text.trim()))
     return []
+  // le nom d'un disque (« D:\\ Temporary Storage », « E:\\ SanDisk ») est
+  // choisi par Windows ou le fabricant : une donnée, pas un texte de Racines
   const words = text
+    .replace(/\b[A-Za-z]:\\.*$/, '')
+    .replace(/Côte-d['’]Or/g, '') // le département
     .toLowerCase()
     .replace(/[’']/g, ' ')
     .split(/[^a-zàâäçéèêëîïôöùûüÿœæ]+/)
@@ -345,10 +354,86 @@ async function clickDeep(page, selector) {
   }, selector)
 }
 
+// Le menu « Fichier » et ses fenêtres
+const fileMenu = {
+  async open(page) {
+    await page
+      .locator('racines-file-menu #button-file')
+      .filter({visible: true})
+      .click()
+    await page.waitForTimeout(600)
+  },
+  async choose(page, id) {
+    await this.open(page)
+    await page.locator(`racines-file-menu #item-${id}`).click()
+    await page.waitForTimeout(800)
+  },
+}
+
+async function visitFileMenu(page, record, theme) {
+  const close = async () => {
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(500)
+  }
+  await fileMenu.open(page)
+  await record('menu-fichier', `${theme}-menu-fichier`)
+  await close()
+  await fileMenu.choose(page, 'new')
+  await clickDeep(page, '#save-name') // sans nom : le message
+  await page.waitForTimeout(300)
+  await record('fenetre-nouvel-arbre', `${theme}-fenetre-nouvel-arbre`)
+  await close()
+  await fileMenu.choose(page, 'rename')
+  await record('fenetre-renommer-arbre', `${theme}-fenetre-renommer-arbre`)
+  await close()
+  await go(page, '/arbres')
+  await page
+    .getByRole('button', {name: /^Supprimer l’arbre/})
+    .last()
+    .click()
+  await page.waitForTimeout(700)
+  await record('fenetre-supprimer-arbre', `${theme}-fenetre-supprimer-arbre`)
+  await close()
+}
+
+// L'écran sans arbre ouvert, la réunion de deux arbres et son bilan : la page
+// se recharge, on finit donc par là
+async function visitTrees(page, record) {
+  const button = name =>
+    page.getByRole('button', {name}).filter({visible: true}).first()
+  await go(page, '/')
+  await fileMenu.choose(page, 'close')
+  await page.getByText('Aucun arbre n’est ouvert').waitFor({timeout: 30000})
+  await page.waitForTimeout(1000)
+  await record('arbre-ferme', 'sombre-arbre-ferme')
+  await fileMenu.choose(page, 'merge')
+  await page.waitForTimeout(1000)
+  for (const name of ['Côté père', 'Côté mère']) {
+    await page.getByRole('checkbox', {name}).click()
+  }
+  await record('reunir-choix', null)
+  await button('Chercher les personnes en commun').click()
+  await page
+    .getByText('Reconnues dans les deux arbres')
+    .waitFor({timeout: 30000})
+  await record('reunir-verifier', 'sombre-reunir-verifier')
+  await page.getByText('Ajouter une personne en commun').click()
+  await page.locator('racines-person-picker input').first().fill('gar')
+  await page.waitForTimeout(1200)
+  await record('reunir-ajouter', 'sombre-reunir-ajouter')
+  await button('Réunir les deux arbres').click()
+  await page
+    .getByText('Vos deux arbres sont réunis dans')
+    .waitFor({timeout: 60000})
+  await record('reunir-bilan', 'sombre-reunir-bilan')
+}
+
 async function api(page, endpoint) {
   return page.evaluate(async e => {
     const token = localStorage.getItem('access_token')
-    const resp = await fetch(e, {headers: {Authorization: `Bearer ${token}`}})
+    const resp = await fetch(e, {
+      headers: {Authorization: `Bearer ${token}`},
+    })
     return resp.json()
   }, endpoint)
 }
@@ -406,7 +491,10 @@ async function main() {
         allTexts[t] = allTexts[t] || name
         const words = englishWords(t)
         if (words.length) {
-          findings[t] = findings[t] || {mots: [...new Set(words)], ecrans: []}
+          findings[t] = findings[t] || {
+            mots: [...new Set(words)],
+            ecrans: [],
+          }
           if (!findings[t].ecrans.includes(name)) findings[t].ecrans.push(name)
         }
       }
@@ -434,6 +522,39 @@ async function main() {
         })
       },
       [ged.toString('base64'), 'elie.ged']
+    )
+    // un deuxième arbre, pour « Vos arbres » et « Réunir deux arbres » ; on
+    // revient ensuite au premier
+    const [pere, mere] = ['cote-pere', 'cote-mere'].map(f =>
+      fs.readFileSync(path.join(HERE, 'arbres', `${f}.ged`), 'utf-8')
+    )
+    await page.evaluate(
+      async files => {
+        const send = async (token, url, body) => {
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: {Authorization: `Bearer ${token}`},
+            body,
+          })
+          if (!resp.ok) throw new Error(`${url} : ${await resp.text()}`)
+          return (await resp.json()).tokens.access_token
+        }
+        let token = localStorage.getItem('access_token')
+        const list = await fetch('/api/racines/trees', {
+          headers: {Authorization: `Bearer ${token}`},
+        })
+        const [first] = await list.json()
+        for (const [name, text] of files) {
+          const form = new FormData()
+          form.append('file', new Blob([text]), `${name}.ged`)
+          token = await send(token, '/api/racines/trees/open-file', form)
+        }
+        await send(token, `/api/racines/trees/${first.id}/open`)
+      },
+      [
+        ['Côté père', pere],
+        ['Côté mère', mere],
+      ]
     )
     await page.reload()
     await page.waitForTimeout(3000)
@@ -470,6 +591,7 @@ async function main() {
     const routes = [
       ['accueil', '/'],
       ['arbre', '/tree'],
+      ['arbre-complet', '/arbre-complet'],
       ['personnes', '/people'],
       ['familles', '/families'],
       ['evenements', '/events'],
@@ -493,7 +615,12 @@ async function main() {
       ['plus-outils', '/plus-outils'],
       ['sauvegardes', '/sauvegardes'],
       ['doublons', '/doublons'],
-      ['import', '/import'],
+      ['imprimer', `/imprimer/${ids.person}/les-deux`],
+      ['imprimer-sans-personne', '/imprimer'],
+      ['import', '/importer'],
+      ['ouvrir', '/ouvrir'],
+      ['vos-arbres', '/arbres'],
+      ['reunir', '/reunir'],
       ['export', '/export'],
       ['aide', '/help'],
       ['reglages', '/settings'],
@@ -520,7 +647,7 @@ async function main() {
       ['nouvelle-note', '/new_note'],
       ['nouvelle-photo', '/new_media'],
       ['nouvelle-tache', '/new_task'],
-    ]
+    ].filter(([name]) => !only || only.test(name))
     for (const theme of ['clair', 'sombre']) {
       if (theme === 'sombre') {
         // la vraie bascule de la barre du haut, comme l'utilisatrice
@@ -558,6 +685,33 @@ async function main() {
               await openSelects(page, record, `${name}-options`)
             }
           }
+          // l'arbre entier : panneau d'une personne, puis de plusieurs
+          if (name === 'arbre-complet') {
+            const find = page.getByRole('combobox', {
+              name: 'Trouver une personne',
+            })
+            const visit = async label => {
+              await find.fill('a')
+              await page.waitForTimeout(300)
+              await record(`${name}-recherche`, null)
+              for (let i = 0; i < label.length; i++)
+                await page.keyboard.press('ArrowDown')
+              await page.keyboard.press('Enter')
+              await page.waitForTimeout(900)
+              await record(`${name}-${label}`, `${theme}-${name}-${label}`)
+            }
+            await visit('une')
+            await page
+              .getByText('Choisir plusieurs personnes')
+              .filter({visible: true})
+              .first()
+              .click()
+            await visit('deux')
+            const map = await page.locator('#page').boundingBox()
+            await page.mouse.move(map.x + 30, map.y + map.height / 2)
+            await page.waitForTimeout(300)
+            await record(`${name}-echelle`, `${theme}-${name}-echelle`)
+          }
           // fiches : le mode modification et ses onglets
           if (name.startsWith('fiche-')) {
             if (await clickDeep(page, 'md-fab')) {
@@ -581,6 +735,7 @@ async function main() {
         await record('menu-ajouter', `${theme}-menu-ajouter`)
         await page.keyboard.press('Escape')
       }
+      await visitFileMenu(page, record, theme)
       if (theme === 'clair') {
         // menu du compte (réglages, déconnexion…)
         if (
@@ -634,6 +789,8 @@ async function main() {
         }
       }
     }
+    await collectMissing()
+    await visitTrees(page, record)
   } finally {
     await collectMissing()
     await browser.close()
@@ -643,7 +800,10 @@ async function main() {
   for (const key of missing) {
     const words = englishWords(key)
     if (words.length && !findings[key])
-      findings[key] = {mots: [...new Set(words)], ecrans: ['(sans traduction)']}
+      findings[key] = {
+        mots: [...new Set(words)],
+        ecrans: ['(sans traduction)'],
+      }
   }
   const list = Object.entries(findings).sort(
     (a, b) => b[1].ecrans.length - a[1].ecrans.length

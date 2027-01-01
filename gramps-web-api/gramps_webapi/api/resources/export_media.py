@@ -44,6 +44,7 @@ from ..util import (
     get_tree_from_jwt_or_fail,
 )
 from . import ProtectedResource
+from gramps_webapi.racines.trees.store import download_name as tree_download_name
 from gramps_webapi.types import ResponseReturnValue
 
 
@@ -133,5 +134,7 @@ class MediaArchiveFileResource(ProtectedResource):
             file_path,
             mimetype="application/zip",
             as_attachment=True,
-            download_name=get_archive_download_name(created),
+            # RACINES: le fichier porte le nom de l'arbre
+            download_name=tree_download_name(tree, ".zip", "photos")
+            or get_archive_download_name(created),
         )

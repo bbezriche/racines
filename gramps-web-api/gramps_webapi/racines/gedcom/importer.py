@@ -35,6 +35,7 @@ from gramps.plugins.lib.libmixin import DbMixin
 from . import compare, rawstore
 from .encoding import DecodedGedcom, detect
 from .exporter import export_gedcom_text
+from .tidy import Tidied, tidy_lines
 from .tokenizer import CONT_TAGS, GedFile, parse, repair_lines
 
 _ = glocale.translation.gettext
@@ -151,6 +152,7 @@ class ImportResult:
     fates: dict[int, compare.LineFate]
     stored_lines: set[int] = field(default_factory=set)
     lost_lines: set[int] = field(default_factory=set)
+    tidied: Tidied = field(default_factory=Tidied)
     people_imported: int = 0
     duration_s: float = 0.0
 
@@ -294,6 +296,8 @@ def import_gedcom(db: DbWriteBase, data: bytes) -> ImportResult:
     start = time.monotonic()
     decoded = detect(data)
     repairs = repair_lines(decoded.lines)
+    tidied = tidy_lines(decoded.lines)
+    repairs = [(tidied.numbers[number], old, new) for number, old, new in repairs]
     original = parse(decoded.lines)
     people_before = db.get_number_of_people()
     with tempfile.TemporaryDirectory(prefix="racines-import-") as tmp:
@@ -323,6 +327,7 @@ def import_gedcom(db: DbWriteBase, data: bytes) -> ImportResult:
         decoded=decoded,
         original=original,
         repairs=repairs,
+        tidied=tidied,
         xref_map=xref_map,
         record_map=record_map,
         messages=messages,
@@ -513,7 +518,7 @@ def build_report(result: ImportResult, report_id: str, file_name: str) -> dict:
         "kept_as_note": 0,
         "lost": 0,
     }
-    repaired = {lineno for lineno, _a, _b in result.repairs}
+    repaired = {lineno for lineno, _a, _b in result.repairs} | result.tidied.lines
     for node in result.original.nodes():
         fate = result.fates.get(node.lineno)
         if fate is None:
@@ -557,6 +562,25 @@ def build_report(result: ImportResult, report_id: str, file_name: str) -> dict:
                 "message_fr": "Une ligne de texte coupée a été rattachée à la "
                 f"précédente : « {old[:60]} ».",
                 "line": lineno,
+            }
+        )
+    if result.tidied.texts:
+        warnings.append(
+            {
+                "level": "info",
+                "message_fr": f"{result.tidied.texts} texte(s) mis en forme par votre "
+                "ancien logiciel ont été repris en texte simple. Tous les mots "
+                "sont là ; seules la police et les couleurs changent.",
+                "line": None,
+            }
+        )
+    if result.tidied.dates:
+        warnings.append(
+            {
+                "level": "info",
+                "message_fr": f"{result.tidied.dates} date(s) du calendrier "
+                "révolutionnaire (« An VI ») ont été reconnues.",
+                "line": None,
             }
         )
     seen: set[tuple[str, int | None]] = set()

@@ -7,7 +7,10 @@ import {html, css} from 'lit'
 import '@material/web/switch/switch.js'
 import {
   mdiAccountMultipleCheckOutline,
+  mdiFamilyTree,
   mdiFileImportOutline,
+  mdiFolderMultipleOutline,
+  mdiCallMerge,
   mdiDownloadOutline,
   mdiTimelineOutline,
   mdiMapOutline,
@@ -22,12 +25,14 @@ import {
   mdiCogOutline,
   mdiMapMarkerPath,
   mdiViewDashboardOutline,
+  mdiPrinterOutline,
 } from '@mdi/js'
 import {GrampsjsView} from './GrampsjsView.js'
 import {racinesStyles} from '../RacinesStyles.js'
 import '../components/GrampsjsIcon.js'
 import {fireEvent} from '../util.js'
 import {isAdvancedMode} from '../RacinesApi.js'
+import {hasSeveralTrees} from '../RacinesTrees.js'
 
 export const MORE_TOOLS = [
   {
@@ -42,8 +47,22 @@ export const MORE_TOOLS = [
     ],
   },
   {
-    title: 'Importer et exporter',
+    title: 'Importer, exporter, imprimer',
     items: [
+      [
+        '/arbres',
+        mdiFolderMultipleOutline,
+        'Vos arbres',
+        'Ouvrir un autre arbre, en créer un',
+        hasSeveralTrees,
+      ],
+      [
+        '/reunir',
+        mdiCallMerge,
+        'Réunir deux arbres',
+        'Par exemple un pour chaque parent',
+        hasSeveralTrees,
+      ],
       [
         '/importer',
         mdiFileImportOutline,
@@ -56,11 +75,23 @@ export const MORE_TOOLS = [
         'Exporter mon arbre',
         'Fichier GEDCOM pour un autre logiciel',
       ],
+      [
+        '/imprimer',
+        mdiPrinterOutline,
+        'Imprimer une branche',
+        'Sur papier ou en PDF, avec un aperçu',
+      ],
     ],
   },
   {
     title: 'Explorer',
     items: [
+      [
+        '/arbre-complet',
+        mdiFamilyTree,
+        'Tout l’arbre',
+        'Toutes les personnes sur une page',
+      ],
       [
         '/timeline',
         mdiTimelineOutline,
@@ -107,6 +138,9 @@ export const MORE_TOOLS = [
     ],
   },
 ]
+
+// A fifth element tells whether the tool exists here
+const isShown = ([, , , , shown]) => !shown || shown()
 
 export class RacinesViewMoreTools extends GrampsjsView {
   static get styles() {
@@ -171,7 +205,7 @@ export class RacinesViewMoreTools extends GrampsjsView {
           group => html`<section>
             <h2 class="r-h2">${this._(group.title)}</h2>
             <div class="grid">
-              ${group.items.map(
+              ${group.items.filter(isShown).map(
                 ([href, icon, label, sub]) => html`<a
                   class="r-tile"
                   href="${href === '#tour' ? '/plus-outils' : href}"

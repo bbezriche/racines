@@ -258,7 +258,7 @@ def test_backup_runs_and_is_remembered(tmp_path):
     # régression : le lanceur décidait seul à partir de sa propre date et
     # ignorait les sauvegardes faites avant un import ou une fusion
     assert client.calls == [("POST", "/api/racines/backup/run")]
-    assert client.bodies == [{"only_if_due": True, "background": True}]
+    assert client.bodies == [{"all_trees": True, "only_if_due": True, "background": True}]
     assert app.config["RACINES_LAST_BACKUP"] == "2026-12-20T20:00:00+00:00"
     assert rl.Settings.load(paths.settings_file).last_backup == settings.last_backup
 
@@ -279,7 +279,7 @@ def test_backup_before_update_has_reason(tmp_path):
     paths.ensure()
     client = FakeClient(201, {"created_at": "2026-12-20T20:00:00+00:00"})
     assert rl.run_backup(client, rl.Settings(), paths, reason="avant-mise-a-jour")
-    assert client.bodies == [{"reason": "avant-mise-a-jour"}]
+    assert client.bodies == [{"all_trees": True, "reason": "avant-mise-a-jour"}]
 
 
 def test_backup_error_is_not_fatal(tmp_path):
@@ -461,8 +461,10 @@ def test_signer_script_end_to_end(monkeypatch, tmp_path, capsys):
 
 
 def _fake_download(files):
-    def download(url, token, dest, timeout=0):
+    def download(url, token, dest, timeout=0, on_progress=None, expected_size=0):
         dest.write_bytes(files[url])
+        if on_progress:
+            on_progress(len(files[url]), len(files[url]))
         download.calls.append((url, token))
 
     download.calls = []
@@ -636,6 +638,8 @@ def _update_env(monkeypatch, tmp_path, answer, backup=(201, {"file": "f.zip"})):
     )
     monkeypatch.setattr(rl, "start_installer", lambda *a: events.append("installation"))
     monkeypatch.setattr(rl, "show_error", lambda m: events.append(("erreur", m)))
+    monkeypatch.setattr(rl, "INSTALL_NOTICE_SECONDS", 0)
+    monkeypatch.setattr(rl, "make_progress_view", lambda version: rl.LogProgressView())
     client = FakeClient(*backup)
     return paths, events, client
 
@@ -654,7 +658,7 @@ def test_update_accepted_verifies_then_backs_up_then_installs(monkeypatch, tmp_p
     assert events == ["question", "telechargement", "installation"]
     # sauvegarde synchrone, avec sa raison
     assert client.calls == [("POST", "/api/racines/backup/run")]
-    assert client.bodies == [{"reason": "avant-mise-a-jour"}]
+    assert client.bodies == [{"all_trees": True, "reason": "avant-mise-a-jour"}]
 
 
 def test_update_with_reused_backup_installs(monkeypatch, tmp_path):
@@ -1076,6 +1080,73 @@ def test_missing_tree_is_never_replaced_by_an_empty_one(tmp_path):
         rl.resolve_tree(paths, settings)
 
 
+def test_deleted_tree_is_never_reopened(tmp_path):
+    """Windows n'a pas pu effacer sqlite.db : l'arbre reste supprimé."""
+    paths = rl.Paths(tmp_path)
+    paths.ensure()
+    _fake_tree(paths, "supprime", "Supprimé", 2_000_000)
+    (paths.trees / "supprime" / rl.DELETED_TREE_FILE).write_text("x", encoding="utf-8")
+    _fake_tree(paths, "garde", "Gardé", 1_000_000)
+    assert [t[0] for t in rl.existing_trees(paths)] == ["garde"]
+    settings = rl.Settings(tree_id="supprime")
+    rl.resolve_tree(paths, settings)
+    assert settings.tree_id == "garde"
+
+
+OPEN_ANOTHER = """
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import racines_launcher as rl
+paths = rl.Paths(Path(sys.argv[2])); paths.ensure()
+settings = rl.Settings.load(paths.settings_file)
+rl.setup_environment(paths)
+app = rl.create_wsgi_app(paths, settings, "s", Path(sys.argv[3]), 0)
+settings.save(paths.settings_file)
+client = app.test_client()
+def call(method, path, body=None):
+    token = client.post("/api/racines/local-login", json={"secret": "s"}).json["access_token"]
+    rv = client.open("/api/racines" + path, method=method, json=body,
+                     headers={"Authorization": "Bearer " + token})
+    assert rv.status_code < 300, rv.json
+    return rv.json
+opened = call("GET", "/status")
+if sys.argv[4]:
+    call("POST", "/trees", {"name": sys.argv[4]})
+print(json.dumps({"opened": opened["tree_name"], "tree_id": settings.tree_id,
+                  "tree_name": settings.tree_name}))
+"""
+
+
+def _launch(data, frontend, create=""):
+    out = subprocess.run(
+        [sys.executable, "-c", OPEN_ANOTHER, str(HERE.parent), str(data), str(frontend), create],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout.strip().splitlines()[-1])
+
+
+def test_last_opened_tree_comes_back_at_next_launch(tmp_path, frontend):
+    data = tmp_path / "donnees"
+    first = _launch(data, frontend, "Côté Maman")
+    assert first["opened"] == "Mon arbre"
+    assert first["tree_name"] == "Côté Maman"  # noté dès l'ouverture
+    settings_file = rl.Paths(data).settings_file
+    assert json.loads(settings_file.read_text(encoding="utf-8"))["tree_id"] == first["tree_id"]
+    # réglages perdus : le compte se souvient de l'arbre ouvert
+    settings_file.unlink()
+    rl.Settings.backup_path(settings_file).unlink(missing_ok=True)
+    again = _launch(data, frontend)
+    assert again == {
+        "opened": "Côté Maman",
+        "tree_id": first["tree_id"],
+        "tree_name": "Côté Maman",
+    }
+
+
 def test_first_launch_has_no_tree_to_resolve(tmp_path):
     paths = rl.Paths(tmp_path)
     paths.ensure()
@@ -1131,7 +1202,7 @@ def test_startup_backup_runs_in_background(tmp_path):
     paths.ensure()
     client = FakeClient(202, {"started": True, "running": True})
     assert rl.maybe_backup(client, rl.Settings(), paths) is True
-    assert client.bodies == [{"only_if_due": True, "background": True}]
+    assert client.bodies == [{"all_trees": True, "only_if_due": True, "background": True}]
 
 
 def test_startup_backup_starts_after_the_window(monkeypatch, tmp_path):

@@ -35,7 +35,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             python3-gi gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 libgirepository1.0-dev \
-            libcairo2-dev pkg-config gettext
+            libcairo2-dev pkg-config gettext xvfb
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -68,6 +68,12 @@ jobs:
           npm ci
           npm test
           npm run build
+      - name: Mise à jour proposée au démarrage (bout en bout, faux GitHub, clé d'essai)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+        run: python desktop/e2e/mise_a_jour.py
+      - name: Fenêtre « Mise à jour de Racines » (étapes, barre, captures)
+        run: xvfb-run -a -s "-screen 0 1280x800x24" python desktop/e2e/fenetre_mise_a_jour.py --captures docs/captures/mise-a-jour
       - name: Scénario de bout en bout (vrai lanceur, Chromium)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
@@ -83,7 +89,39 @@ jobs:
         run: |
           python tools/gedcom-bench/gros_fichier.py --python python --rapport docs/captures/gros-arbre/mesures.json
           node desktop/e2e/gros_arbre.mjs --python python
-      - name: 100 % français, thèmes clair et sombre (53 écrans)
+      - name: Imprimer une branche (aperçu, PDF et papier)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          node desktop/e2e/impression.mjs --python python
+      - name: Captures de l'impression
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-impression
+          path: docs/captures/impression
+          if-no-files-found: ignore
+      - name: Menu « Fichier » (ouvrir, fermer, exporter, réunir deux arbres)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/gramps-web-api
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          node desktop/e2e/fichier.mjs --python python
+      - name: Mise à jour depuis la 0.2.0 (arbre, photos et sauvegardes conservés)
+        run: |
+          git fetch --depth 1 origin refs/tags/v0.2.0:refs/tags/v0.2.0
+          git worktree add "$RUNNER_TEMP/racines-0.2.0" v0.2.0
+          python desktop/e2e/depuis_ancienne_version.py --ancienne "$RUNNER_TEMP/racines-0.2.0"
+      - name: Captures du menu « Fichier »
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-fichier
+          path: docs/captures/fichier
+          if-no-files-found: ignore
+      - name: 100 % français, thèmes clair et sombre (58 écrans)
         env:
           PYTHONPATH: ${{ github.workspace }}/gramps-web-api
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
@@ -226,6 +264,48 @@ jobs:
           [IO.File]::WriteAllText("$PWD\dist\SHA256SUMS", "$hash  Racines-Setup-${{ steps.version.outputs.version }}.exe`n")
           Get-ChildItem dist | Format-Table Name, Length
 
+      - name: Mise à jour proposée au démarrage, sur Windows (vrai installateur signé par une clé d'essai)
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $root = "${{ github.workspace }}\build\Racines"
+          $py = "$root\runtime\bin\python.exe"
+          & $py desktop\e2e\mise_a_jour.py --lanceur "$root\app" `
+              --installateur "dist\Racines-Setup-${{ steps.version.outputs.version }}.exe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # l'assistant de Brice, livré dans « outils », avec le Python de Racines
+          foreach ($f in @("signer_mise_a_jour.py", "creer_cle_mise_a_jour.py", "Créer la clé de mise à jour.cmd")) {
+            if (-not (Test-Path -LiteralPath "$root\outils\$f")) { throw "Outil manquant : $f" }
+          }
+          $cle = "$env:RUNNER_TEMP\cle-essai"
+          $code = @"
+          import getpass, sys, webbrowser, os
+          getpass.getpass = lambda prompt='': 'phrase de passe d essai CI'
+          webbrowser.open = lambda url: print('PAGE', url)
+          os.startfile = lambda p: None
+          sys.path.insert(0, r'$root\outils')
+          import creer_cle_mise_a_jour as a
+          sys.exit(a.main([r'$cle']))
+          "@
+          & $py -c $code
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$cle\cle-mise-a-jour.pub")) { throw "Clé publique non créée" }
+
+      - name: Fenêtre « Mise à jour de Racines » (s'ouvre bien sous Windows, captures)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $root = "${{ github.workspace }}\build\Racines"
+          & "$root\runtime\bin\python.exe" desktop\e2e\fenetre_mise_a_jour.py --lanceur "$root\app" `
+              --version "${{ steps.version.outputs.version }}" --captures "$env:RUNNER_TEMP\captures-mise-a-jour"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Captures de la fenêtre de mise à jour (Windows)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-mise-a-jour-windows
+          path: ${{ runner.temp }}/captures-mise-a-jour
+          if-no-files-found: ignore
       - name: Test de l'installateur (installation silencieuse, démarrage, désinstallation)
         shell: pwsh
         timeout-minutes: 30

@@ -14,6 +14,7 @@ import '@material/web/select/filled-select.js'
 import '@material/web/select/select-option.js'
 
 import {
+  mdiArrowExpandAll,
   mdiArrowLeft,
   mdiChartGantt,
   mdiChevronRight,
@@ -22,6 +23,7 @@ import {
   mdiFitToScreen,
   mdiHomeAccount,
   mdiPencil,
+  mdiPrinter,
   mdiTargetAccount,
 } from '@mdi/js'
 import {GrampsjsView} from './GrampsjsView.js'
@@ -56,6 +58,8 @@ import {
 } from '../treeDefaults.js'
 // RACINES: colours and photos of the charts
 import '../RacinesTreeStyle.js'
+// RACINES: « Imprimer » button
+import {printPath} from '../RacinesPrint.js'
 
 // Zoom factor of one zoom step, distance of one pan step in pixels, and the
 // duration of a zoom or pan in milliseconds
@@ -120,6 +124,12 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           height: 60px;
           --grampsjs-pill-toggle-margin: 0;
           --grampsjs-pill-toggle-padding: 9px 16px;
+        }
+
+        /* RACINES: « Afficher tout » at the end of the controls bar */
+        #controls .racines-show-all {
+          margin: 0 -4px 0 6px;
+          --md-filled-button-container-height: 40px;
         }
 
         #controls {
@@ -559,6 +569,24 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
     `
   }
 
+  // RACINES: every person on one page (RacinesViewFullTree.js)
+  _renderShowAll() {
+    return html`
+      <md-filled-button
+        id="btn-show-all"
+        class="racines-show-all"
+        href="/arbre-complet"
+      >
+        <grampsjs-icon
+          slot="icon"
+          path="${mdiArrowExpandAll}"
+          color="currentColor"
+        ></grampsjs-icon>
+        ${this._('Afficher tout')}
+      </md-filled-button>
+    `
+  }
+
   _handleTabChange(e) {
     this._navigate(e.detail.value, this.grampsId)
   }
@@ -684,6 +712,19 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
       ${this.definition.renderControls?.(this) ?? ''}
       <span class="divider"></span>
       ${this.definition.exportable ? this.renderExportControls() : ''}
+      <!-- RACINES: prints the shown person's branch -->
+      <md-filled-tonal-button
+        id="btn-print"
+        class="racines-customize"
+        @click=${() =>
+          fireEvent(this, 'nav', {path: printPath(this.grampsId, this.chart)})}
+        ><grampsjs-icon
+          slot="icon"
+          path="${mdiPrinter}"
+          color="currentColor"
+        ></grampsjs-icon
+        >${this._('Imprimer')}</md-filled-tonal-button
+      >
       <!-- RACINES: a labelled button, and colours and photos on top of the
            chart settings -->
       <md-filled-tonal-button
@@ -697,6 +738,7 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
         ></grampsjs-icon
         >${this._('Personnaliser')}</md-filled-tonal-button
       >
+      ${this._renderShowAll()}
       <md-dialog id="menu-controls" class="racines-customize-dialog">
         <div slot="headline">${this._('Personnaliser l’arbre')}</div>
         <div slot="content">
@@ -1010,6 +1052,8 @@ export class GrampsjsViewTree extends GrampsjsStaleDataMixin(GrampsjsView) {
           <a href="/">${this._('Home')}</a>
         </p>
         ${hasPeople ? this._renderHomePersonPicker() : ''}
+        <!-- RACINES: the whole tree needs no home person -->
+        ${hasPeople ? html`<p>${this._renderShowAll()}</p>` : ''}
       </div>
     `
   }

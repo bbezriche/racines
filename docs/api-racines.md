@@ -14,6 +14,7 @@ Tous les endpoints sont sous `/api/racines/`, dans le blueprint `gramps_webapi/r
 - `GET /api/racines/gedcom/reports/<report_id>` → rapport de migration : `{"summary":{"lines_total","kept","converted","kept_as_note","lost"},"by_tag":[{"tag","total","kept","converted","kept_as_note","lost"}],"people_imported","duration_s","warnings":[{"level","message_fr","line"}]}`.
 - `GET /api/racines/gedcom/reports` → liste.
 - Implémentation (agent Données, 20/12/2026) : `gramps_webapi/racines/gedcom/`. Champs ajoutés au contrat, sans en retirer : `analyze` renvoie aussi `charset_declared` et `preview` (le `summary` du rapport qu'aurait l'import, calculé dans une base en mémoire) ; `warnings` y est la même liste d'objets `{level, message_fr, line}` que dans le rapport. `import` répond 201 `{"report_id","summary","backup_file"}` (import synchrone). Le rapport ajoute `id`, `file_name`, `created_at`, `source_software`, `gedcom_version`, `charset_declared`, `charset_detected`, `backup_file`, `header` (lignes HEAD d'origine). `level` ∈ `info`, `attention`, `erreur`. Erreurs : 400 fichier absent ou vide, 413 trop gros (`RACINES_GEDCOM_MAX_BYTES`, 200 Mo), 422 pas un GEDCOM ou GEDCOM 7, 403 sans droit d'import. Rapports : `RACINES_DATA_DIR/<arbre>/rapports/<id>.json` si défini, sinon `<dossier de l'arbre>/racines/rapports/`. La sauvegarde avant import est une sauvegarde Racines ordinaire (`backup_now(..., reason="avant-import")`, ZIP restaurable depuis l'écran « Sauvegarde ») ; `backup_file` en donne le chemin. Le rapport donne aussi `suggested_home_person` (identifiant Gramps de la personne de plus petit `_SOSA`, sinon de la première personne du fichier) : l'interface en fait la personne de départ si aucune n'est choisie.
+- Mise au propre avant l'import (`gedcom/tidy.py`) : les textes RTF d'ELIE deviennent du texte simple et « An VI » devient l'an 6. Ces lignes comptent comme `converted` et le rapport le dit dans `warnings`.
 - Import sûr (ADR 0007, revue I2 et I10) : tout l'import tient dans une seule transaction (erreur → 500 `import_failed`, arbre inchangé). Champs de formulaire facultatifs : `if_already_imported` = `replace` | `cancel` ; `source_dir` (dossier du `.ged`, pour retrouver les photos). Si l'arbre n'est pas vide et que le même fichier (SHA-256) a déjà été importé : 409 `{"error":{"type":"already_imported","message","previous_import":{"report_id","file_name","created_at","people_imported"},"choices":["replace","cancel"]}}` ; `cancel` → 200 `{"cancelled": true}` ; `replace` vide l'arbre puis importe. La réponse 201 ajoute `media` : `{"checked","copied","in_place","missing","refused"}` ; le rapport ajoute `file_sha256`, `replaced_previous_import` et `media` (`summary`, `copied`, `missing`, `refused`). En mode local, `POST /api/importers/ged/file` (import amont, sans sauvegarde ni balises inconnues) répond 409 `use_racines_import`.
 - L'export GEDCOM 5.5.1 habituel (`/api/exporters/ged/file`) réécrit les balises d'origine conservées (ADR 0004). Les notes de type « Racines : GEDCOM d'origine » sont des données techniques : le frontend doit les replier et les marquer « ne pas modifier ».
 
@@ -32,9 +33,45 @@ Voir `docs/adr/0006-sauvegardes.md` (médias partagés, conservation, restaurati
 - `POST /api/racines/backup/restore` `{"file": "<nom listé>", "location": "local"|"external"}` → `{"restored","safety_backup","changes","counts","media": {"restored","unchanged","kept_current","missing","refused"},"warnings"}`. 404 nom inconnu ou chemin, 422 sauvegarde abîmée ou incohérente (arbre non modifié), 507/500 si la sauvegarde de sécurité échoue (arbre non modifié).
 - `GET /api/racines/backup/drives` → disques amovibles détectés (Windows : lettres de lecteur amovibles ; Linux : /media/*).
 
+## Impression d'une branche
+Voir `docs/adr/0010-impression-pdf.md`. Code : `gramps_webapi/racines/printing/`.
+- `GET /api/racines/print/preview` → `{"title","file_name","width","height","pages":[...],"images":{clé: "data:image/jpeg;base64,…"},"summary":{"pages","people","generations","living_masked","private_masked","shortened","more"},"per_page","max_per_page"}`. Chaque page a `number`, `title`, `shortened` et `items`, des éléments `rect`, `line`, `text` ou `image` placés en millimètres.
+- `GET /api/racines/print/pdf` → les mêmes pages en PDF (`application/pdf`, nom de fichier sans accent).
+- Paramètres, identiques pour les deux routes :
+  - `person` : identifiant Gramps de la personne de départ (obligatoire) ;
+  - `direction` = `ancetres` (défaut) | `descendants` | `les-deux` ; `side` = `tous` (défaut) | `pere` | `mere`, pour les ancêtres ;
+  - `generations` : 0 (défaut, toute la branche) à 100 ; `per_page` : 2 à 20 (défaut 4), ramené à `max_per_page` si les noms devenaient illisibles ;
+  - `paper` = `a4` (défaut) | `a3` ; `orientation` = `paysage` (défaut) | `portrait` ;
+  - `living` = `masquer` (défaut) | `nom` | `tout` ; `private` = `0` (défaut) | `1` ;
+  - `details`, `photos`, `numbers` (Sosa) = `1` (défaut) | `0` ; `title` : 100 caractères au plus.
+- Erreurs : 404 personne inconnue, 422 paramètre refusé, 422 `too_many_pages` (plus de 400 pages ou de 20 000 cases). Messages en français.
+
 ## Doublons (agent Fonctions)
 - `GET /api/racines/duplicates?threshold=0.7&limit=50` → `{"pairs":[{"handle1","handle2","score","reasons_fr":[...]}]}` (algorithme inspiré de l'outil Gramps « Rechercher les doublons » : nom phonétique, dates, lieux, parents, conjoints).
 - `POST /api/racines/duplicates/ignore` `{"handle1","handle2"}`. La fusion utilise l'endpoint de fusion existant de Gramps Web.
 
 ## Cohérence
 Réutiliser l'existant (`/api/trees/<id>/verify` ou équivalent amont) ; le frontend le présente en français simple.
+
+## Arbre complet (« Afficher tout »)
+- `GET /api/racines/full-tree?locale=fr` → `{"people":[{"handle","gramps_id","sex","name_given","name_surname","name_suffix"?,"birth"?:{"date"?,"year"?,"place"?,"type"?},"death"?:{…,"age"?,"about"?},"occupation"?,"media"?:{"ref","rect"?}}],"families":[{"handle","father","mother","children":[{"handle","birth"?:false}],"marriage"?:{"date"?,"year"?,"place"?,"type"?}}]}`. Toutes les personnes et tous les liens en une requête (royal92.ged : 0,8 Mo, 0,5 s). `type` n'est là que si un autre événement remplace celui qu'on attend (`Baptism` pour la naissance, `Burial` pour le décès), en anglais comme dans Gramps ; l'interface le traduit. `age` : âge au décès, `about` si les dates sont incomplètes ou incertaines ; absent s'il est impossible (négatif ou plus de 120 ans). `birth: false` : l'enfant n'est l'enfant par la naissance d'aucun des deux parents (adoption…). Les fiches privées et leurs liens sont absents pour un compte qui n'a pas le droit de les voir. Module `racines/arbre_complet.py`, écran `/arbre-complet` ; choix techniques : ADR 0009 et 0013.
+
+## Plusieurs arbres (menu « Fichier »)
+Voir `docs/adr/0011-plusieurs-arbres.md`. Code : `gramps_webapi/racines/trees/`. Mode local seulement (403 `local_mode_off` sinon), rôle propriétaire. Un arbre : `{"id","name","people","current","opened_at","changed_at","source_file","merged_from"}`. Une réponse avec `tokens` (`access_token`, `refresh_token`) veut dire que l'arbre ouvert a changé : la page garde ces jetons et se recharge.
+- `GET /api/racines/trees` → les arbres, l'arbre ouvert en premier.
+- `POST /api/racines/trees` `{"name"}` → 201 `{"tree","tokens"}` : arbre vide, ouvert.
+- `POST /api/racines/trees/<id>/open` → `{"tree","tokens"}`.
+- `PUT /api/racines/trees/<id>` `{"name"}` → l'arbre renommé.
+- `DELETE /api/racines/trees/<id>` → `{"deleted","backup"}`, plus `tree` et `tokens` si c'était l'arbre ouvert. Sauvegarde `avant-suppression` d'abord (507/500 si elle échoue : rien n'est supprimé) ; 409 `last_tree` pour le dernier.
+- `POST /api/racines/trees/open-file` (multipart `file`, `name` facultatif) → 201 `{"tree","tokens","report_id","summary","people_imported","media"}`. `summary` est `null` hors GEDCOM. 409 `already_open` (`tree`, `choices: ["copy"]`) si ce fichier a déjà son arbre ; `if_already_open=copy` en fait un second.
+- Erreurs : 404 arbre inconnu, 422 `tree_refused` (nom vide, trop long ou déjà pris).
+- `POST /api/racines/gedcom/import` dans un arbre qui a déjà du monde : 409 `tree_not_empty` (`tree_name`), sauf avec `if_not_empty=add`. Formats acceptés : `.ged`, `.gramps`, `.gpkg`, `.gw`.
+- `POST /api/racines/backup/restore` avec la sauvegarde d'un autre arbre : 409 `other_tree` si l'arbre ouvert n'est pas vide ; `"as_new_tree": true` la rouvre à part et renvoie `tree` et `tokens`.
+- Le fichier d'un export (`/api/exporters/…/file/processed/…`) porte le nom de l'arbre.
+
+## Réunir deux arbres
+Voir `docs/adr/0012-reunir-des-arbres.md`. Code : `gramps_webapi/racines/reunion/`.
+- `POST /api/racines/trees/merge/preview` `{"first","second"}` → `{"first","second","suggested_name","pairs":[{"first","second","score","sure","reasons_fr":[…]}]}`. Une personne : `{"handle","gramps_id","name","sex","birth","death","parents","partners"}` (un parent ou conjoint sans nom, « ? ? », n'est pas listé). Rien n'est écrit.
+- `GET /api/racines/trees/<id>/people?q=` → les personnes de ce nom dans un arbre, ouvert ou non.
+- `POST /api/racines/trees/merge` `{"first","second","name","pairs":[[handle1, handle2],…]}` → 201 `{"tree","tokens","report"}`. 422 `merge_refused` (réunion impossible, message en français) ou `tree_refused` (nom) ; 500 `merge_failed` : rien n'a changé.
+- `GET /api/racines/trees/merge/report` → le bilan de l'arbre ouvert, s'il vient d'une réunion : `{"name","created_at","first","second","people","people_merged","people_added","families_merged","photos_missing","home_person","differences":[{"person","gramps_id","name","what","first","second","kept"}]}`. `kept: null` : les deux valeurs sont gardées.
